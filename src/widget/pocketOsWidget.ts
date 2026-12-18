@@ -55,7 +55,7 @@ const HQ_URL = (() => {
   return 'https://raxdev-apps.github.io/rxhq/';
 })();
 const SDK_FILES = [
-  'raxdev-brain-core.js?v=1', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
+  'raxdev-brain-core.js?v=2', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
   'raxdev-engine.js?v=4',
   'raxdev-brain.js?v=2',
   'raxdev-brain-apps.js?v=1',
@@ -989,7 +989,13 @@ export function mountRaxdevPocketOsWidget(): void {
         reply = { text: core, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
       } else if (reply.generic) {
         const sdk = askRaxdevSdkBrain(text, lang);
-        if (sdk) reply = { text: sdk.text, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
+        // Če splošna pamet ne ve, jedro predlaga najbližjo aplikacijo ali konkretne možnosti.
+        let fb: string | null = null;
+        if (!sdk || sdk.fallback) {
+          try { const c = (window as any).RAXDEV_CORE; fb = c && c.fallback ? c.fallback(text, lang) : null; } catch { fb = null; }
+        }
+        if (fb) reply = { text: fb, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
+        else if (sdk) reply = { text: sdk.text, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
       }
     }
 
