@@ -43,7 +43,12 @@ function build(): boolean {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const cv = renderer.domElement;
-  cv.addEventListener('webglcontextlost', (ev) => ev.preventDefault(), false);
+  cv.addEventListener('webglcontextlost', (ev) => {
+    ev.preventDefault();
+    // 3D je odvzet: pokaži rezervno sliko robotka, ob naslednjem odprtju se 3D zgradi znova.
+    showFallback(cv.parentElement);
+    cv.remove();
+  }, false);
   cv.style.cssText = `width:${W}px;height:${H}px;display:block;pointer-events:none`;
   cv.setAttribute('aria-hidden', 'true');
 
@@ -118,12 +123,30 @@ export function waveMiniRobot(): void {
   rig.happyTimer = 2.0;
 }
 
+function showFallback(el: Element | null): void {
+  if (!el) return;
+  el.querySelectorAll<HTMLElement>(':scope > svg, :scope > img').forEach((n) => { n.style.display = ''; });
+}
+
 /** Postavi malega robotka v element. Vrne false, če 3D ni na voljo (ostane rezervna slika). */
 export function mountMiniRobot(el: HTMLElement, opts?: { innerCoreMode?: Parameters<typeof setRobotInnerCoreColor>[1] }): boolean {
-  if (!el || !build() || !renderer) return false;
+  if (!el) return false;
+  // Če je 3D medtem izgubljen, ga zgradi na novo (prej je ostalo prazno mesto).
+  if (renderer) {
+    let lost = false;
+    try { lost = renderer.getContext().isContextLost(); } catch { lost = true; }
+    if (lost) {
+      try { renderer.dispose(); } catch { /* ignore */ }
+      renderer = null;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+  }
+  if (!build() || !renderer) return false;
   if (opts && opts.innerCoreMode) setRobotInnerCoreColor(rig, opts.innerCoreMode);
   host = el;
-  el.replaceChildren(renderer.domElement);
+  // Rezervna slika ostane pod platnom (skrita), da robotek nikoli ne izgine.
+  el.querySelectorAll<HTMLElement>(':scope > svg, :scope > img').forEach((n) => { n.style.display = 'none'; });
+  el.appendChild(renderer.domElement);
   const trigger = (el.closest('button,a') as HTMLElement) || el;
   if (!(trigger as any).__rxMiniWave) {
     (trigger as any).__rxMiniWave = true;
