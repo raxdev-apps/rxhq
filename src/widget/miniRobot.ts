@@ -38,7 +38,7 @@ function build(): boolean {
     return false;
   }
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(W, H);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -99,7 +99,8 @@ function frame(now: number): void {
   raf = 0;
   if (!renderer || !host || !renderer.domElement.isConnected) return; // okno zaprto → nič ne riše
   const cv = renderer.domElement;
-  if (cv.offsetParent === null || document.visibilityState === 'hidden') {
+  const scrolling = now - ((window as any).__rxcScrollAt || -1e9) < 160; // med drsenjem okna ne riše
+  if (scrolling || cv.offsetParent === null || document.visibilityState === 'hidden') {
     last = now;
     raf = requestAnimationFrame(frame);
     return;

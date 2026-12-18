@@ -1405,9 +1405,13 @@ export function mountRaxdevPocketOsWidget(): void {
       camera.updateProjectionMatrix();
     }
 
-    renderer.render(scene, camera);
+    // V mirovanju (okno zaprto, brez animacije) riše vsako drugo sličico: stran ostane gladka.
+    idleFrame = (idleFrame + 1) & 1;
+    const calm = !panelOpen && awayState === 'home' && !currentExpanded && rig.waveTimer <= 0 && rig.happyTimer <= 0;
+    if (!calm || idleFrame === 0) renderer.render(scene, camera);
     rafId = window.requestAnimationFrame(tick);
   };
+  let idleFrame = 0;
 
   rafId = window.requestAnimationFrame(tick);
 
