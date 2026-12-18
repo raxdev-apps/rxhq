@@ -43,6 +43,7 @@ function build(): boolean {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const cv = renderer.domElement;
+  cv.addEventListener('webglcontextlost', (ev) => ev.preventDefault(), false);
   cv.style.cssText = `width:${W}px;height:${H}px;display:block;pointer-events:none`;
   cv.setAttribute('aria-hidden', 'true');
 

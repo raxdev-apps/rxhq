@@ -30,6 +30,7 @@ import { mountMiniRobot, waveMiniRobot } from './miniRobot';
 const POS_STORAGE_KEY = 'raxdev_rxdev1_corner_pos_v1';
 const LANG_STORAGE_KEY = 'raxdev_lang';
 const AWAY_KEY = 'rx_bot_away';
+const AWAY_MAX_MS = 20 * 60 * 1000; // po 20 min se robotek vrne sam
 
 // =========================================================================
 // RAXDEV PAMET (/bot-sdk/): večja baza znanja portala, ki jo uporablja tudi stari RX Bot.
@@ -445,7 +446,7 @@ let goAwayFn: (() => void) | null = null;
 
 export function mountRaxdevPocketOsWidget(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (activeCleanup) return;
+  if (activeCleanup || document.getElementById('raxdev-pocket-os-host')) return;
 
   const bridge = getRaxdevBridge();
   const currentAppId = detectCurrentAppId(window.location.href);
@@ -1094,6 +1095,7 @@ export function mountRaxdevPocketOsWidget(): void {
         ? String(glProbe.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '')
         : String(glProbe.getParameter(glProbe.RENDERER) || '');
       isSoftwareGl = /swiftshader|llvmpipe|software|mesa offscreen/i.test(rStr);
+      try { glProbe.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* ignore */ }
     }
   } catch {
     isSoftwareGl = false;
@@ -1118,6 +1120,9 @@ export function mountRaxdevPocketOsWidget(): void {
   renderer.toneMappingExposure = 1.15;
   renderer.domElement.className = 'rx-canvas';
   stage.appendChild(renderer.domElement);
+  // Če brskalnik odvzame 3D (preveč 3D strani hkrati), robotka obnovi, namesto da izgine.
+  renderer.domElement.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => { lastT = performance.now(); }, false);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -1409,7 +1414,7 @@ export function mountRaxdevPocketOsWidget(): void {
     awayState = 'gone';
     anchor.classList.add('away');
     anchor.style.transform = '';
-    try { window.localStorage.setItem(AWAY_KEY, '1'); } catch { /* ignore */ }
+    try { window.localStorage.setItem(AWAY_KEY, String(Date.now())); } catch { /* ignore */ }
     syncCallChip();
   }
   function finishReturn(): void {
@@ -1445,7 +1450,7 @@ export function mountRaxdevPocketOsWidget(): void {
     syncCallChip();
     lastT = performance.now();
   }
-  // Majhen gumb za klic nazaj samo za neprijavljene (prijavljeni ga pokličejo v Google oknu).
+  // Majhen gumb za klic nazaj (vsi uporabniki; prijavljeni ga lahko pokličejo tudi v Google oknu).
   const callChip = document.createElement('button');
   callChip.type = 'button';
   callChip.className = 'rx-call';
@@ -1454,14 +1459,19 @@ export function mountRaxdevPocketOsWidget(): void {
   shadow.appendChild(callChip);
   callChip.addEventListener('click', () => comeBack('chat'));
   function syncCallChip(): void {
-    const show = awayState === 'gone' && !bridge.getUser();
+    const show = awayState === 'gone';
     callChip.classList.toggle('on', show);
     callChip.style.right = '18px';
   }
   bridge.subscribe(() => syncCallChip());
   wowBtn.addEventListener('click', (e) => { e.stopPropagation(); goAway(); });
   let startedAway = false;
-  try { startedAway = window.localStorage.getItem(AWAY_KEY) === '1'; } catch { /* ignore */ }
+  try {
+    const v = window.localStorage.getItem(AWAY_KEY);
+    const t = v ? Number(v) : 0;
+    startedAway = t > 1 && Date.now() - t < AWAY_MAX_MS; // stari zapis '1' ali potekel odhod: robotek je doma
+    if (!startedAway && v) window.localStorage.removeItem(AWAY_KEY);
+  } catch { /* ignore */ }
   if (startedAway) { awayState = 'gone'; anchor.classList.add('away'); syncCallChip(); }
   goAwayFn = goAway;
 
@@ -1513,10 +1523,21 @@ const publicApi: PocketOsPublicApi = {
 if (typeof window !== 'undefined') {
   window.RAXDEV_POCKET_OS = publicApi;
   if (!window.RAXDEV_DISABLE_AUTO_WIDGET) {
+    let tries = 0;
+    const safeMount = (): void => {
+      try {
+        mountRaxdevPocketOsWidget();
+      } catch (err) {
+        console.warn('[RXDEV1] zagon ni uspel, poskušam znova', err);
+        activeCleanup = null;
+        document.getElementById('raxdev-pocket-os-host')?.remove();
+        if (++tries < 4) window.setTimeout(safeMount, 1200 * tries);
+      }
+    };
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => mountRaxdevPocketOsWidget(), { once: true });
+      document.addEventListener('DOMContentLoaded', safeMount, { once: true });
     } else {
-      mountRaxdevPocketOsWidget();
+      safeMount();
     }
   }
 }
