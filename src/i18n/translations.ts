@@ -340,7 +340,7 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       cornerBubbles: [
         '+25 RX!',
         'Živjo! Sem RX Astro — kako ti pomagam?',
-        'RX točke iz BotHQ odklepajo nagrade povsod!',
+        'RX točke iz RXHQ odklepajo nagrade povsod!',
         'Z veseljem te spremljam po RAXDEV aplikacijah!',
       ],
       autoSpin: 'Vrtenje',
@@ -563,7 +563,7 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       cornerBubbles: [
         '+25 RX!',
         'Hi! I am RX Astro — how can I help?',
-        'BotHQ RX points unlock rewards across all apps!',
+        'RXHQ RX points unlock rewards across all apps!',
         'Happy to guide you across RAXDEV!',
       ],
       autoSpin: 'Auto-Spin',

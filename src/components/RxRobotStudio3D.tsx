@@ -1243,7 +1243,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 pt-1">
-              {['BotHQ', 'RAX Apps', 'RX Rewards'].map((item) => (
+              {['RXHQ', 'RAX Apps', 'RX Rewards'].map((item) => (
                 <div
                   key={item}
                   className="rounded-xl border border-white/8 bg-[#11161F] px-3 py-3 text-center text-xs font-medium text-neutral-300"

@@ -1579,7 +1579,7 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
         onPointerUp={handlePointerUp}
         onWheel={handleWheel}
         className="block w-full h-full touch-none"
-        aria-label="BotHQ 2.5D Isometric Workshop"
+        aria-label="RXHQ 2.5D Isometric Workshop"
       />
       {isPannedOrZoomed && (
         <button

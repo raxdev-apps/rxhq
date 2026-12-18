@@ -756,7 +756,7 @@ export function mountRaxdevPocketOsWidget(): void {
     memGreeting() ||
     (visitResult.awardedEnergy > 0
       ? lang === 'sl'
-        ? `Živjo! Sem zeleni RXDEV1. Za obisk aplikacije si pravkar prejel +${visitResult.awardedEnergy} ⚡ Energije za 2× Turbo v BotHQ!`
+        ? `Živjo! Sem zeleni RXDEV1. Za obisk aplikacije si pravkar prejel +${visitResult.awardedEnergy} ⚡ Energije za 2× Turbo v RXHQ!`
         : `Hi! I am green RXDEV1. You just earned +${visitResult.awardedEnergy} ⚡ Energy for visiting this RAXDEV app!`
       : lang === 'sl'
         ? 'Živjo! Sem zeleni RXDEV1 — tvoj stalni offline pomočnik. Klikni hitri gumb spodaj, vprašaj me karkoli ali vpiši skrito kodo!'

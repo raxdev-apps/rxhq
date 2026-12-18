@@ -25,7 +25,7 @@ export interface BrainReply {
   effect?: 'pop3x' | 'vortex';
   rewardCode?: SecretCodeReward;
   openPocketTab?: boolean;
-  /** Splošen odgovor (BotHQ info ali pozdrav) — widget najprej vpraša večjo RAXDEV pamet iz /bot-sdk/. */
+  /** Splošen odgovor (RXHQ info ali pozdrav) — widget najprej vpraša večjo RAXDEV pamet iz /bot-sdk/. */
   generic?: boolean;
 }
 
@@ -42,7 +42,7 @@ export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
   },
   {
     id: 'bothq',
-    name: 'BotHQ (RXHQ)',
+    name: 'RXHQ',
     shortDescSl: '3D pisarne robotkov, proizvodnja RX & liga',
     shortDescEn: '3D robot offices, RX production & league',
     url: 'https://raxdev-apps.github.io/rxhq/',
@@ -109,8 +109,8 @@ export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
     code: 'BOTHQ',
     rx: 100,
     energy: 20,
-    replySl: 'Dobrodošel v strojnici BotHQ! +100 RX in +20 ⚡ Energije.',
-    replyEn: 'Welcome to the BotHQ engine room! +100 RX and +20 ⚡ Energy.',
+    replySl: 'Dobrodošel v strojnici RXHQ! +100 RX in +20 ⚡ Energije.',
+    replyEn: 'Welcome to the RXHQ engine room! +100 RX and +20 ⚡ Energy.',
   },
   ZELENI: {
     code: 'ZELENI',
@@ -187,12 +187,12 @@ export function getContextualQuickActions(
   if (appId === 'tools') {
     return lang === 'sl'
       ? [
-          { label: '⚡ Energija za BotHQ', prompt: 'kako dobim energijo' },
+          { label: '⚡ Energija za RXHQ', prompt: 'kako dobim energijo' },
           { label: '💰 Stanje valut', prompt: 'razlozi valute' },
           { label: '🎁 Skrita koda?', prompt: 'namig za kodo' },
         ]
       : [
-          { label: '⚡ Energy for BotHQ', prompt: 'how to get energy' },
+          { label: '⚡ Energy for RXHQ', prompt: 'how to get energy' },
           { label: '💰 My wallet', prompt: 'explain currencies' },
           { label: '🎁 Secret code?', prompt: 'code hint' },
         ];
@@ -203,30 +203,30 @@ export function getContextualQuickActions(
       ? [
           { label: '🌀 Zavrti vrtinec!', prompt: 'zavrti vrtinec' },
           { label: '😄 Povej šalo', prompt: 'povej salo' },
-          { label: '🏢 Odpri BotHQ', prompt: 'kaj je bothq' },
+          { label: '🏢 Odpri RXHQ', prompt: 'kaj je rxhq' },
         ]
       : [
           { label: '🌀 Spin vortex!', prompt: 'spin vortex' },
           { label: '😄 Tell a joke', prompt: 'tell me a joke' },
-          { label: '🏢 Open BotHQ', prompt: 'what is bothq' },
+          { label: '🏢 Open RXHQ', prompt: 'what is rxhq' },
         ];
   }
 
   return lang === 'sl'
     ? [
-        { label: '🏢 Kaj je BotHQ?', prompt: 'kaj je bothq' },
+        { label: '🏢 Kaj je RXHQ?', prompt: 'kaj je rxhq' },
         { label: '💰 Moje valute', prompt: 'razlozi valute' },
         { label: '🎁 Skrita koda?', prompt: 'namig za kodo' },
       ]
     : [
-        { label: '🏢 What is BotHQ?', prompt: 'what is bothq' },
+        { label: '🏢 What is RXHQ?', prompt: 'what is rxhq' },
         { label: '💰 My currencies', prompt: 'explain currencies' },
         { label: '🎁 Secret code?', prompt: 'code hint' },
       ];
 }
 
 const JOKES_SL = [
-  'Zakaj robotek v BotHQ vedno pije espresso? Ker brez kave teče samo na 15 FPS!',
+  'Zakaj robotek v RXHQ vedno pije espresso? Ker brez kave teče samo na 15 FPS!',
   'Kaj reče zeleni RXDEV1, ko najde bug ob 3:00 zjutraj? "Ni bug, to je predčasna funkcija!"',
   'Zakaj se kocke pri meni rade zavrtijo v vrtinec? Ker sem po duši še vedno majhen tornado!',
   'Koliko robotkov je potrebnih za menjavo žarnice? Nobenega — Sparky samo prižge 2× Overdrive!',
@@ -301,8 +301,8 @@ export function askRaxdevBrain(
     return {
       text:
         lang === 'sl'
-          ? `Trenutno imaš ${context.energy} ⚡ Energije. Dobiš jo z obiskom različnih RAXDEV aplikacij (do 3× na dan po +35 ⚡), v BotHQ pa z njo aktiviraš 2× Turbo način!`
-          : `You currently have ${context.energy} ⚡ Energy. Earn +35 ⚡ by opening different RAXDEV apps (up to 3×/day), then spend it in BotHQ for 2× Turbo mode!`,
+          ? `Trenutno imaš ${context.energy} ⚡ Energije. Dobiš jo z obiskom različnih RAXDEV aplikacij (do 3× na dan po +35 ⚡), v RXHQ pa z njo aktiviraš 2× Turbo način!`
+          : `You currently have ${context.energy} ⚡ Energy. Earn +35 ⚡ by opening different RAXDEV apps (up to 3×/day), then spend it in RXHQ for 2× Turbo mode!`,
     };
   }
 
@@ -311,8 +311,8 @@ export function askRaxdevBrain(
     return {
       text:
         lang === 'sl'
-          ? 'Vsako noč ob 03:00 opravim avtomatski pohod po RAXDEV ekosistemu in prinesem svež dnevni izziv, popravke ter ideje za Arhitekta v BotHQ — popolnoma brez stroškov!'
-          : 'Every night at 03:00 I patrol the RAXDEV ecosystem and bring back a fresh daily challenge, bugfix ideas, and prompts for the Architect in BotHQ — at 0 € cost!',
+          ? 'Vsako noč ob 03:00 opravim avtomatski pohod po RAXDEV ekosistemu in prinesem svež dnevni izziv, popravke ter ideje za Arhitekta v RXHQ — popolnoma brez stroškov!'
+          : 'Every night at 03:00 I patrol the RAXDEV ecosystem and bring back a fresh daily challenge, bugfix ideas, and prompts for the Architect in RXHQ — at 0 € cost!',
     };
   }
 
@@ -353,13 +353,13 @@ export function askRaxdevBrain(
     };
   }
 
-  // 9. BotHQ info
-  if (lower.includes('bothq') || lower.includes('pisarn') || lower.includes('igra') || lower.includes('robot')) {
+  // 9. RXHQ info
+  if (lower.includes('bothq') || lower.includes('rxhq') || lower.includes('rx hq') || lower.includes('pisarn') || lower.includes('igra') || lower.includes('robot')) {
     return {
       text:
         lang === 'sl'
-          ? 'BotHQ je 3D strojnica RAXDEV ekosistema: v njej 6 živih robotkov dela v pisarnah, pije kavo in proizvaja RX kovance za celoten portal. Odpreš ga lahko v zavihku Pocket OS!'
-          : 'BotHQ is the 3D engine room of RAXDEV: 6 living robots work in offices, grab espresso, and generate RX coins for the entire portal. Launch it from the Pocket OS tab!',
+          ? 'RXHQ je 3D strojnica RAXDEV ekosistema: v njej 6 živih robotkov dela v pisarnah, pije kavo in proizvaja RX kovance za celoten portal. Odpreš ga lahko v zavihku Pocket OS!'
+          : 'RXHQ is the 3D engine room of RAXDEV: 6 living robots work in offices, grab espresso, and generate RX coins for the entire portal. Launch it from the Pocket OS tab!',
       openPocketTab: true,
       generic: true,
     };
