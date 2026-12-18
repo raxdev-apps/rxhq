@@ -45,7 +45,7 @@ export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
     name: 'BotHQ (RXHQ)',
     shortDescSl: '3D pisarne robotkov, proizvodnja RX & liga',
     shortDescEn: '3D robot offices, RX production & league',
-    url: 'https://raxdev-apps.github.io/bothq/',
+    url: 'https://raxdev-apps.github.io/rxhq/',
     badge: '3D HQ',
     accent: '#4ade80',
     matchTokens: ['bothq', 'rxhq', 'localhost', 'run.app'],

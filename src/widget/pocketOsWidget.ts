@@ -47,11 +47,11 @@ const SDK_BASE = (() => {
 const HQ_URL = (() => {
   try {
     const cs = document.currentScript as HTMLScriptElement | null;
-    if (cs && cs.src) return new URL('./bothq/', cs.src).href;
+    if (cs && cs.src) return new URL('./rxhq/', cs.src).href;
   } catch {
     // ignore
   }
-  return 'https://raxdev-apps.github.io/bothq/';
+  return 'https://raxdev-apps.github.io/rxhq/';
 })();
 const SDK_FILES = [
   'raxdev-engine.js?v=4',

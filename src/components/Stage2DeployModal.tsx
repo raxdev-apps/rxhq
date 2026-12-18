@@ -109,7 +109,7 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      onNotify(t.stage2.exportReadyToast, 'raxdev-apps.github.io/bothq/index.html', 'emerald');
+      onNotify(t.stage2.exportReadyToast, 'raxdev-apps.github.io/rxhq/index.html', 'emerald');
     } catch {
       onNotify(t.stage2.exportMissingToast, undefined, 'neutral');
     } finally {
