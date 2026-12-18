@@ -1,0 +1,6 @@
+{
+  "name": "RAXDEV BotHQ",
+  "description": "Hybrid AI Agent Command Center and 2.5D Isometric Tycoon workshop with 6 animated RX robots, unified economy, weekly leagues, and live Supabase synchronization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
