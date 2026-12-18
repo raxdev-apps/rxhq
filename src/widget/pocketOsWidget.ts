@@ -55,6 +55,7 @@ const HQ_URL = (() => {
   return 'https://raxdev-apps.github.io/rxhq/';
 })();
 const SDK_FILES = [
+  'raxdev-brain-core.js?v=1', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
   'raxdev-engine.js?v=4',
   'raxdev-brain.js?v=2',
   'raxdev-brain-apps.js?v=1',
@@ -79,6 +80,15 @@ function loadRaxdevSdkBrain(): Promise<void> {
     .then(() => (window as any).RAXDEV_BRAIN_READY)
     .then(() => undefined, () => undefined);
   return sdkPromise;
+}
+function askRaxdevCore(text: string, lang: BrainLang): string | null {
+  try {
+    const core = (window as any).RAXDEV_CORE;
+    const r = core && core.reply ? core.reply(text, lang) : null;
+    return typeof r === 'string' && r ? r : null;
+  } catch {
+    return null;
+  }
 }
 function askRaxdevSdkBrain(text: string, lang: BrainLang): { text: string; fallback: boolean } | null {
   const w = window as any;
@@ -318,7 +328,7 @@ const SHADOW_STYLES = `
   .rx-typing i:nth-child(2) { animation-delay: .15s; } .rx-typing i:nth-child(3) { animation-delay: .3s; }
   @keyframes rxDot { 40% { opacity: 1; transform: translateY(-3px); } }
 
-  .rx-quick-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .rx-quick-row { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 2px; } /* gumbi v dveh vrsticah: vidni vsi, brez skrivnega drsenja */
   .rx-quick-row::-webkit-scrollbar { display: none; }
   .rx-quick-btn {
     flex: none; background: var(--s1); border: 1px solid var(--line2); color: var(--tx);
@@ -972,9 +982,14 @@ export function mountRaxdevPocketOsWidget(): void {
     const pocketOnly = Boolean(memText) || Boolean(RXDEV1_SECRET_CODES[codeKey]) || reply.effect === 'vortex';
     if (!pocketOnly) {
       await loadRaxdevSdkBrain();
-      const sdk = askRaxdevSdkBrain(text, lang);
-      if (sdk && (!sdk.fallback || reply.generic)) {
-        reply = { text: sdk.text, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
+      // Vrstni red pameti: 1) jedro (natančna pravila), 2) Pocket OS (stanje igre, kode),
+      // 3) splošna pamet samo, če Pocket OS nima posebnega odgovora.
+      const core = askRaxdevCore(text, lang);
+      if (core) {
+        reply = { text: core, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
+      } else if (reply.generic) {
+        const sdk = askRaxdevSdkBrain(text, lang);
+        if (sdk) reply = { text: sdk.text, effect: reply.effect === 'pop3x' ? 'pop3x' : undefined };
       }
     }
 

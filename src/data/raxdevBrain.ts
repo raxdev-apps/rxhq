@@ -214,13 +214,19 @@ export function getContextualQuickActions(
 
   return lang === 'sl'
     ? [
+        { label: '🎮 Priporoči igro', prompt: 'priporoči mi igro' },
+        { label: '🧰 Katere aplikacije?', prompt: 'katere aplikacije imate' },
         { label: '🏢 Kaj je RXHQ?', prompt: 'kaj je rxhq' },
-        { label: '💰 Moje valute', prompt: 'razlozi valute' },
+        { label: '💰 Kako dobim RX?', prompt: 'kako dobim rx kovance' },
+        { label: '✉️ Naroči projekt', prompt: 'želim naročiti spletno stran' },
         { label: '🎁 Skrita koda?', prompt: 'namig za kodo' },
       ]
     : [
+        { label: '🎮 Recommend a game', prompt: 'recommend a game' },
+        { label: '🧰 Which apps?', prompt: 'which apps do you have' },
         { label: '🏢 What is RXHQ?', prompt: 'what is rxhq' },
-        { label: '💰 My currencies', prompt: 'explain currencies' },
+        { label: '💰 How to get RX?', prompt: 'how do i earn rx coins' },
+        { label: '✉️ Order a project', prompt: 'i want to order a website' },
         { label: '🎁 Secret code?', prompt: 'code hint' },
       ];
 }
