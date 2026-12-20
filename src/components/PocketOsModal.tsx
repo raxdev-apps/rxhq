@@ -12,8 +12,11 @@ import {
 import {
   askRaxdevBrain,
   detectCurrentAppId,
+  fetchLiveRaxdevCatalog,
+  getActiveRaxdevCatalog,
   getContextualQuickActions,
-  RAXDEV_APP_CATALOG,
+  type RaxdevAppCatalogItem,
+  type RaxdevAppCategory,
   type SecretCodeReward,
 } from '../data/raxdevBrain';
 import { PROFILE_BADGE_META, type ShopItem } from '../data/evolutionAndShop';
@@ -45,6 +48,7 @@ interface ChatEntry {
   id: number;
   who: 'bot' | 'user';
   text: string;
+  recommendedApps?: RaxdevAppCatalogItem[];
 }
 
 export const PocketOsModal: React.FC<PocketOsModalProps> = ({
@@ -64,6 +68,8 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
   const bridge = getRaxdevBridge();
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() => bridge.getState());
   const [tab, setTab] = useState<'chat' | 'pocket' | 'shop'>('pocket');
+  const [appFilter, setAppFilter] = useState<'all' | RaxdevAppCategory>('all');
+  const [catalogApps, setCatalogApps] = useState<RaxdevAppCatalogItem[]>(() => getActiveRaxdevCatalog());
   const [inputVal, setInputVal] = useState('');
   const [messages, setMessages] = useState<ChatEntry[]>([
     {
@@ -71,8 +77,8 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
       who: 'bot',
       text:
         lang === 'sl'
-          ? 'Živjo! Sem zeleni RXDEV1 — tvoj globalni offline pomočnik. Vprašaj me o Energiji ⚡, valutah, nočnem pohodu ob 3:00 ali vpiši katero od 10 skritih kod (npr. RAXDEV, KAVA, DIAMANT)!'
-          : 'Hi! I am green RXDEV1 — your global offline helper. Ask about Energy ⚡, currencies, my 3:00 AM patrol, or enter one of 10 hidden codes (e.g. RAXDEV, KAVA, DIAMANT)!',
+          ? 'Živjo! Sem zeleni RXDEV1 — tvoj globalni pomočnik za vseh 17 RAXDEV aplikacij. Vprašaj me za priporočilo igre ali orodja, o Energiji ⚡ ali vpiši katero od 10 skritih kod!'
+          : 'Hi! I am green RXDEV1 — your global helper across all 17 RAXDEV apps. Ask for a game or tool recommendation, about Energy ⚡, or enter one of 10 hidden codes!',
     },
   ]);
 
@@ -80,6 +86,16 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
   const msgEndRef = useRef<HTMLDivElement | null>(null);
   const currentAppId = detectCurrentAppId();
   const quickActions = getContextualQuickActions(currentAppId, lang);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchLiveRaxdevCatalog().then((items) => {
+      if (alive) setCatalogApps(items);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     return bridge.subscribe((st) => setBridgeState({ ...st }));
@@ -133,6 +149,7 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
       id: msgSeqRef.current++,
       who: 'bot',
       text: reply.text,
+      recommendedApps: reply.recommendedApps,
     };
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
@@ -326,55 +343,126 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                 </div>
               </div>
 
-              {/* RAXDEV Portal App Switcher */}
-              <div>
-                <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-2">
-                  <span>{lang === 'sl' ? 'RAXDEV Aplikacije' : 'RAXDEV Apps'}</span>
-                  <span className="font-mono text-sky-300">
-                    {lang === 'sl'
-                      ? `Danes obiskano: ${bridgeState.visitedAppsToday.length}/3 (+⚡)`
-                      : `Visited today: ${bridgeState.visitedAppsToday.length}/3 (+⚡)`}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {RAXDEV_APP_CATALOG.map((app) => {
-                    const isHere = app.id === currentAppId;
-                    return (
-                      <a
-                        key={app.id}
-                        href={app.url}
-                        target={isHere ? undefined : '_blank'}
-                        rel={isHere ? undefined : 'noopener noreferrer'}
-                        onClick={() => {
-                          if (!isHere) {
-                            bridge.registerAppVisit(app.id);
-                          }
-                        }}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-[#131924] hover:bg-[#172030] border border-white/8 hover:border-emerald-400/45 px-3.5 py-2.5 transition-colors"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                            <span>{app.name}</span>
-                            {!isHere && <ExternalLink className="w-3 h-3 text-neutral-400" />}
-                          </div>
-                          <div className="text-[11px] text-neutral-400 truncate mt-0.5">
-                            {lang === 'sl' ? app.shortDescSl : app.shortDescEn}
-                          </div>
-                        </div>
-                        <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/14 text-emerald-300 shrink-0">
-                          {isHere ? (lang === 'sl' ? 'TUKAJ' : 'HERE') : app.badge}
-                        </span>
-                      </a>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* RAXDEV Portal App Switcher (all live & upcoming apps synced with catalog.json) */}
+              {(() => {
+                const liveNonPortal = catalogApps.filter((a) => a.id !== 'portal' && a.status === 'live');
+                const discoveredCount = liveNonPortal.filter(
+                  (a) => a.id === currentAppId || bridgeState.visitedAppsAllTime.includes(a.id)
+                ).length;
+                const canStillEarnEnergyToday = bridgeState.visitedAppsToday.length < 3;
+                const filteredApps = catalogApps.filter((a) =>
+                  appFilter === 'all' ? true : a.category === appFilter
+                );
+                const filterTabs: Array<{ id: 'all' | RaxdevAppCategory; label: string }> = [
+                  { id: 'all', label: lang === 'sl' ? `Vse (${catalogApps.length})` : `All (${catalogApps.length})` },
+                  { id: 'igre', label: lang === 'sl' ? 'Igre' : 'Games' },
+                  { id: 'programi', label: lang === 'sl' ? 'Orodja' : 'Tools' },
+                  { id: 'zabava', label: lang === 'sl' ? 'Zabava' : 'Fun' },
+                ];
+                return (
+                  <div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-neutral-400 uppercase tracking-wider mb-1.5">
+                      <span>
+                        {lang === 'sl'
+                          ? `Ekosistem (${discoveredCount}/${liveNonPortal.length})`
+                          : `Ecosystem (${discoveredCount}/${liveNonPortal.length})`}
+                      </span>
+                      <span className="font-mono text-sky-300">
+                        {lang === 'sl'
+                          ? `Danes: ${bridgeState.visitedAppsToday.length}/3 (+⚡)`
+                          : `Today: ${bridgeState.visitedAppsToday.length}/3 (+⚡)`}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 mb-2.5">
+                      {filterTabs.map((ft) => (
+                        <button
+                          key={ft.id}
+                          type="button"
+                          onClick={() => setAppFilter(ft.id)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            appFilter === ft.id
+                              ? 'bg-emerald-500/18 border-emerald-400/55 text-emerald-300'
+                              : 'bg-[#131924] border-white/10 text-neutral-400 hover:text-white'
+                          }`}
+                        >
+                          {ft.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="space-y-2">
+                      {filteredApps.map((app) => {
+                        const isHere = app.id === currentAppId;
+                        const visitedToday = bridgeState.visitedAppsToday.includes(app.id);
+                        const visitedEver = bridgeState.visitedAppsAllTime.includes(app.id);
+                        const givesEnergy = !isHere && app.status === 'live' && !visitedToday && canStillEarnEnergyToday;
+                        return (
+                          <a
+                            key={app.id}
+                            href={app.url}
+                            target={isHere ? undefined : '_blank'}
+                            rel={isHere ? undefined : 'noopener noreferrer'}
+                            onClick={() => {
+                              if (!isHere && app.status === 'live') {
+                                bridge.registerAppVisit(app.id);
+                              }
+                            }}
+                            className="flex items-center justify-between gap-3 rounded-xl bg-[#131924] hover:bg-[#172030] border border-white/8 hover:border-emerald-400/45 px-3.5 py-2.5 transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white flex items-center gap-1.5">
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: app.accent }}
+                                />
+                                <span className="truncate">{app.name}</span>
+                                {!isHere && <ExternalLink className="w-3 h-3 text-neutral-400 shrink-0" />}
+                              </div>
+                              <div className="text-[11px] text-neutral-400 truncate mt-0.5">
+                                {lang === 'sl' ? app.shortDescSl : app.shortDescEn}
+                              </div>
+                            </div>
+                            <span
+                              className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                                isHere
+                                  ? 'bg-emerald-500/20 text-emerald-300'
+                                  : app.status === 'soon'
+                                    ? 'bg-white/8 text-neutral-400'
+                                    : givesEnergy
+                                      ? 'bg-sky-500/18 text-sky-300'
+                                      : visitedEver
+                                        ? 'bg-emerald-500/14 text-emerald-300'
+                                        : 'bg-white/8 text-neutral-300'
+                              }`}
+                            >
+                              {isHere
+                                ? lang === 'sl'
+                                  ? 'TUKAJ'
+                                  : 'HERE'
+                                : app.status === 'soon'
+                                  ? lang === 'sl'
+                                    ? 'KMALU'
+                                    : 'SOON'
+                                  : givesEnergy
+                                    ? '+35 ⚡'
+                                    : visitedEver
+                                      ? '✓'
+                                      : app.badge}
+                            </span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </>
           ) : (
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between text-[11px] text-neutral-400 px-1">
                 <span>
-                  {lang === 'sl' ? 'Zeleni RXDEV1 · Offline baza znanja' : 'Green RXDEV1 · Offline knowledge'}
+                  {lang === 'sl' ? 'Zeleni RXDEV1 · Pomočnik ekosistema' : 'Green RXDEV1 · Ecosystem helper'}
                 </span>
                 <span className="font-mono text-emerald-300">
                   {lang === 'sl'
@@ -385,15 +473,33 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
 
               <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
                 {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`text-xs leading-relaxed px-3 py-2 rounded-xl max-w-[90%] ${
-                      m.who === 'bot'
-                        ? 'bg-[#141c28] border border-emerald-500/25 text-neutral-100'
-                        : 'bg-[#22C55E] text-black font-semibold ml-auto'
-                    }`}
-                  >
-                    {m.text}
+                  <div key={m.id} className="space-y-1.5">
+                    <div
+                      className={`text-xs leading-relaxed whitespace-pre-line px-3 py-2 rounded-xl max-w-[92%] ${
+                        m.who === 'bot'
+                          ? 'bg-[#141c28] border border-emerald-500/25 text-neutral-100'
+                          : 'bg-[#22C55E] text-black font-semibold ml-auto'
+                      }`}
+                    >
+                      {m.text}
+                    </div>
+                    {m.recommendedApps && m.recommendedApps.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pl-1">
+                        {m.recommendedApps.map((app) => (
+                          <a
+                            key={app.id}
+                            href={app.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => bridge.registerAppVisit(app.id)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/14 hover:bg-emerald-500/24 border border-emerald-400/40 text-[11px] font-semibold text-emerald-200 transition-colors"
+                          >
+                            <span>{app.name}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
                 <div ref={msgEndRef} />

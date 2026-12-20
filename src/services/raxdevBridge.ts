@@ -11,7 +11,7 @@ import {
   getSavedInnerCoreMode,
   saveInnerCoreMode,
   type InnerCoreColorMode,
-} from '../three/rxVoxelRobot';
+} from '../utils/innerCoreMode';
 import {
   RAXDEV_SHOP_ITEMS,
   SEVEN_DAY_STREAK_REWARDS,

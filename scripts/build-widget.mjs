@@ -1,17 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { build } from 'esbuild';
 
 const rootDir = process.cwd();
-const entryFile = path.join(rootDir, 'src', 'widget', 'pocketOsWidget.ts');
+const loaderEntry = path.join(rootDir, 'src', 'widget', 'pocketOsLoader.ts');
+const coreEntry = path.join(rootDir, 'src', 'widget', 'pocketOsWidget.ts');
 const outDir = path.join(rootDir, 'public', 'exports');
-const outFile = path.join(outDir, 'rxdev-pocket-os.js');
+const loaderOutFile = path.join(outDir, 'rxdev-pocket-os.js');
+const coreOutFile = path.join(outDir, 'rxdev-pocket-os-core.js');
 
 fs.mkdirSync(outDir, { recursive: true });
 
-await build({
-  entryPoints: [entryFile],
-  outfile: outFile,
+const commonOpts = {
   bundle: true,
   minify: true,
   format: 'iife',
@@ -21,7 +22,16 @@ await build({
     'process.env.NODE_ENV': '"production"',
   },
   legalComments: 'none',
-});
+};
 
-const kb = (fs.statSync(outFile).size / 1024).toFixed(1);
-console.log(`Generated standalone RAXDEV Pocket OS widget: public/exports/rxdev-pocket-os.js (${kb} KB)`);
+await Promise.all([
+  build({ ...commonOpts, entryPoints: [loaderEntry], outfile: loaderOutFile }),
+  build({ ...commonOpts, entryPoints: [coreEntry], outfile: coreOutFile }),
+]);
+
+for (const file of [loaderOutFile, coreOutFile]) {
+  const buf = fs.readFileSync(file);
+  const rawKb = (buf.length / 1024).toFixed(1);
+  const gzKb = (zlib.gzipSync(buf).length / 1024).toFixed(1);
+  console.log(`Generated ${path.relative(rootDir, file)} (${rawKb} KB raw / ${gzKb} KB gz)`);
+}

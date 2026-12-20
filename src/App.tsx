@@ -1,16 +1,30 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomCommandDock } from './components/BottomCommandDock';
-import { CommandDrawer } from './components/CommandDrawer';
 import { type CanvasPulseEvent } from './components/IsometricWorkshopCanvas';
-import { PocketOsModal } from './components/PocketOsModal';
-import { RxHqOffice3D, type VipFlashContract } from './components/RxHqOffice3D';
-import { RxRobotStudio3D } from './components/RxRobotStudio3D';
-import { Stage2DeployModal } from './components/Stage2DeployModal';
+import type { VipFlashContract } from './components/RxHqOffice3D';
 import { ToastStack } from './components/ToastStack';
 import { TopHudBar } from './components/TopHudBar';
 import { WelcomeBackModal } from './components/WelcomeBackModal';
-import { WelcomeLandingView } from './components/WelcomeLandingView';
 import { WorkstationInspector } from './components/WorkstationInspector';
+
+const loadRxHqOffice3D = () =>
+  import('./components/RxHqOffice3D').then((m) => ({ default: m.RxHqOffice3D }));
+const RxHqOffice3D = lazy(loadRxHqOffice3D);
+const RxRobotStudio3D = lazy(() =>
+  import('./components/RxRobotStudio3D').then((m) => ({ default: m.RxRobotStudio3D }))
+);
+const CommandDrawer = lazy(() =>
+  import('./components/CommandDrawer').then((m) => ({ default: m.CommandDrawer }))
+);
+const Stage2DeployModal = lazy(() =>
+  import('./components/Stage2DeployModal').then((m) => ({ default: m.Stage2DeployModal }))
+);
+const PocketOsModal = lazy(() =>
+  import('./components/PocketOsModal').then((m) => ({ default: m.PocketOsModal }))
+);
+const WelcomeLandingView = lazy(() =>
+  import('./components/WelcomeLandingView').then((m) => ({ default: m.WelcomeLandingView }))
+);
 import type { ExpansionAction } from './components/ExpansionPanel';
 import type { SaveSlotSummary } from './components/RaxdevShopPanel';
 import {
@@ -96,7 +110,7 @@ import {
   getSavedInnerCoreMode,
   saveInnerCoreMode,
   type InnerCoreColorMode,
-} from './three/rxVoxelRobot';
+} from './utils/innerCoreMode';
 import {
   extractAuthUser,
   fetchRemoteApprovals,
@@ -434,6 +448,25 @@ export default function App() {
   const [welcomeBackAwaySec, setWelcomeBackAwaySec] = useState<number>(
     () => initialBundle.offlineAwaySec
   );
+
+  // Quietly prefetch the 3D HQ bundle while the user views the welcome screen so entering is instant
+  useEffect(() => {
+    if (!showWelcomePage) return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => {
+        void loadRxHqOffice3D();
+      }, { timeout: 2200 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => {
+      void loadRxHqOffice3D();
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [showWelcomePage]);
   const [pulseEvent, setPulseEvent] = useState<CanvasPulseEvent | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -3102,71 +3135,79 @@ export default function App() {
       {/* Main Full-Viewport 60 FPS Multi-Room 3D RXHQ Headquarters (unmounted when 3D Studio or Welcome 3D Stage is open to keep 1 WebGL context) */}
       <main className="w-full h-full">
         {!showRobotStudio && !showWelcomePage && (
-          <RxHqOffice3D
-            agents={agents}
-            agentLabels={{
-              scout: t.agents.scout.name,
-              oracle: t.agents.oracle.name,
-              manager: t.agents.manager.name,
-              closer: t.agents.closer.name,
-              sparky: t.agents.sparky.name,
-              creator: t.agents.creator.name,
-            }}
-            lang={lang}
-            coins={player.coins}
-            rxPerSec={rxPerSec}
-            expansion={expansion}
-            nowMs={nowMs}
-            miniRobotsCount={expansion.miniRobotsBuilt}
-            prestigeCount={expansion.prestigeCount}
-            selectedAgentId={selectedAgentId}
-            pendingApprovalsCount={pendingApprovalsCount}
-            isOverdriveActive={isOverdriveActive}
-            goldenCrate={goldenCrate}
-            goldenDroneActive={goldenDroneActive}
-            vipContract={vipContract}
-            cinemaMode={cinemaMode}
-            pulseEvent={pulseEvent}
-            resetViewLabel={t.canvasHints.resetView}
-            unlockLabel={t.canvasHints.unlockAt}
-            goldenCrateLabel={t.canvasHints.goldenCrate}
-            innerCoreMode={innerCoreMode}
-            equippedRxdev1Skin={bridgeState.equippedRxdev1Skin}
-            dailyMeetingClaimed={dailyMeetingClaimed}
-            warehouseFillRatio={warehouseFillRatio}
-            shuttleLaunchSeq={shuttleLaunchSeq}
-            onClaimDailyMeetingBonus={handleClaimDailyMeetingBonus}
-            onChangeInnerCoreMode={handleChangeInnerCoreMode}
-            onOpenRobotStudio={() => {
-              setActiveTab(null);
-              setSelectedAgentId(null);
-              setShowStage2Modal(false);
-              setShowRobotStudio(true);
-            }}
-            onOpenExpansion={(zone) => {
-              setSelectedAgentId(null);
-              setFocusedExpansionZone(zone ?? null);
-              setActiveTab('expansion');
-            }}
-            onClaimGoldenDrone={handleClaimGoldenDrone}
-            onCompleteVipContract={handleCompleteVipContract}
-            onToggleCinemaMode={() => {
-              setCinemaMode((prev) => {
-                const next = !prev;
-                if (next) {
-                  setActiveTab(null);
-                  setSelectedAgentId(null);
-                }
-                return next;
-              });
-            }}
-            onSelectAgent={(id) => {
-              setSelectedAgentId(id);
-              if (id) setActiveTab(null);
-            }}
-            onTapAgent={handleTapAgent}
-            onCollectCrate={handleCollectCrate}
-          />
+          <Suspense
+            fallback={
+              <div className="w-full h-full flex items-center justify-center bg-[#06090e] text-emerald-400 text-xs font-mono tracking-wider">
+                {lang === 'sl' ? 'Nalagam 3D pisarno RXHQ …' : 'Loading RXHQ 3D Office …'}
+              </div>
+            }
+          >
+            <RxHqOffice3D
+              agents={agents}
+              agentLabels={{
+                scout: t.agents.scout.name,
+                oracle: t.agents.oracle.name,
+                manager: t.agents.manager.name,
+                closer: t.agents.closer.name,
+                sparky: t.agents.sparky.name,
+                creator: t.agents.creator.name,
+              }}
+              lang={lang}
+              coins={player.coins}
+              rxPerSec={rxPerSec}
+              expansion={expansion}
+              nowMs={nowMs}
+              miniRobotsCount={expansion.miniRobotsBuilt}
+              prestigeCount={expansion.prestigeCount}
+              selectedAgentId={selectedAgentId}
+              pendingApprovalsCount={pendingApprovalsCount}
+              isOverdriveActive={isOverdriveActive}
+              goldenCrate={goldenCrate}
+              goldenDroneActive={goldenDroneActive}
+              vipContract={vipContract}
+              cinemaMode={cinemaMode}
+              pulseEvent={pulseEvent}
+              resetViewLabel={t.canvasHints.resetView}
+              unlockLabel={t.canvasHints.unlockAt}
+              goldenCrateLabel={t.canvasHints.goldenCrate}
+              innerCoreMode={innerCoreMode}
+              equippedRxdev1Skin={bridgeState.equippedRxdev1Skin}
+              dailyMeetingClaimed={dailyMeetingClaimed}
+              warehouseFillRatio={warehouseFillRatio}
+              shuttleLaunchSeq={shuttleLaunchSeq}
+              onClaimDailyMeetingBonus={handleClaimDailyMeetingBonus}
+              onChangeInnerCoreMode={handleChangeInnerCoreMode}
+              onOpenRobotStudio={() => {
+                setActiveTab(null);
+                setSelectedAgentId(null);
+                setShowStage2Modal(false);
+                setShowRobotStudio(true);
+              }}
+              onOpenExpansion={(zone) => {
+                setSelectedAgentId(null);
+                setFocusedExpansionZone(zone ?? null);
+                setActiveTab('expansion');
+              }}
+              onClaimGoldenDrone={handleClaimGoldenDrone}
+              onCompleteVipContract={handleCompleteVipContract}
+              onToggleCinemaMode={() => {
+                setCinemaMode((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    setActiveTab(null);
+                    setSelectedAgentId(null);
+                  }
+                  return next;
+                });
+              }}
+              onSelectAgent={(id) => {
+                setSelectedAgentId(id);
+                if (id) setActiveTab(null);
+              }}
+              onTapAgent={handleTapAgent}
+              onCollectCrate={handleCollectCrate}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -3213,162 +3254,184 @@ export default function App() {
 
       {/* Slide-Up Command Drawer */}
       {activeTab && (
-        <CommandDrawer
-          tab={activeTab}
-          lang={lang}
-          t={t}
-          player={player}
-          playerUsername={authUser?.username || 'RAX_Commander'}
-          agents={agents}
-          expansion={expansion}
-          bridgeState={bridgeState}
-          canClaimStreak={canClaimStreak}
-          saveSlots={saveSlots}
-          managerMultiplier={managerMultiplier}
-          isOverdriveActive={isOverdriveActive}
-          isLiveMode={isLiveMode}
-          syncMode={syncMode}
-          weeklyPool={weeklyPool}
-          approvals={activeApprovals}
-          logs={combinedLogs}
-          isRefreshing={isRefreshing}
-          onClose={() => setActiveTab(null)}
-          onOpenStage2={() => {
-            soundEngine.playTap();
-            setActiveTab(null);
-            setShowStage2Modal(true);
-          }}
-          onSelectAgent={(id) => setSelectedAgentId(id)}
-          onUpgradeAgent={handleUpgradeAgent}
-          onUnlockAgent={handleUnlockAgent}
-          onClaimVault={handleClaimVault}
-          onApproveItem={handleApproveItem}
-          onRejectItem={handleRejectItem}
-          onRefreshApprovals={handleRefreshApprovals}
-          onGenerateSimProposal={handleGenerateSimProposal}
-          onClaimDailyStreak={handleClaimDailyStreak}
-          onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
-          onSaveToSlot={handleSaveToSlot}
-          onLoadFromSlot={handleLoadFromSlot}
-          onExpansionAction={handleExpansionAction}
-          onSpeedUpConstruction={handleSpeedUpConstruction}
-          onPrestigeReset={handlePrestigeReset}
-          onClaimSeasonMilestone={handleClaimSeasonMilestone}
-          nowMs={nowMs}
-          focusedExpansionZone={focusedExpansionZone}
-          questState={questState}
-          onClaimDailyQuest={handleClaimDailyQuest}
-          onClaimDailyMaster={handleClaimDailyMaster}
-          onClaimAchievement={handleClaimAchievement}
-          rxPerSec={rxPerSec}
-          productionState={productionState}
-          readyOrdersCount={readyOrdersCount}
-          onManualCraft={handleManualCraft}
-          onSellProduct={handleSellProduct}
-          onSellAllInventory={handleSellAllInventory}
-          onShipOrder={handleShipOrder}
-          onRefreshOrders={handleRefreshOrders}
-          onUpgradeWarehouse={handleUpgradeWarehouse}
-          onSwitchTab={(nextTab) => {
-            soundEngine.playTap();
-            setActiveTab(nextTab);
-          }}
-          onLaunchShuttle={() => {
-            soundEngine.playCrate();
-            setShuttleLaunchSeq((s) => s + 1);
-            setActiveTab(null);
-            pushToast(
-              lang === 'sl' ? 'Tovorna ladja vzleta!' : 'Cargo Shuttle Launching!',
-              lang === 'sl'
-                ? 'Poglej na desni logistični terminal.'
-                : 'Watch the East Logistics Terminal pad.',
-              'amber'
-            );
-          }}
-        />
+        <Suspense fallback={null}>
+          <CommandDrawer
+            tab={activeTab}
+            lang={lang}
+            t={t}
+            player={player}
+            playerUsername={authUser?.username || 'RAX_Commander'}
+            agents={agents}
+            expansion={expansion}
+            bridgeState={bridgeState}
+            canClaimStreak={canClaimStreak}
+            saveSlots={saveSlots}
+            managerMultiplier={managerMultiplier}
+            isOverdriveActive={isOverdriveActive}
+            isLiveMode={isLiveMode}
+            syncMode={syncMode}
+            weeklyPool={weeklyPool}
+            approvals={activeApprovals}
+            logs={combinedLogs}
+            isRefreshing={isRefreshing}
+            onClose={() => setActiveTab(null)}
+            onOpenStage2={() => {
+              soundEngine.playTap();
+              setActiveTab(null);
+              setShowStage2Modal(true);
+            }}
+            onSelectAgent={(id) => setSelectedAgentId(id)}
+            onUpgradeAgent={handleUpgradeAgent}
+            onUnlockAgent={handleUnlockAgent}
+            onClaimVault={handleClaimVault}
+            onApproveItem={handleApproveItem}
+            onRejectItem={handleRejectItem}
+            onRefreshApprovals={handleRefreshApprovals}
+            onGenerateSimProposal={handleGenerateSimProposal}
+            onClaimDailyStreak={handleClaimDailyStreak}
+            onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
+            onSaveToSlot={handleSaveToSlot}
+            onLoadFromSlot={handleLoadFromSlot}
+            onExpansionAction={handleExpansionAction}
+            onSpeedUpConstruction={handleSpeedUpConstruction}
+            onPrestigeReset={handlePrestigeReset}
+            onClaimSeasonMilestone={handleClaimSeasonMilestone}
+            nowMs={nowMs}
+            focusedExpansionZone={focusedExpansionZone}
+            questState={questState}
+            onClaimDailyQuest={handleClaimDailyQuest}
+            onClaimDailyMaster={handleClaimDailyMaster}
+            onClaimAchievement={handleClaimAchievement}
+            rxPerSec={rxPerSec}
+            productionState={productionState}
+            readyOrdersCount={readyOrdersCount}
+            onManualCraft={handleManualCraft}
+            onSellProduct={handleSellProduct}
+            onSellAllInventory={handleSellAllInventory}
+            onShipOrder={handleShipOrder}
+            onRefreshOrders={handleRefreshOrders}
+            onUpgradeWarehouse={handleUpgradeWarehouse}
+            onSwitchTab={(nextTab) => {
+              soundEngine.playTap();
+              setActiveTab(nextTab);
+            }}
+            onLaunchShuttle={() => {
+              soundEngine.playCrate();
+              setShuttleLaunchSeq((s) => s + 1);
+              setActiveTab(null);
+              pushToast(
+                lang === 'sl' ? 'Tovorna ladja vzleta!' : 'Cargo Shuttle Launching!',
+                lang === 'sl'
+                  ? 'Poglej na desni logistični terminal.'
+                  : 'Watch the East Logistics Terminal pad.',
+                'amber'
+              );
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Stage 2 Supabase Anti-Cheat SQL & GitHub Pages Export Modal */}
       {showStage2Modal && (
-        <Stage2DeployModal
-          t={t}
-          syncMode={syncMode}
-          userId={authUser?.id ?? null}
-          onClose={() => setShowStage2Modal(false)}
-          onNotify={pushToast}
-        />
+        <Suspense fallback={null}>
+          <Stage2DeployModal
+            t={t}
+            syncMode={syncMode}
+            userId={authUser?.id ?? null}
+            onClose={() => setShowStage2Modal(false)}
+            onNotify={pushToast}
+          />
+        </Suspense>
       )}
 
       {/* Korak 1 & 3: Unified Google Pocket OS + Shop + Offline RXDEV1 Modal */}
       {showPocketOs && (
-        <PocketOsModal
-          lang={lang}
-          authUser={authUser}
-          coins={player.coins}
-          gems={player.gems}
-          seasonalRxp={player.leaguePoints}
-          canClaimStreak={canClaimStreak}
-          onSignIn={handleSignIn}
-          onSignOut={handleSignOut}
-          onRedeemReward={(reward) => {
-            setPlayer((prev) => ({
-              ...prev,
-              coins: prev.coins + (reward.rx ?? 0),
-              gems: prev.gems + (reward.diamonds ?? 0),
-            }));
-            const parts: string[] = [];
-            if (reward.rx) parts.push(`+${reward.rx} RX`);
-            if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
-            if (reward.energy) parts.push(`+${reward.energy} ⚡`);
-            pushToast(`Koda ${reward.code}`, parts.join(' · '), 'emerald');
-          }}
-          onClaimDailyStreak={handleClaimDailyStreak}
-          onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
-          onClose={() => setShowPocketOs(false)}
-        />
+        <Suspense fallback={null}>
+          <PocketOsModal
+            lang={lang}
+            authUser={authUser}
+            coins={player.coins}
+            gems={player.gems}
+            seasonalRxp={player.leaguePoints}
+            canClaimStreak={canClaimStreak}
+            onSignIn={handleSignIn}
+            onSignOut={handleSignOut}
+            onRedeemReward={(reward) => {
+              setPlayer((prev) => ({
+                ...prev,
+                coins: prev.coins + (reward.rx ?? 0),
+                gems: prev.gems + (reward.diamonds ?? 0),
+              }));
+              const parts: string[] = [];
+              if (reward.rx) parts.push(`+${reward.rx} RX`);
+              if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
+              if (reward.energy) parts.push(`+${reward.energy} ⚡`);
+              pushToast(`Koda ${reward.code}`, parts.join(' · '), 'emerald');
+            }}
+            onClaimDailyStreak={handleClaimDailyStreak}
+            onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
+            onClose={() => setShowPocketOs(false)}
+          />
+        </Suspense>
       )}
 
       {/* Korak 1: Interactive 360° 3D RX Voxel Hero Robot Studio */}
       {showRobotStudio && (
-        <RxRobotStudio3D
-          t={t}
-          lang={lang}
-          initialAgentId={selectedAgentId ?? 'scout'}
-          innerCoreMode={innerCoreMode}
-          onChangeInnerCoreMode={handleChangeInnerCoreMode}
-          onClose={() => setShowRobotStudio(false)}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 text-emerald-400 text-xs font-mono tracking-wider">
+              {lang === 'sl' ? 'Nalagam 3D studio robotkov …' : 'Loading 3D Robot Studio …'}
+            </div>
+          }
+        >
+          <RxRobotStudio3D
+            t={t}
+            lang={lang}
+            initialAgentId={selectedAgentId ?? 'scout'}
+            innerCoreMode={innerCoreMode}
+            onChangeInnerCoreMode={handleChangeInnerCoreMode}
+            onClose={() => setShowRobotStudio(false)}
+          />
+        </Suspense>
       )}
 
       {/* Korak 8A: RXHQ Welcome Showcase Landing View */}
       {showWelcomePage && (
-        <WelcomeLandingView
-          lang={lang}
-          t={t}
-          player={player}
-          agents={agents}
-          rxPerSec={rxPerSec}
-          miniRobotsCount={expansion.miniRobotsBuilt}
-          innerCoreMode={innerCoreMode}
-          skipOnNextVisit={skipWelcomeOnNextVisit}
-          onToggleSkipOnNextVisit={(skip) => {
-            setSkipWelcomeOnNextVisit(skip);
-            try {
-              localStorage.setItem('rxhq_welcome_skip_v1', skip ? '1' : '0');
-            } catch {
-              // ignore storage errors
-            }
-          }}
-          onToggleLang={handleToggleLang}
-          onEnterHq={(focusAgentId) => {
-            soundEngine.playTap();
-            setShowWelcomePage(false);
-            if (focusAgentId) {
-              setActiveTab(null);
-              setSelectedAgentId(focusAgentId);
-            }
-          }}
-        />
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#06090e] text-emerald-400 text-xs font-mono tracking-wider">
+              RXHQ …
+            </div>
+          }
+        >
+          <WelcomeLandingView
+            lang={lang}
+            t={t}
+            player={player}
+            agents={agents}
+            rxPerSec={rxPerSec}
+            miniRobotsCount={expansion.miniRobotsBuilt}
+            innerCoreMode={innerCoreMode}
+            skipOnNextVisit={skipWelcomeOnNextVisit}
+            onToggleSkipOnNextVisit={(skip) => {
+              setSkipWelcomeOnNextVisit(skip);
+              try {
+                localStorage.setItem('rxhq_welcome_skip_v1', skip ? '1' : '0');
+              } catch {
+                // ignore storage errors
+              }
+            }}
+            onToggleLang={handleToggleLang}
+            onEnterHq={(focusAgentId) => {
+              soundEngine.playTap();
+              setShowWelcomePage(false);
+              if (focusAgentId) {
+                setActiveTab(null);
+                setSelectedAgentId(focusAgentId);
+              }
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Korak 7: Welcome Back Offline Earnings Vault Modal */}

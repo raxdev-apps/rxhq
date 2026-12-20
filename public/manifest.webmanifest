@@ -1,0 +1,19 @@
+{
+  "name": "RXHQ · RAXDEV",
+  "short_name": "RXHQ",
+  "description": "3D voxel pisarna RAXDEV s 6 AI robotki, skupno ekonomijo in tedensko ligo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#07140d",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

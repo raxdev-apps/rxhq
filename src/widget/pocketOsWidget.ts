@@ -4,9 +4,10 @@ import {
   askRaxdevBrain,
   RXDEV1_SECRET_CODES,
   detectCurrentAppId,
+  fetchLiveRaxdevCatalog,
+  getActiveRaxdevCatalog,
   getAppDisplayName,
   getContextualQuickActions,
-  RAXDEV_APP_CATALOG,
   type BrainLang,
   type BrainReply,
 } from '../data/raxdevBrain';
@@ -38,6 +39,8 @@ const AWAY_MAX_MS = 20 * 60 * 1000; // po 20 min se robotek vrne sam
 // =========================================================================
 const SDK_BASE = (() => {
   try {
+    const base = (window as any).__RAXDEV_POCKET_BASE__;
+    if (typeof base === 'string' && base) return new URL('./bot-sdk/', base).href;
     const cs = document.currentScript as HTMLScriptElement | null;
     if (cs && cs.src) return new URL('./bot-sdk/', cs.src).href;
   } catch {
@@ -47,6 +50,8 @@ const SDK_BASE = (() => {
 })();
 const HQ_URL = (() => {
   try {
+    const base = (window as any).__RAXDEV_POCKET_BASE__;
+    if (typeof base === 'string' && base) return new URL('./rxhq/', base).href;
     const cs = document.currentScript as HTMLScriptElement | null;
     if (cs && cs.src) return new URL('./rxhq/', cs.src).href;
   } catch {
@@ -746,7 +751,7 @@ export function mountRaxdevPocketOsWidget(): void {
   };
 
   // Initial welcome message (+ Energy visit toast if newly earned!)
-  const appNameOf = (id?: string) => (RAXDEV_APP_CATALOG.find((a) => a.id === id)?.name) || id || '';
+  const appNameOf = (id?: string) => (getActiveRaxdevCatalog().find((a) => a.id === id)?.name) || id || '';
   const memGreeting = (): string | null => {
     if (!rxMemory.isReturning()) return null;
     const m = rxMemory.get();
@@ -788,10 +793,18 @@ export function mountRaxdevPocketOsWidget(): void {
 
   const renderAppSwitcher = () => {
     appList.innerHTML = '';
-    RAXDEV_APP_CATALOG.forEach((app) => {
+    const st = bridge.getState();
+    const canEarnEnergy = st.visitedAppsToday.length < 3;
+    const apps = getActiveRaxdevCatalog().filter((a) => a.status === 'live');
+    apps.forEach((app) => {
       const a = document.createElement('a');
       a.className = 'rx-app-item';
       a.href = app.url;
+      if (app.id !== currentAppId) {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.addEventListener('click', () => bridge.registerAppVisit(app.id));
+      }
       const left = document.createElement('div');
       const name = document.createElement('div');
       name.className = 'rx-app-name';
@@ -803,11 +816,23 @@ export function mountRaxdevPocketOsWidget(): void {
 
       const badge = document.createElement('span');
       badge.className = 'rx-app-badge';
-      badge.textContent = app.id === currentAppId ? (lang === 'sl' ? 'TUKAJ' : 'HERE') : app.badge;
+      const isHere = app.id === currentAppId;
+      const visitedToday = st.visitedAppsToday.includes(app.id);
+      const visitedEver = st.visitedAppsAllTime.includes(app.id);
+      badge.textContent = isHere
+        ? lang === 'sl'
+          ? 'TUKAJ'
+          : 'HERE'
+        : !visitedToday && canEarnEnergy
+          ? '+35 ⚡'
+          : visitedEver
+            ? '✓'
+            : app.badge;
       a.append(left, badge);
       appList.appendChild(a);
     });
   };
+  void fetchLiveRaxdevCatalog().then(() => renderAppSwitcher());
 
   const syncUiCopy = (state: RaxdevBridgeState, user: AuthUserProfile | null) => {
     chatTabBtn.textContent = lang === 'sl' ? 'RXDEV1 Pomoč' : 'RXDEV1 Helper';
@@ -1547,11 +1572,23 @@ const publicApi: PocketOsPublicApi = {
 
 if (typeof window !== 'undefined') {
   window.RAXDEV_POCKET_OS = publicApi;
+  const notifyReady = (): void => {
+    const cb = (window as any).__RAXDEV_POCKET_CORE_READY__;
+    if (typeof cb === 'function') {
+      (window as any).__RAXDEV_POCKET_CORE_READY__ = undefined;
+      try {
+        cb(publicApi);
+      } catch {
+        // ignore
+      }
+    }
+  };
   if (!window.RAXDEV_DISABLE_AUTO_WIDGET) {
     let tries = 0;
     const safeMount = (): void => {
       try {
         mountRaxdevPocketOsWidget();
+        notifyReady();
       } catch (err) {
         console.warn('[RXDEV1] zagon ni uspel, poskušam znova', err);
         activeCleanup = null;
@@ -1564,5 +1601,7 @@ if (typeof window !== 'undefined') {
     } else {
       safeMount();
     }
+  } else {
+    notifyReady();
   }
 }

@@ -1,4 +1,6 @@
 export type BrainLang = 'sl' | 'en';
+export type RaxdevAppCategory = 'portal' | 'igre' | 'programi' | 'zabava';
+export type RaxdevAppStatus = 'live' | 'soon';
 
 export interface RaxdevAppCatalogItem {
   id: string;
@@ -8,7 +10,10 @@ export interface RaxdevAppCatalogItem {
   url: string;
   badge: string;
   accent: string;
+  category: RaxdevAppCategory;
+  status: RaxdevAppStatus;
   matchTokens: string[];
+  keywords?: string[];
 }
 
 export interface SecretCodeReward {
@@ -25,52 +30,390 @@ export interface BrainReply {
   effect?: 'pop3x' | 'vortex';
   rewardCode?: SecretCodeReward;
   openPocketTab?: boolean;
+  recommendedApps?: RaxdevAppCatalogItem[];
   /** Splošen odgovor (RXHQ info ali pozdrav) — widget najprej vpraša večjo RAXDEV pamet iz /bot-sdk/. */
   generic?: boolean;
 }
+
+const PORTAL_ORIGIN = 'https://raxdev-apps.github.io';
+const CATALOG_CACHE_KEY = 'raxdev_live_catalog_v1';
+const CATALOG_CACHE_TTL_MS = 60 * 60 * 1000; // 1 ura
 
 export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
   {
     id: 'portal',
     name: 'RX Portal',
-    shortDescSl: 'Glavna stavba, novice in pregled vseh orodij',
-    shortDescEn: 'Main building, news & all tools overview',
-    url: 'https://raxdev-apps.github.io/',
-    badge: 'HOME',
+    shortDescSl: 'Glavna stran RAXDEV, projekti in naročilo po meri',
+    shortDescEn: 'Official RAXDEV hub, projects & custom builds',
+    url: `${PORTAL_ORIGIN}/`,
+    badge: 'PORTAL',
     accent: '#22c55e',
-    matchTokens: ['raxdev-apps.github.io/$', 'index.html'],
+    category: 'portal',
+    status: 'live',
+    matchTokens: ['raxdev-apps.github.io/$', 'raxdev-apps.github.io/index.html'],
+    keywords: ['portal', 'raxdev', 'stran', 'naroči', 'naroci', 'storitev', 'website'],
   },
   {
     id: 'bothq',
     name: 'RXHQ',
-    shortDescSl: '3D pisarne robotkov, proizvodnja RX & liga',
-    shortDescEn: '3D robot offices, RX production & league',
-    url: 'https://raxdev-apps.github.io/rxhq/',
+    shortDescSl: '3D pisarna RAXDEV s 6 AI robotki, proizvodnjo RX in ligo',
+    shortDescEn: '3D RAXDEV office with 6 AI robots, RX production & league',
+    url: `${PORTAL_ORIGIN}/rxhq/`,
     badge: '3D HQ',
     accent: '#4ade80',
-    matchTokens: ['bothq', 'rxhq', 'localhost', 'run.app'],
+    category: 'igre',
+    status: 'live',
+    matchTokens: ['/rxhq', '/bothq', 'bothq', 'rxhq', 'localhost', 'run.app'],
+    keywords: ['rxhq', 'bothq', 'pisarna', 'robot', 'hq'],
   },
   {
-    id: 'tools',
-    name: 'RAXDEV Orodja',
-    shortDescSl: 'Spletna orodja (+⚡ Energija za 2× Turbo)',
-    shortDescEn: 'Web tools (+⚡ Energy for 2× Turbo)',
-    url: 'https://raxdev-apps.github.io/#apps',
-    badge: '+⚡',
-    accent: '#38bdf8',
-    matchTokens: ['#apps', 'tools', 'calc', 'studio', 'editor'],
+    id: 'casino-tycoon',
+    name: 'Casino Tycoon',
+    shortDescSl: 'Od treh avtomatov do velikega Las Vegas resorta s hotelom',
+    shortDescEn: 'Build your own casino resort empire from three slot machines',
+    url: `${PORTAL_ORIGIN}/casino-tycoon/`,
+    badge: 'IGRA',
+    accent: '#46c98b',
+    category: 'igre',
+    status: 'live',
+    matchTokens: ['/casino-tycoon'],
+    keywords: ['casino', 'tycoon', 'resort', 'hotel', 'avtomat', 'igralnic'],
   },
   {
-    id: 'games',
-    name: 'RAXDEV Igre',
-    shortDescSl: 'Mini igre za dodatne RX kovance in izzive',
-    shortDescEn: 'Mini games for bonus RX coins & challenges',
-    url: 'https://raxdev-apps.github.io/#games',
-    badge: 'PLAY',
-    accent: '#f59e0b',
-    matchTokens: ['#games', 'game', 'play', 'arcade'],
+    id: 'ratescape',
+    name: 'Ratescape',
+    shortDescSl: 'Družabna igra o denarju in finančni svobodi za 1–4 igralce',
+    shortDescEn: 'Financial literacy board game to escape the rat race (1–4 players)',
+    url: `${PORTAL_ORIGIN}/ratescape/`,
+    badge: 'IGRA',
+    accent: '#46c98b',
+    category: 'igre',
+    status: 'live',
+    matchTokens: ['/ratescape/'],
+    keywords: ['ratescape', 'podgan', 'rat race', 'družabn', 'druzabn', 'finančn', 'financn', 'denar', 'pasivn'],
+  },
+  {
+    id: 'ratescape-academy',
+    name: 'Ratescape Academy',
+    shortDescSl: 'Finančna akademija, Deal ROI laboratorij in kalkulator svobode',
+    shortDescEn: 'Financial academy, cash-flow tracker & Deal ROI lab',
+    url: `${PORTAL_ORIGIN}/ratescapeacademy/`,
+    badge: 'ORODJE',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/ratescapeacademy', 'ratescape-academy'],
+    keywords: ['akademij', 'academy', 'roi', 'cashflow', 'denarni tok', 'investic', 'učenje', 'ucenje'],
+  },
+  {
+    id: 'life-path',
+    name: 'Life Path',
+    shortDescSl: 'Simulacija življenja in kariere od 15. leta do finančne svobode',
+    shortDescEn: 'Warm life-and-money simulation from age 15 to financial freedom',
+    url: `${PORTAL_ORIGIN}/lifepath/`,
+    badge: 'IGRA',
+    accent: '#46c98b',
+    category: 'igre',
+    status: 'live',
+    matchTokens: ['/lifepath', 'life-path'],
+    keywords: ['life path', 'lifepath', 'življenj', 'zivljenj', 'karier', 'simulacij'],
+  },
+  {
+    id: 'rakagame',
+    name: 'RAKAGAME',
+    shortDescSl: '4 3D igre v enem salonu: pikado, šah, biljard in golf',
+    shortDescEn: '4-in-1 3D lounge: roulette darts, wizard chess, pool & golf',
+    url: `${PORTAL_ORIGIN}/rakagame/`,
+    badge: '3D 4v1',
+    accent: '#46c98b',
+    category: 'igre',
+    status: 'live',
+    matchTokens: ['/rakagame'],
+    keywords: ['rakagame', 'šah', 'sah', 'chess', 'pikado', 'darts', 'biljard', 'pool', 'golf'],
+  },
+  {
+    id: 'cutreceipt',
+    name: 'CutReceipt',
+    shortDescSl: 'Razrežite račun iz fotografije in vsak dobi SEPA QR za plačilo',
+    shortDescEn: 'Split restaurant & shop bills from a photo with SEPA payment QR',
+    url: `${PORTAL_ORIGIN}/cutreceipt/`,
+    badge: 'ORODJE',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/cutreceipt'],
+    keywords: ['cutreceipt', 'račun', 'racun', 'razdeli', 'restavracij', 'sepa', 'bill', 'receipt', 'split'],
+  },
+  {
+    id: 'cleanscan-studio',
+    name: 'CleanScan',
+    shortDescSl: 'Skenirajte sestavine s kamero za takojšen OK / NOT OK pregled',
+    shortDescEn: 'Scan product ingredients with your camera for instant allergen checks',
+    url: `${PORTAL_ORIGIN}/CleanScan/`,
+    badge: 'ORODJE',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/cleanscan'],
+    keywords: ['cleanscan', 'sestavin', 'alergen', 'aditiv', 'skenir', 'kamer', 'hrana', 'ingredient', 'allergen'],
+  },
+  {
+    id: 'chefdice',
+    name: 'ChefDice',
+    shortDescSl: 'Povej, kaj imaš doma, vrzi kocke in dobi recept v 10 sekundah',
+    shortDescEn: 'Suggests what to cook from ingredients you have in 10 seconds',
+    url: `${PORTAL_ORIGIN}/chefdice/`,
+    badge: 'ORODJE',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/chefdice'],
+    keywords: ['chefdice', 'kuh', 'recept', 'kosilo', 'večerj', 'vecerj', 'jesti', 'cook', 'recipe', 'food'],
+  },
+  {
+    id: 'welcomi360',
+    name: 'Welcomi360',
+    shortDescSl: '360° digitalna recepcija za apartmaje, sobe in hotele (7 jezikov)',
+    shortDescEn: '360° digital reception for holiday rentals, rooms & hotels',
+    url: `${PORTAL_ORIGIN}/welcomi360/`,
+    badge: '360°',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/welcomi360'],
+    keywords: ['welcomi', 'apartma', 'hotel', 'soba', 'gost', 'recepcij', 'booking', 'airbnb', 'rental'],
+  },
+  {
+    id: 'dailyfold',
+    name: 'DailyFold',
+    shortDescSl: 'Dnevni nogometni tiket (2–3 nizke kvote) s tržnim modelom',
+    shortDescEn: 'Daily football accumulator ticket (2–3 low-odds picks) & score',
+    url: `${PORTAL_ORIGIN}/dailyfold/`,
+    badge: 'SPORT',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/dailyfold'],
+    keywords: ['dailyfold', 'tiket', 'listek', 'nogomet', 'stave', 'kvot', 'accumulator', 'football', 'bet'],
+  },
+  {
+    id: 'edge1x2',
+    name: 'Edge 1X2',
+    shortDescSl: 'Statistični 1X2 in dvojna priložnost skener z Edge Scorom',
+    shortDescEn: 'Statistical 1X2 & Double Chance value scanner with Edge Score',
+    url: `${PORTAL_ORIGIN}/edge1x2/`,
+    badge: 'SPORT',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/edge1x2'],
+    keywords: ['edge1x2', '1x2', 'skener', 'stav', 'nogomet', 'odds', 'bookmaker', 'value'],
+  },
+  {
+    id: 'goalcompound',
+    name: 'GoalCompound',
+    shortDescSl: 'Disciplinirane stave na gole s Poisson modelom in 1R vložkom',
+    shortDescEn: 'Disciplined single goal bets with Poisson model & 1R bankroll',
+    url: `${PORTAL_ORIGIN}/goalcompound/`,
+    badge: 'SPORT',
+    accent: '#5b9df5',
+    category: 'programi',
+    status: 'live',
+    matchTokens: ['/goalcompound'],
+    keywords: ['goalcompound', 'goli', 'gole', 'poisson', 'bankroll', 'nogomet', 'goal'],
+  },
+  {
+    id: 'looloot',
+    name: 'LooLoot',
+    shortDescSl: 'Koliko zaslužite na stranišču med plačanim delovnim časom',
+    shortDescEn: 'Fun live earnings meter for paid toilet breaks + 29 achievements',
+    url: `${PORTAL_ORIGIN}/looloot/`,
+    badge: 'ZABAVA',
+    accent: '#e8c547',
+    category: 'zabava',
+    status: 'live',
+    matchTokens: ['/looloot'],
+    keywords: ['looloot', 'wc', 'stranišč', 'stranisc', 'toilet', 'smešn', 'smesn', 'zabav'],
+  },
+  {
+    id: 'mavricni-prijatelji',
+    name: 'Mavrični prijatelji',
+    shortDescSl: '10 zvočnih zgodbic, pobarvanke in družabna igra za otroke',
+    shortDescEn: '10 audio stories, colouring pages & board game for young kids',
+    url: `${PORTAL_ORIGIN}/rainbowfriends/`,
+    badge: 'OTROCI',
+    accent: '#e8c547',
+    category: 'zabava',
+    status: 'live',
+    matchTokens: ['/rainbowfriends', 'mavricni-prijatelji'],
+    keywords: ['mavrič', 'mavric', 'otrok', 'otroš', 'zgodbic', 'pobarvank', 'kids', 'stories', 'rainbow'],
+  },
+  {
+    id: 'recovr',
+    name: 'Recovr',
+    shortDescSl: 'Regeneracija po treningu, obroki po meri in asistentka Maria',
+    shortDescEn: 'Post-workout recovery, custom meals & rest protocol',
+    url: `${PORTAL_ORIGIN}/izdelki/recovr/`,
+    badge: 'KMALU',
+    accent: '#94a3b8',
+    category: 'programi',
+    status: 'soon',
+    matchTokens: ['/recovr'],
+    keywords: ['recovr', 'trening', 'regeneracij', 'šport', 'fitnes', 'workout', 'recovery'],
+  },
+  {
+    id: 'breath',
+    name: 'Breath',
+    shortDescSl: 'Dihalne vaje in štetje časa brez cigaret z nivoji za pljuča',
+    shortDescEn: 'Breathing exercises & smoke-free tracker with lung milestones',
+    url: `${PORTAL_ORIGIN}/izdelki/breath/`,
+    badge: 'KMALU',
+    accent: '#94a3b8',
+    category: 'programi',
+    status: 'soon',
+    matchTokens: ['/breath'],
+    keywords: ['breath', 'dih', 'cigaret', 'kajenj', 'pljuč', 'smoke', 'breathing'],
   },
 ];
+
+let liveCatalogCache: RaxdevAppCatalogItem[] | null = null;
+let liveCatalogPromise: Promise<RaxdevAppCatalogItem[]> | null = null;
+
+function resolveCatalogUrl(rawPath: string | undefined, id: string, status: RaxdevAppStatus): string {
+  if (status === 'soon') return `${PORTAL_ORIGIN}/izdelki/${id}/`;
+  if (!rawPath) return `${PORTAL_ORIGIN}/izdelki/${id}/`;
+  if (/^https?:\/\//i.test(rawPath)) return rawPath;
+  return `${PORTAL_ORIGIN}${rawPath.startsWith('/') ? rawPath : `/${rawPath}`}`;
+}
+
+function mapCategory(cat: unknown): RaxdevAppCategory {
+  if (cat === 'igre' || cat === 'programi' || cat === 'zabava') return cat;
+  return 'programi';
+}
+
+function badgeForProject(type: unknown, status: RaxdevAppStatus): string {
+  if (status === 'soon') return 'KMALU';
+  if (type === 'game') return 'IGRA';
+  if (type === 'fun') return 'ZABAVA';
+  return 'ORODJE';
+}
+
+function accentForProject(type: unknown, status: RaxdevAppStatus): string {
+  if (status === 'soon') return '#94a3b8';
+  if (type === 'game') return '#46c98b';
+  if (type === 'fun') return '#e8c547';
+  return '#5b9df5';
+}
+
+function mergeCatalogWithRemote(remoteProjects: Array<Record<string, any>>): RaxdevAppCatalogItem[] {
+  const byId = new Map<string, RaxdevAppCatalogItem>();
+  for (const item of RAXDEV_APP_CATALOG) {
+    byId.set(item.id, { ...item });
+  }
+
+  for (const raw of remoteProjects) {
+    const rawId = typeof raw?.id === 'string' ? raw.id.trim() : '';
+    if (!rawId) continue;
+    const mappedId = rawId === 'rxhq' ? 'bothq' : rawId;
+    const status: RaxdevAppStatus = raw.status === 'soon' ? 'soon' : 'live';
+    const existing = byId.get(mappedId);
+    const name =
+      (typeof raw.name === 'string' ? raw.name : raw.name?.sl || raw.name?.en) ||
+      existing?.name ||
+      rawId;
+    const descSl =
+      (typeof raw.desc === 'string' ? raw.desc : raw.desc?.sl) ||
+      existing?.shortDescSl ||
+      '';
+    const descEn =
+      (typeof raw.desc === 'string' ? raw.desc : raw.desc?.en) ||
+      existing?.shortDescEn ||
+      descSl;
+    const url = resolveCatalogUrl(typeof raw.path === 'string' ? raw.path : undefined, rawId, status);
+
+    if (existing) {
+      byId.set(mappedId, {
+        ...existing,
+        name,
+        shortDescSl: descSl.length > 96 ? `${descSl.slice(0, 93).trimEnd()}…` : descSl,
+        shortDescEn: descEn.length > 96 ? `${descEn.slice(0, 93).trimEnd()}…` : descEn,
+        url,
+        status,
+      });
+    } else {
+      const slugToken = `/${rawId.toLowerCase()}`;
+      byId.set(mappedId, {
+        id: mappedId,
+        name,
+        shortDescSl: descSl.length > 96 ? `${descSl.slice(0, 93).trimEnd()}…` : descSl,
+        shortDescEn: descEn.length > 96 ? `${descEn.slice(0, 93).trimEnd()}…` : descEn,
+        url,
+        badge: badgeForProject(raw.type, status),
+        accent: accentForProject(raw.type, status),
+        category: mapCategory(raw.category),
+        status,
+        matchTokens: [slugToken],
+        keywords: [rawId.toLowerCase(), name.toLowerCase()],
+      });
+    }
+  }
+
+  return Array.from(byId.values());
+}
+
+/** Vrne trenutno najbolj svež katalog (takoj vgrajeni + po potrebi dopolnjeni iz živega catalog.json). */
+export function getActiveRaxdevCatalog(): RaxdevAppCatalogItem[] {
+  return liveCatalogCache ?? RAXDEV_APP_CATALOG;
+}
+
+/** Ne-blokirajoče prenese svež /catalog.json s portala (z 1-urnim predpomnilnikom v sessionStorage). */
+export function fetchLiveRaxdevCatalog(): Promise<RaxdevAppCatalogItem[]> {
+  if (liveCatalogCache) return Promise.resolve(liveCatalogCache);
+  if (liveCatalogPromise) return liveCatalogPromise;
+
+  if (typeof window !== 'undefined') {
+    try {
+      const cachedRaw = window.sessionStorage.getItem(CATALOG_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as { ts?: number; items?: RaxdevAppCatalogItem[] };
+        if (
+          parsed &&
+          typeof parsed.ts === 'number' &&
+          Date.now() - parsed.ts < CATALOG_CACHE_TTL_MS &&
+          Array.isArray(parsed.items) &&
+          parsed.items.length >= RAXDEV_APP_CATALOG.length
+        ) {
+          liveCatalogCache = parsed.items;
+          return Promise.resolve(liveCatalogCache);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  liveCatalogPromise = fetch(`${PORTAL_ORIGIN}/catalog.json`, { cache: 'default' })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((json) => {
+      if (json && Array.isArray(json.projects)) {
+        const merged = mergeCatalogWithRemote(json.projects);
+        liveCatalogCache = merged;
+        try {
+          window.sessionStorage.setItem(
+            CATALOG_CACHE_KEY,
+            JSON.stringify({ ts: Date.now(), items: merged })
+          );
+        } catch {
+          // ignore storage errors
+        }
+        return merged;
+      }
+      return RAXDEV_APP_CATALOG;
+    })
+    .catch(() => RAXDEV_APP_CATALOG);
+
+  return liveCatalogPromise;
+}
 
 // 10 Hidden Easter Egg Codes redeemable once each via RXDEV1 chat
 export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
@@ -142,28 +485,42 @@ export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
 
 export function detectCurrentAppId(href?: string): string {
   const url = (href || (typeof window !== 'undefined' ? window.location.href : '')).toLowerCase();
-  if (url.includes('bothq') || url.includes('rxhq') || url.includes('localhost') || url.includes('run.app')) {
-    return 'bothq';
-  }
-  if (url.includes('#games') || url.includes('game') || url.includes('play') || url.includes('arcade')) {
-    return 'games';
-  }
-  if (
-    url.includes('#apps') ||
-    url.includes('tool') ||
-    url.includes('studio') ||
-    url.includes('calc') ||
-    url.includes('editor')
-  ) {
-    return 'tools';
+  const catalog = getActiveRaxdevCatalog();
+  for (const app of catalog) {
+    if (app.id === 'portal') continue;
+    if (app.matchTokens.some((tok) => url.includes(tok.toLowerCase()))) {
+      return app.id;
+    }
   }
   return 'portal';
 }
 
 export function getAppDisplayName(appId: string, lang: BrainLang): string {
-  const found = RAXDEV_APP_CATALOG.find((a) => a.id === appId);
+  const found = getActiveRaxdevCatalog().find((a) => a.id === appId);
   if (found) return found.name;
   return lang === 'sl' ? 'RAXDEV Aplikacija' : 'RAXDEV App';
+}
+
+export function findRecommendedApps(query: string, limit = 3): RaxdevAppCatalogItem[] {
+  const lower = query.toLowerCase();
+  const catalog = getActiveRaxdevCatalog().filter((a) => a.id !== 'portal' && a.status === 'live');
+  const scored: Array<{ app: RaxdevAppCatalogItem; score: number }> = [];
+
+  for (const app of catalog) {
+    let score = 0;
+    if (lower.includes(app.name.toLowerCase()) || lower.includes(app.id.toLowerCase())) {
+      score += 5;
+    }
+    if (app.keywords) {
+      for (const kw of app.keywords) {
+        if (lower.includes(kw)) score += 3;
+      }
+    }
+    if (score > 0) scored.push({ app, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((x) => x.app);
 }
 
 export function getContextualQuickActions(
@@ -174,41 +531,15 @@ export function getContextualQuickActions(
     return lang === 'sl'
       ? [
           { label: '⚡ Kako dobim Energijo?', prompt: 'kako dobim energijo' },
-          { label: '🕒 Pohod ob 3:00', prompt: 'kaj delas ob 3 zjutraj' },
+          { label: '🎮 Priporoči RAXDEV igro', prompt: 'priporoči mi igro' },
+          { label: '🧰 Vse aplikacije', prompt: 'katere aplikacije imate' },
           { label: '😄 Povej šalo', prompt: 'povej salo' },
         ]
       : [
           { label: '⚡ How to get Energy?', prompt: 'how to get energy' },
-          { label: '🕒 3:00 AM Patrol', prompt: 'what do you do at 3am' },
+          { label: '🎮 Recommend a game', prompt: 'recommend a game' },
+          { label: '🧰 All apps', prompt: 'which apps do you have' },
           { label: '😄 Tell a joke', prompt: 'tell me a joke' },
-        ];
-  }
-
-  if (appId === 'tools') {
-    return lang === 'sl'
-      ? [
-          { label: '⚡ Energija za RXHQ', prompt: 'kako dobim energijo' },
-          { label: '💰 Stanje valut', prompt: 'razlozi valute' },
-          { label: '🎁 Skrita koda?', prompt: 'namig za kodo' },
-        ]
-      : [
-          { label: '⚡ Energy for RXHQ', prompt: 'how to get energy' },
-          { label: '💰 My wallet', prompt: 'explain currencies' },
-          { label: '🎁 Secret code?', prompt: 'code hint' },
-        ];
-  }
-
-  if (appId === 'games') {
-    return lang === 'sl'
-      ? [
-          { label: '🌀 Zavrti vrtinec!', prompt: 'zavrti vrtinec' },
-          { label: '😄 Povej šalo', prompt: 'povej salo' },
-          { label: '🏢 Odpri RXHQ', prompt: 'kaj je rxhq' },
-        ]
-      : [
-          { label: '🌀 Spin vortex!', prompt: 'spin vortex' },
-          { label: '😄 Tell a joke', prompt: 'tell me a joke' },
-          { label: '🏢 Open RXHQ', prompt: 'what is rxhq' },
         ];
   }
 
@@ -307,8 +638,9 @@ export function askRaxdevBrain(
     return {
       text:
         lang === 'sl'
-          ? `Trenutno imaš ${context.energy} ⚡ Energije. Dobiš jo z obiskom različnih RAXDEV aplikacij (do 3× na dan po +35 ⚡), v RXHQ pa z njo aktiviraš 2× Turbo način!`
-          : `You currently have ${context.energy} ⚡ Energy. Earn +35 ⚡ by opening different RAXDEV apps (up to 3×/day), then spend it in RXHQ for 2× Turbo mode!`,
+          ? `Trenutno imaš ${context.energy} ⚡ Energije. Dobiš jo z obiskom različnih RAXDEV aplikacij v zavihku Aplikacije (do 3× na dan po +35 ⚡), v RXHQ pa z njo aktiviraš 2× Turbo način!`
+          : `You currently have ${context.energy} ⚡ Energy. Earn +35 ⚡ by opening different RAXDEV apps in the Apps tab (up to 3×/day), then spend it in RXHQ for 2× Turbo mode!`,
+      openPocketTab: true,
     };
   }
 
@@ -323,7 +655,7 @@ export function askRaxdevBrain(
   }
 
   // 6. Currencies & Wallet summary
-  if (lower.includes('valut') || lower.includes('rx') || lower.includes('diamant') || lower.includes('denar') || lower.includes('currenc') || lower.includes('wallet')) {
+  if (lower.includes('valut') || lower.includes('diamant') || lower.includes('currenc') || lower.includes('wallet') || lower.includes('rx kovanc')) {
     return {
       text:
         lang === 'sl'
@@ -339,11 +671,11 @@ export function askRaxdevBrain(
       text:
         lang === 'sl'
           ? context.signedIn
-            ? 'Prijavljen si z Google računom! Tvoji RX kovanci, Diamanti in Energija se samodejno prenašajo med vsemi RAXDEV aplikacijami.'
-            : 'Preklopi na zavihek Pocket OS in klikni Google prijava — tako se tvoj napredek varno sinhronizira v oblak (Supabase) in sledi po vseh aplikacijah!'
+            ? 'Prijavljen si z Google računom! Tvoji RX kovanci, Diamanti in Energija se samodejno prenašajo med vsemi 15 živimi RAXDEV aplikacijami.'
+            : 'Preklopi na zavihek Aplikacije in klikni Google prijava — tako se tvoj napredek varno sinhronizira v oblak (Supabase) po celotnem RAXDEV portalu!'
           : context.signedIn
-            ? 'You are signed in with Google! Your RX coins, Diamonds, and Energy sync across every RAXDEV app automatically.'
-            : 'Switch to the Pocket OS tab and tap Google Sign-In to sync your wallet and progress across every RAXDEV app via Supabase!',
+            ? 'You are signed in with Google! Your RX coins, Diamonds, and Energy sync across all 15 live RAXDEV apps automatically.'
+            : 'Switch to the Apps tab and tap Google Sign-In to sync your wallet and progress across the entire RAXDEV portal!',
       openPocketTab: true,
     };
   }
@@ -359,13 +691,57 @@ export function askRaxdevBrain(
     };
   }
 
-  // 9. RXHQ info
-  if (lower.includes('bothq') || lower.includes('rxhq') || lower.includes('rx hq') || lower.includes('pisarn') || lower.includes('igra') || lower.includes('robot')) {
+  // 9. Recommend games / list all apps
+  if (lower.includes('priporoči mi igro') || lower.includes('priporoci mi igro') || lower.includes('recommend a game')) {
+    const games = getActiveRaxdevCatalog().filter((a) => a.category === 'igre' && a.status === 'live' && a.id !== context.appId);
+    const pick = games.slice(0, 4);
+    const names = pick.map((g) => g.name).join(', ');
     return {
       text:
         lang === 'sl'
-          ? 'RXHQ je 3D strojnica RAXDEV ekosistema: v njej 6 živih robotkov dela v pisarnah, pije kavo in proizvaja RX kovance za celoten portal. Odpreš ga lahko v zavihku Pocket OS!'
-          : 'RXHQ is the 3D engine room of RAXDEV: 6 living robots work in offices, grab espresso, and generate RX coins for the entire portal. Launch it from the Pocket OS tab!',
+          ? `V RAXDEV zbirki imamo več odličnih iger brez reklam: ${names}. Vsak obisk nove aplikacije ti prinese tudi +35 ⚡ Energije za RXHQ!`
+          : `The RAXDEV collection has several ad-free browser games: ${names}. Visiting a new app also awards +35 ⚡ Energy for RXHQ!`,
+      recommendedApps: pick,
+      openPocketTab: true,
+    };
+  }
+
+  if (lower.includes('katere aplikacije') || lower.includes('vse aplikacije') || lower.includes('which apps') || lower.includes('all apps')) {
+    const liveApps = getActiveRaxdevCatalog().filter((a) => a.id !== 'portal' && a.status === 'live');
+    const featured = liveApps.filter((a) => a.id !== context.appId).slice(0, 4);
+    return {
+      text:
+        lang === 'sl'
+          ? `V ekosistemu RAXDEV je trenutno ${liveApps.length} živih aplikacij in iger (od ChefDice in CutReceipt do Casino Tycoon, Ratescape, RAKAGAME in Welcomi360). Vse najdeš v zavihku Aplikacije!`
+          : `The RAXDEV ecosystem currently has ${liveApps.length} live apps and games (from ChefDice and CutReceipt to Casino Tycoon, Ratescape, RAKAGAME, and Welcomi360). Browse all of them in the Apps tab!`,
+      recommendedApps: featured,
+      openPocketTab: true,
+    };
+  }
+
+  // 10. Smart topic-to-app recommendation (cooking, bills, allergens, kids, sports, hotels, etc.)
+  const matchedApps = findRecommendedApps(clean, 3).filter((a) => a.id !== context.appId);
+  if (matchedApps.length > 0 && !lower.includes('rxhq') && !lower.includes('bothq')) {
+    const listText = matchedApps
+      .map((a) => `• ${a.name} — ${lang === 'sl' ? a.shortDescSl : a.shortDescEn}`)
+      .join('\n');
+    return {
+      text:
+        lang === 'sl'
+          ? `Za to imamo v RAXDEV ekosistemu pravo aplikacijo:\n${listText}`
+          : `We have the right RAXDEV app for that:\n${listText}`,
+      recommendedApps: matchedApps,
+      openPocketTab: true,
+    };
+  }
+
+  // 11. RXHQ info
+  if (lower.includes('bothq') || lower.includes('rxhq') || lower.includes('rx hq') || lower.includes('pisarn') || lower.includes('robot')) {
+    return {
+      text:
+        lang === 'sl'
+          ? 'RXHQ je 3D strojnica RAXDEV ekosistema: v njej 6 živih robotkov dela v pisarnah, pije kavo in proizvaja RX kovance za celoten portal. Odpreš ga lahko v zavihku Aplikacije!'
+          : 'RXHQ is the 3D engine room of RAXDEV: 6 living robots work in offices, grab espresso, and generate RX coins for the entire portal. Launch it from the Apps tab!',
       openPocketTab: true,
       generic: true,
     };
@@ -375,8 +751,8 @@ export function askRaxdevBrain(
   return {
     text:
       lang === 'sl'
-        ? `Živjo! Sem zeleni RXDEV1 — tvoj stalni offline pomočnik na vseh RAXDEV straneh. Vprašaj me o Energiji ⚡, valutah, Google prijavi, nočnem pohodu ob 3:00 ali vpiši skrito kodo!`
-        : `Hi! I am green RXDEV1 — your permanent offline helper across all RAXDEV apps. Ask me about Energy ⚡, currencies, Google sync, my 3:00 AM patrol, or enter a secret code!`,
+        ? 'Živjo! Sem zeleni RXDEV1 — tvoj stalni pomočnik vseh 17 RAXDEV aplikacij. Vprašaj me za priporočilo igre ali orodja, o Energiji ⚡, valutah ali vpiši skrito kodo!'
+        : 'Hi! I am green RXDEV1 — your permanent helper across all 17 RAXDEV apps. Ask me to recommend a game or tool, explain Energy ⚡ or currencies, or enter a secret code!',
     generic: true,
   };
 }

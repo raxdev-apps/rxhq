@@ -19,6 +19,7 @@ import {
   type RxVoxelRobotRig,
 } from '../three/rxVoxelRobot';
 import { soundEngine } from '../services/sound';
+import { getSavedEcoMode } from '../utils/ecoMode';
 
 export type WelcomeStageMode = 'meeting' | 'squad' | 'office' | 'campus' | 'spotlight';
 
@@ -404,19 +405,20 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       }
     })();
 
+    const isEco = getSavedEcoMode();
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
+      antialias: !isSoftwareGl && !isEco,
+      powerPreference: isEco ? 'low-power' : 'high-performance',
       alpha: true,
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;
-    const livePixelRatio = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2);
+    const livePixelRatio = isSoftwareGl || isEco ? 1 : Math.min(window.devicePixelRatio, 1.75);
     renderer.setPixelRatio(livePixelRatio);
     renderer.setSize(width, height);
     renderer.setClearColor(0x181410, 1);
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.enabled = !isSoftwareGl && !isEco;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
@@ -1552,8 +1554,20 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     let lastTime = performance.now();
     let elapsed = 0;
 
+    let lastRenderAt = 0;
+
     const animate = (now: number) => {
       if (disposed) return;
+      if (document.visibilityState === 'hidden') {
+        lastTime = now;
+        rafId = window.requestAnimationFrame(animate);
+        return;
+      }
+      if (isEco && now - lastRenderAt < 31) {
+        rafId = window.requestAnimationFrame(animate);
+        return;
+      }
+      lastRenderAt = now;
       const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.05);
       lastTime = now;
       elapsed += dt;

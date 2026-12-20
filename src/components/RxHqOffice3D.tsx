@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  Leaf,
   Maximize2,
   Minimize2,
   Moon,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AGENT_CONFIGS, AGENT_ORDER, formatCompact, getOverclockTier } from '../data/agents';
 import { soundEngine } from '../services/sound';
+import { getSavedEcoMode, saveEcoMode } from '../utils/ecoMode';
 import type { AgentId, AgentState, GoldenCrate, Lang } from '../types/bothq';
 import { MeetingRoomBriefCard } from './MeetingRoomBriefCard';
 import { drawRxHqVoxelLogoCanvas } from './RxHqVoxelLogo';
@@ -913,6 +915,15 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   const rxdev1SkinRef = useRef<Rxdev1SkinId>(equippedRxdev1Skin);
   rxdev1SkinRef.current = equippedRxdev1Skin;
 
+  const applyEcoModeFnRef = useRef<((enabled: boolean) => void) | null>(null);
+  const [ecoMode, setEcoMode] = useState<boolean>(() => getSavedEcoMode());
+  const ecoModeRef = useRef<boolean>(ecoMode);
+  ecoModeRef.current = ecoMode;
+
+  useEffect(() => {
+    applyEcoModeFnRef.current?.(ecoMode);
+  }, [ecoMode]);
+
   useEffect(() => {
     if (shuttleLaunchSeq > 0) {
       triggerShuttleLaunchFnRef.current?.();
@@ -1028,16 +1039,30 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
 
+    const initialEco = ecoModeRef.current;
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: !isSoftwareGl && !initialEco,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: initialEco ? 'low-power' : 'high-performance',
     });
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.75));
+    const applyEcoSettings = (enabled: boolean) => {
+      const targetRatio =
+        isSoftwareGl || enabled ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
+      renderer.setPixelRatio(targetRatio);
+      renderer.shadowMap.enabled = !isSoftwareGl && !enabled;
+      renderer.shadowMap.needsUpdate = true;
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      renderer.setSize(w, h);
+    };
+    applyEcoModeFnRef.current = applyEcoSettings;
+    renderer.setPixelRatio(
+      isSoftwareGl || initialEco ? 1 : Math.min(window.devicePixelRatio || 1, 1.75)
+    );
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
-    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.enabled = !isSoftwareGl && !initialEco;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -3643,8 +3668,24 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     let pendingFence: WebGLSync | null = null;
 
+    let lastRenderAt = 0;
+
     const animateFrame = (now: number) => {
       if (disposed) return;
+
+      // 0% GPU/CPU poraba, ko je zavihek v ozadju
+      if (document.visibilityState === 'hidden') {
+        lastTime = now;
+        rafId = window.requestAnimationFrame(animateFrame);
+        return;
+      }
+
+      // Eco 3D način: mirnih ~30 FPS za tekoče delovanje brez gretja telefona
+      if (ecoModeRef.current && !isSoftwareGl && now - lastRenderAt < 31) {
+        rafId = window.requestAnimationFrame(animateFrame);
+        return;
+      }
+      lastRenderAt = now;
 
       if (isSoftwareGl && isWebGL2 && glCtx && pendingFence) {
         const gl2 = glCtx as WebGL2RenderingContext;
@@ -4425,6 +4466,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     return () => {
       disposed = true;
+      applyEcoModeFnRef.current = null;
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timeoutId);
       if (isSoftwareGl && isWebGL2 && glCtx && pendingFence) {
@@ -5017,6 +5059,36 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
               <span className="hidden sm:inline">{lang === 'sl' ? 'Kampus' : 'Campus'}</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playTap();
+              setEcoMode((prev) => {
+                const next = !prev;
+                saveEcoMode(next);
+                return next;
+              });
+            }}
+            title={
+              lang === 'sl'
+                ? ecoMode
+                  ? 'Eco 3D aktiven (varčen način za hitro delovanje — klikni za HD 3D)'
+                  : 'HD 3D aktiven (klikni za varčni Eco 3D način)'
+                : ecoMode
+                  ? 'Eco 3D active (fast battery-saving mode — click for HD 3D)'
+                  : 'HD 3D active (click for fast Eco 3D mode)'
+            }
+            aria-pressed={ecoMode}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+              ecoMode
+                ? 'bg-emerald-500/18 border-emerald-400/55 text-emerald-200 hover:bg-emerald-500/26'
+                : 'bg-[#0E131C]/94 border-white/12 text-neutral-300 hover:text-white hover:border-emerald-400/50'
+            }`}
+          >
+            <Leaf className={`w-3.5 h-3.5 ${ecoMode ? 'text-emerald-300' : 'text-neutral-400'}`} />
+            <span className="hidden md:inline">{ecoMode ? 'Eco' : 'HD'}</span>
+          </button>
 
           {onToggleCinemaMode && (
             <button
