@@ -1,15 +1,19 @@
 name: Build & Deploy RXHQ
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,20 +26,19 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npx tsc --noEmit
       - run: npx vite build
-      - run: node scripts/build-singlefile.mjs
       - name: Varnostni pregled (brez starega projekta in skrivnih ključev)
         run: |
-          F=public/exports/bothq-index.html
-          if grep -q "nokzwxurhvsjpsuhzglb" $F; then echo "Stari Supabase projekt!"; exit 1; fi
-          if grep -qE "sb_secret_[A-Za-z0-9]{10}" $F; then echo "Skrivni ključ!"; exit 1; fi
+          if grep -rq "nokzwxurhvsjpsuhzglb" dist; then echo "Stari Supabase projekt!"; exit 1; fi
+          if grep -rqE "sb_secret_[A-Za-z0-9]{10}" dist; then echo "Skrivni ključ!"; exit 1; fi
       - name: Pripravi stran
         run: |
-          mkdir -p site
-          cp public/exports/bothq-index.html site/index.html
+          rm -rf site
+          cp -r dist site
           touch site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
