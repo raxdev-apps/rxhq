@@ -1389,6 +1389,8 @@ export function mountRaxdevPocketOsWidget(): void {
         rig.root.rotation.y = 0;
         anchor.style.transform = '';
         anchor.style.opacity = '';
+        hintBadge.style.visibility = '';
+        syncCallChip();
       } else if (tourStep >= 0) {
         let face = 0;
         if (tourStep === 0) {
@@ -1400,15 +1402,18 @@ export function mountRaxdevPocketOsWidget(): void {
         }
         rig.root.rotation.y = THREE.MathUtils.damp(rig.root.rotation.y, face, 8, dt);
         if (tourStep === 3) {
-          const q = Math.min(1, walkT / 0.4);
-          anchor.style.transformOrigin = '50% 100%';
-          anchor.style.transform = `scale(${1 - 0.75 * q})`;
-          anchor.style.opacity = String(1 - q * q);
+          // značka ostane pri miru; robotek in podloga se skrijeta vanjo
+          if (hintBadge.style.visibility !== 'hidden') { hintBadge.style.visibility = 'hidden'; syncCallChip(); }
+          const q = Math.min(1, walkT / 0.45);
+          anchor.style.transformOrigin = '50% calc(100% - 10px)';
+          anchor.style.transform = `scale(${1 - q * q * 0.96})`;
+          anchor.style.opacity = String(1 - q * q * q);
           if (q >= 1) {
             awayState = 'gone';
             anchor.classList.add('away');
             anchor.style.transform = '';
             anchor.style.opacity = '';
+            hintBadge.style.visibility = '';
             rig.root.rotation.y = 0;
             syncCallChip();
           }
@@ -1569,7 +1574,7 @@ export function mountRaxdevPocketOsWidget(): void {
   shadow.appendChild(callChip);
   callChip.addEventListener('click', () => comeBack('chat'));
   function syncCallChip(): void {
-    const show = awayState === 'gone';
+    const show = awayState === 'gone' || (awayState === 'tour' && tourStep === 3);
     callChip.classList.toggle('on', show);
     // na istem mestu, kjer je bil napis pod robotkom
     const cs = window.getComputedStyle(anchor);
