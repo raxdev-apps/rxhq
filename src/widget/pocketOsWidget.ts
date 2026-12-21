@@ -185,9 +185,11 @@ const SHADOW_STYLES = `
   .rx-dust { position: fixed; z-index: 2147482999; width: 7px; height: 7px; border-radius: 2px; pointer-events: none; background: #4ade80; box-shadow: 0 0 8px #4ade80; animation: rxDust .9s ease-out forwards; }
   .rx-dust.w { background: #f3f1ea; box-shadow: 0 0 6px rgba(255,255,255,.6); }
   @keyframes rxDust { to { transform: translate(var(--dx), var(--dy)) rotate(140deg) scale(.2); opacity: 0; } }
-  .rx-call { position: fixed; z-index: 2147483000; bottom: 18px; display: none; align-items: center; gap: 6px; padding: 7px 11px 7px 9px; border-radius: 999px; border: 1px solid rgba(74,222,128,.5); background: rgba(8,12,10,.88); color: #4ade80; font: 700 11px/1 ui-monospace, monospace; letter-spacing: .08em; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.4), 0 0 14px rgba(74,222,128,.2); pointer-events: auto; }
-  .rx-call.on { display: inline-flex; }
-  .rx-call i { width: 8px; height: 8px; border-radius: 2px; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+  /* Klicni gumb je videti enako kot napis RXDEV1 pod robotkom (zeleno-bel). */
+  .rx-call { position: fixed; z-index: 2147483000; display: none; margin: 0; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(34,197,94,.42); background: rgba(9,12,18,.92); color: #e5e7eb; font-family: inherit; font-size: 10px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.55); pointer-events: auto; transform: translateX(50%); }
+  .rx-call.on { display: block; }
+  .rx-call span { color: #4ade80; }
+  .rx-call::after { content: ""; position: absolute; inset: -12px; } /* večja površina za dotik */
   .rx-canvas {
     position: absolute;
     right: 0;
@@ -1399,7 +1401,7 @@ export function mountRaxdevPocketOsWidget(): void {
         rig.root.rotation.y = THREE.MathUtils.damp(rig.root.rotation.y, face, 8, dt);
         if (tourStep === 3) {
           const q = Math.min(1, walkT / 0.8);
-          anchor.style.transformOrigin = '100% 100%';
+          anchor.style.transformOrigin = '50% 100%';
           anchor.style.transform = `scale(${1 - 0.75 * q})`;
           anchor.style.opacity = String(1 - q * q);
           if (q >= 1) {
@@ -1560,14 +1562,17 @@ export function mountRaxdevPocketOsWidget(): void {
   const callChip = document.createElement('button');
   callChip.type = 'button';
   callChip.className = 'rx-call';
-  callChip.innerHTML = '<i></i><span>RXDEV1</span>';
+  callChip.innerHTML = '<span>RX</span>DEV1';
   callChip.title = lang === 'sl' ? 'Pokliči RXDEV1 nazaj' : 'Call RXDEV1 back';
   shadow.appendChild(callChip);
   callChip.addEventListener('click', () => comeBack('chat'));
   function syncCallChip(): void {
     const show = awayState === 'gone';
     callChip.classList.toggle('on', show);
-    callChip.style.right = '18px';
+    // na istem mestu, kjer je bil napis pod robotkom
+    const cs = window.getComputedStyle(anchor);
+    callChip.style.right = `${(parseFloat(cs.right) || 14) + BASE_W / 2}px`;
+    callChip.style.bottom = `${(parseFloat(cs.bottom) || 14) + 2}px`;
   }
   bridge.subscribe(() => syncCallChip());
   wowBtn.addEventListener('click', (e) => { e.stopPropagation(); goAway(); });
