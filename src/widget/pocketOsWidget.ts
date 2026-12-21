@@ -1355,7 +1355,8 @@ export function mountRaxdevPocketOsWidget(): void {
   let lastT = performance.now();
   let elapsed = 0;
   let currentExpanded = false;
-  let awayState: 'home' | 'leaving' | 'gone' | 'coming' = 'home';
+  let awayState: 'home' | 'leaving' | 'gone' | 'coming' | 'tour' = 'home';
+  let tourStep = -1, tourMid = 0; // -1 čaka na postavitev, 0 do sredine, 1 maha, 2 nazaj, 3 v ikono
   let walkX = 0, walkT = 0, walkDir = 1, walkGoal = 0, padFade = 1;
   let pendingOpen: 'chat' | 'pocket' | null = null;
 
@@ -1378,7 +1379,46 @@ export function mountRaxdevPocketOsWidget(): void {
       return; // robotek je odšel: nič ne riše
     }
     let pose: 'idle' | 'walk' = 'idle';
-    if (awayState === 'leaving' || awayState === 'coming') {
+    if (awayState === 'tour') {
+      walkT += dt;
+      if (panelOpen) {
+        // obiskovalec ga je tapnil: ostane doma
+        awayState = 'home';
+        rig.root.rotation.y = 0;
+        anchor.style.transform = '';
+        anchor.style.opacity = '';
+      } else if (tourStep >= 0) {
+        let face = 0;
+        if (tourStep === 0) {
+          pose = 'walk'; face = -Math.PI / 2;
+          walkX = Math.max(tourMid, walkX - 150 * dt);
+          if (walkX === tourMid) { tourStep = 1; walkT = 0; rig.waveTimer = 2.2; rig.happyTimer = 2.2; }
+        } else if (tourStep === 1) {
+          if (walkT > 2.4) { tourStep = 2; walkT = 0; }
+        } else if (tourStep === 2) {
+          pose = 'walk'; face = Math.PI / 2;
+          walkX = Math.min(0, walkX + 150 * dt);
+          if (walkX === 0) { tourStep = 3; walkT = 0; }
+        }
+        rig.root.rotation.y = THREE.MathUtils.damp(rig.root.rotation.y, face, 8, dt);
+        if (tourStep === 3) {
+          const q = Math.min(1, walkT / 0.8);
+          anchor.style.transformOrigin = '100% 100%';
+          anchor.style.transform = `scale(${1 - 0.75 * q})`;
+          anchor.style.opacity = String(1 - q * q);
+          if (q >= 1) {
+            awayState = 'gone';
+            anchor.classList.add('away');
+            anchor.style.transform = '';
+            anchor.style.opacity = '';
+            rig.root.rotation.y = 0;
+            syncCallChip();
+          }
+        } else {
+          anchor.style.transform = `translateX(${walkX.toFixed(1)}px)`;
+        }
+      }
+    } else if (awayState === 'leaving' || awayState === 'coming') {
       walkT += dt;
       const leaving = awayState === 'leaving';
       const turnT = leaving ? 0.9 : 0;           // pri odhodu najprej pomaha
@@ -1444,6 +1484,27 @@ export function mountRaxdevPocketOsWidget(): void {
   };
   let idleFrame = 0;
 
+  // Vstopni sprehod (vklopi ga stran z window.RAXDEV_BOT_TOUR): do sredine, pomaha, nazaj v kot, v ikono.
+  const flags = window as unknown as { RAXDEV_BOT_TOUR?: boolean };
+  if (flags.RAXDEV_BOT_TOUR) {
+    flags.RAXDEV_BOT_TOUR = false;
+    awayState = 'tour';
+    anchor.style.opacity = '0';
+    window.setTimeout(() => { // šele ko so vsi elementi pripravljeni
+      anchor.style.opacity = '';
+      if (disposed) return;
+      const r = anchor.getBoundingClientRect();
+      anchor.classList.remove('away');
+      walkDir = 1;
+      tourMid = Math.min(0, window.innerWidth / 2 - (r.left + r.width / 2));
+      walkX = window.innerWidth - r.left + 40;
+      rig.root.rotation.y = -Math.PI / 2;
+      anchor.style.transform = `translateX(${walkX}px)`;
+      tourStep = 0;
+      syncCallChip();
+    }, 0);
+  }
+
   rafId = window.requestAnimationFrame(tick);
 
   // ===== WOW odhod / prihod =====
@@ -1487,7 +1548,7 @@ export function mountRaxdevPocketOsWidget(): void {
   }
   function comeBack(tab?: 'chat' | 'pocket'): void {
     try { window.localStorage.removeItem(AWAY_KEY); } catch { /* ignore */ }
-    if (awayState === 'home' || awayState === 'coming') { if (tab) setPanelOpen(true, tab); return; }
+    if (awayState === 'home' || awayState === 'coming' || awayState === 'tour') { if (tab) setPanelOpen(true, tab); return; }
     pendingOpen = tab || null;
     anchor.classList.remove('away');
     const r = anchor.getBoundingClientRect();
@@ -1525,7 +1586,7 @@ export function mountRaxdevPocketOsWidget(): void {
   if (startedAway) { awayState = 'gone'; anchor.classList.add('away'); syncCallChip(); }
   goAwayFn = goAway;
 
-  openPanelFn = (tab) => (awayState === 'home' ? setPanelOpen(true, tab) : comeBack(tab || 'chat'));
+  openPanelFn = (tab) => (awayState === 'home' || awayState === 'tour' ? setPanelOpen(true, tab) : comeBack(tab || 'chat'));
   closePanelFn = () => setPanelOpen(false);
   triggerVortexFn = () => triggerRobotTap(rig, 'vortex');
   triggerPopFn = () => triggerRobotTap(rig, 'pop3x');
