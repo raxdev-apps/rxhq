@@ -218,22 +218,16 @@ declare global {
     document.body.appendChild(host);
     loaderHost = host;
 
-    // Na hitrih namiznih napravah po umiritvi strani tiho nadgradimo v polnega 3D robotka.
-    // Na varčnem načinu, počasni povezavi ali ko je robotek na sprehodu ostane ultra-lahka značka do klika.
+    // Po nalaganju strani nadgradimo v polnega 3D robotka; na sprehodu ostane majhna značka.
     if (!away) {
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-      const saveData = Boolean(conn?.saveData) || conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g';
-      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const isNarrowMobile = window.innerWidth < 768;
-      if (!saveData && !reducedMotion && !isNarrowMobile) {
-        const scheduleUpgrade = () => {
-          idleTimer = window.setTimeout(() => {
-            if (!unmounted && !coreApi) void loadCore();
-          }, 3200);
-        };
-        if (document.readyState === 'complete') scheduleUpgrade();
-        else window.addEventListener('load', scheduleUpgrade, { once: true });
-      }
+      // 3D robotek se naloži na vseh napravah, tudi na telefonu.
+      const scheduleUpgrade = () => {
+        idleTimer = window.setTimeout(() => {
+          if (!unmounted && !coreApi) void loadCore();
+        }, 600);
+      };
+      if (document.readyState === 'complete') scheduleUpgrade();
+      else window.addEventListener('load', scheduleUpgrade, { once: true });
     }
   }
 
