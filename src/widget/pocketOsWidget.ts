@@ -1394,13 +1394,13 @@ export function mountRaxdevPocketOsWidget(): void {
         if (tourStep === 0) {
           pose = 'walk'; face = Math.PI / 2;
           walkX = Math.min(0, walkX + Math.max(150, window.innerWidth / 6) * dt);
-          if (walkX === 0) { tourStep = 1; walkT = 0; rig.waveTimer = 1.6; rig.happyTimer = 1.6; }
+          if (walkX === 0) { tourStep = 1; walkT = 0; rig.waveTimer = 0.5; rig.happyTimer = 0.5; }
         } else if (tourStep === 1) {
-          if (walkT > 1.8) { tourStep = 3; walkT = 0; }
+          if (walkT > 0.5) { tourStep = 3; walkT = 0; }
         }
         rig.root.rotation.y = THREE.MathUtils.damp(rig.root.rotation.y, face, 8, dt);
         if (tourStep === 3) {
-          const q = Math.min(1, walkT / 0.8);
+          const q = Math.min(1, walkT / 0.4);
           anchor.style.transformOrigin = '50% 100%';
           anchor.style.transform = `scale(${1 - 0.75 * q})`;
           anchor.style.opacity = String(1 - q * q);
