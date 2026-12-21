@@ -1488,9 +1488,10 @@ export function mountRaxdevPocketOsWidget(): void {
     flags.RAXDEV_BOT_TOUR = false;
     awayState = 'tour';
     anchor.style.opacity = '0';
-    window.setTimeout(() => { // šele ko so vsi elementi pripravljeni
+    const start = () => { // šele ko so vsi elementi pripravljeni in stran reče "zdaj" (RAXDEV_BOT_HOLD)
+      if (disposed || awayState !== 'tour') return;
+      if ((window as unknown as { RAXDEV_BOT_HOLD?: boolean }).RAXDEV_BOT_HOLD) { window.setTimeout(start, 100); return; }
       anchor.style.opacity = '';
-      if (disposed) return;
       const r = anchor.getBoundingClientRect();
       anchor.classList.remove('away');
       walkDir = 1;
@@ -1499,7 +1500,8 @@ export function mountRaxdevPocketOsWidget(): void {
       anchor.style.transform = `translateX(${walkX}px)`;
       tourStep = 0;
       syncCallChip();
-    }, 0);
+    };
+    window.setTimeout(start, 0);
   }
 
   rafId = window.requestAnimationFrame(tick);
