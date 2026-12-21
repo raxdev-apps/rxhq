@@ -179,6 +179,7 @@ declare global {
       .rxl-btn.bot:hover{transform:translateY(-3px) scale(1.03);border-color:rgba(74,222,128,.8);box-shadow:0 16px 34px rgba(0,0,0,.6),0 0 30px rgba(34,197,94,.34)}
       .rxl-btn.chip{flex-direction:row;padding:7px 11px 7px 9px;border-radius:999px;font:700 11px/1 ui-monospace,monospace;letter-spacing:.08em;color:#4ade80;background:rgba(8,12,10,.9);box-shadow:0 6px 18px rgba(0,0,0,.4),0 0 14px rgba(74,222,128,.2)}
       .rxl-btn.loading{opacity:.85;animation:rxlPulse .9s ease-in-out infinite}
+      .rxl-btn.wait{opacity:0;pointer-events:none}
       .rxl-dot{width:8px;height:8px;border-radius:2px;background:#4ade80;box-shadow:0 0 8px #4ade80}
       .rxl-tag{background:rgba(9,12,18,.92);border:1px solid rgba(34,197,94,.42);color:#e5e7eb;font:700 10px/1 Inter,sans-serif;letter-spacing:.04em;padding:2px 7px;border-radius:6px}
       .rxl-tag b{color:#4ade80}
@@ -220,14 +221,15 @@ declare global {
 
     // Po nalaganju strani nadgradimo v polnega 3D robotka; na sprehodu ostane majhna značka.
     if (!away) {
-      // 3D robotek se naloži na vseh napravah, tudi na telefonu.
-      const scheduleUpgrade = () => {
-        idleTimer = window.setTimeout(() => {
-          if (!unmounted && !coreApi) void loadCore();
-        }, 600);
+      // 3D robotek se naloži na vseh napravah; do takrat je začasna ikona skrita (pokaže se le, če nalaganje ne uspe).
+      btn.classList.add('wait');
+      const reveal = () => btn.classList.remove('wait');
+      window.setTimeout(reveal, 20000);
+      const upgrade = () => {
+        if (!unmounted && !coreApi) void loadCore().then((api) => { if (!api) reveal(); });
       };
-      if (document.readyState === 'complete') scheduleUpgrade();
-      else window.addEventListener('load', scheduleUpgrade, { once: true });
+      if (document.readyState === 'complete') upgrade();
+      else window.addEventListener('load', upgrade, { once: true });
     }
   }
 
