@@ -1356,7 +1356,7 @@ export function mountRaxdevPocketOsWidget(): void {
   let elapsed = 0;
   let currentExpanded = false;
   let awayState: 'home' | 'leaving' | 'gone' | 'coming' | 'tour' = 'home';
-  let tourStep = -1, tourMid = 0; // -1 čaka na postavitev, 0 do sredine, 1 maha, 2 nazaj, 3 v ikono
+  let tourStep = -1; // -1 čaka na postavitev, 0 hodi z leve v desni kot, 1 maha, 3 v ikono
   let walkX = 0, walkT = 0, walkDir = 1, walkGoal = 0, padFade = 1;
   let pendingOpen: 'chat' | 'pocket' | null = null;
 
@@ -1390,15 +1390,11 @@ export function mountRaxdevPocketOsWidget(): void {
       } else if (tourStep >= 0) {
         let face = 0;
         if (tourStep === 0) {
-          pose = 'walk'; face = -Math.PI / 2;
-          walkX = Math.max(tourMid, walkX - 150 * dt);
-          if (walkX === tourMid) { tourStep = 1; walkT = 0; rig.waveTimer = 2.2; rig.happyTimer = 2.2; }
-        } else if (tourStep === 1) {
-          if (walkT > 2.4) { tourStep = 2; walkT = 0; }
-        } else if (tourStep === 2) {
           pose = 'walk'; face = Math.PI / 2;
-          walkX = Math.min(0, walkX + 150 * dt);
-          if (walkX === 0) { tourStep = 3; walkT = 0; }
+          walkX = Math.min(0, walkX + Math.max(150, window.innerWidth / 6) * dt);
+          if (walkX === 0) { tourStep = 1; walkT = 0; rig.waveTimer = 1.6; rig.happyTimer = 1.6; }
+        } else if (tourStep === 1) {
+          if (walkT > 1.8) { tourStep = 3; walkT = 0; }
         }
         rig.root.rotation.y = THREE.MathUtils.damp(rig.root.rotation.y, face, 8, dt);
         if (tourStep === 3) {
@@ -1484,7 +1480,7 @@ export function mountRaxdevPocketOsWidget(): void {
   };
   let idleFrame = 0;
 
-  // Vstopni sprehod (vklopi ga stran z window.RAXDEV_BOT_TOUR): do sredine, pomaha, nazaj v kot, v ikono.
+  // Vstopni sprehod (vklopi ga stran z window.RAXDEV_BOT_TOUR): z leve čez zaslon v desni kot, pomaha, v ikono.
   const flags = window as unknown as { RAXDEV_BOT_TOUR?: boolean };
   if (flags.RAXDEV_BOT_TOUR) {
     flags.RAXDEV_BOT_TOUR = false;
@@ -1496,9 +1492,8 @@ export function mountRaxdevPocketOsWidget(): void {
       const r = anchor.getBoundingClientRect();
       anchor.classList.remove('away');
       walkDir = 1;
-      tourMid = Math.min(0, window.innerWidth / 2 - (r.left + r.width / 2));
-      walkX = window.innerWidth - r.left + 40;
-      rig.root.rotation.y = -Math.PI / 2;
+      walkX = -(r.right + 40); // vedno pride z leve strani in prehodi cel zaslon
+      rig.root.rotation.y = Math.PI / 2;
       anchor.style.transform = `translateX(${walkX}px)`;
       tourStep = 0;
       syncCallChip();
