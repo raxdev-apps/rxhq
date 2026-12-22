@@ -29,6 +29,7 @@ import {
   createRxPortalButtonSvgElement,
 } from '../utils/rxHqVoxelLogoCore';
 import { rxMemory } from '../services/memory';
+import { openEconomyGuide } from '../utils/economyGuide';
 import { mountMiniRobot, waveMiniRobot } from './miniRobot';
 
 const POS_STORAGE_KEY = 'raxdev_rxdev1_corner_pos_v1';
@@ -705,6 +706,10 @@ export function mountRaxdevPocketOsWidget(): void {
 
   const walletLabel = document.createElement('div');
   walletLabel.className = 'rx-section-label';
+  const ecoBtn = document.createElement('button');
+  ecoBtn.type = 'button';
+  ecoBtn.className = 'rx-quick-btn';
+  ecoBtn.addEventListener('click', () => openEconomyGuide(lang, false));
   const appsLabel = document.createElement('div');
   appsLabel.className = 'rx-section-label';
   const memCard = document.createElement('div');
@@ -732,7 +737,7 @@ export function mountRaxdevPocketOsWidget(): void {
     renderMemCard();
     appendMessage('bot', lang === 'sl' ? 'Končano, vse o tebi sem pozabil. Začniva na novo!' : 'Done, I forgot everything about you. Let us start fresh!');
   });
-  pocketContainer.append(authCard, memCard, walletLabel, walletGrid, appsLabel, appList);
+  pocketContainer.append(authCard, memCard, walletLabel, walletGrid, ecoBtn, appsLabel, appList);
   body.append(chatContainer, pocketContainer);
 
   const appendMessage = (who: 'bot' | 'user', text: string) => {
@@ -855,6 +860,7 @@ export function mountRaxdevPocketOsWidget(): void {
     rxpStat.labelEl.textContent = lang === 'sl' ? 'RXP Sezona' : 'Seasonal RXP';
     renderMemCard();
     walletLabel.textContent = lang === 'sl' ? 'Denarnica' : 'Wallet';
+    ecoBtn.textContent = lang === 'sl' ? '? Kako deluje ekonomija' : '? How the economy works';
     appsLabel.textContent = lang === 'sl' ? 'RAXDEV aplikacije' : 'RAXDEV apps';
 
     rxStat.valEl.textContent = state.rxCoins.toLocaleString('en-US', { maximumFractionDigits: 1 });

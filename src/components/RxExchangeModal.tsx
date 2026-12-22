@@ -2,6 +2,8 @@ import React from 'react';
 import { ArrowRightLeft, Coins, Crown, Gem, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { formatCompact } from '../data/agents';
 import { MRX_PER_RX, RX_PER_DIAMOND, RX_TO_DIAMOND_PACKS } from '../data/economyV2';
+import { openEconomyGuide } from '../utils/economyGuide';
+import { CircleHelp } from 'lucide-react';
 import type { ExchangeLedgerEntry, Lang } from '../types/bothq';
 import { RxFrameCorners } from './RxProductArtwork';
 import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.webp';
@@ -156,9 +158,14 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
                 <ArrowRightLeft className="w-4 h-4 text-[#4ADE80]" />
                 <span>{sl ? 'Korak 1 · Pretvori mRX v redki RX' : 'Step 1 · Convert mRX to scarce RX'}</span>
               </div>
-              <span className="text-xs font-mono tabular-nums text-stone-400">
-                1.000 mRX = 1 RX
-              </span>
+              <button
+                    type="button"
+                    onClick={() => openEconomyGuide(lang)}
+                    className="min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <CircleHelp className="w-3.5 h-3.5" />
+                    {sl ? 'Kako deluje?' : 'How it works'}
+                  </button>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">

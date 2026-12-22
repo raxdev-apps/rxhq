@@ -32,6 +32,8 @@ import { rxMemory } from '../services/memory';
 import { RXHQ_VERSION, RXHQ_VERSION_DATE } from '../version';
 import { memoryChatReply } from '../services/memoryChat';
 import { useRobotPortraits } from '../three/robotPortraitCache';
+import { openEconomyGuide } from '../utils/economyGuide';
+import { CircleHelp } from 'lucide-react';
 import type { AuthUserProfile, Lang } from '../types/bothq';
 import { RxHqVoxelLogo } from './RxHqVoxelLogo';
 import { RxFrameCorners } from './RxProductArtwork';
@@ -382,6 +384,16 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
 
               {/* Dual Economy 2.0 Wallet (Scarce RX + Working mRX + ⚡ + 💎 + RXP) */}
               <div className="space-y-2.5">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => openEconomyGuide(lang)}
+                    className="min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <CircleHelp className="w-3.5 h-3.5" />
+                    {lang === 'sl' ? 'Kako deluje?' : 'How it works'}
+                  </button>
+                </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rxhq-obsidian-card rounded-xl p-3 border-[#F5B951]/40">
                     <div className="text-[10px] uppercase tracking-wider text-[#E6BE73]">

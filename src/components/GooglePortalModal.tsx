@@ -25,6 +25,8 @@ import { PROFILE_BADGE_META } from '../data/evolutionAndShop';
 import { getRaxdevBridge, type RaxdevBridgeState } from '../services/raxdevBridge';
 import { soundEngine } from '../services/sound';
 import { useRobotPortraits } from '../three/robotPortraitCache';
+import { openEconomyGuide } from '../utils/economyGuide';
+import { CircleHelp } from 'lucide-react';
 import type { AuthUserProfile, Lang } from '../types/bothq';
 import { RXHQ_LOGO_V1_PALETTE, RXHQ_VOXEL_GLYPHS } from '../utils/rxHqVoxelLogoCore';
 import { RxFrameCorners } from './RxProductArtwork';
@@ -575,9 +577,14 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                       {sl ? 'EKONOMIJA 3.0 · DVOJNI WALLET' : 'ECONOMY 3.0 · DUAL WALLET'}
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] text-stone-400">
-                    1.000 mRX = 1 RX
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openEconomyGuide(lang)}
+                    className="min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  >
+                    <CircleHelp className="w-3.5 h-3.5" />
+                    {sl ? 'Kako deluje?' : 'How it works'}
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
