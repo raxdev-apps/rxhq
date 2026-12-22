@@ -372,7 +372,7 @@ function loadInitialState(lang: Lang): ReturnType<typeof loadSavedState> {
   const adj = bridge.getWalletAdj();
   const month = new Date().toISOString().slice(0, 7);
   const player: PlayerState = { ...st.player, walletAdjRx: adj.rx, walletAdjGems: adj.gems, rxpMonth: month };
-  if (!st.founderMigrated && bridge.hasStoredWallet()) {
+  if (bridge.hasStoredWallet() && (!st.founderMigrated || bridge.getState().walletBase)) {
     player.rxCoins = bridge.getState().rxCoins;
     player.gems = bridge.getState().raxDiamonds;
   }

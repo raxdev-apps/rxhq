@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { createSafeRenderer } from '../three/safeRenderer';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sparkles, RotateCw, Coffee, Cpu, Zap, Play } from 'lucide-react';
 import { AGENT_ORDER } from '../data/agents';
@@ -423,11 +424,12 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     })();
 
     const isEco = getSavedEcoMode();
-    const renderer = new THREE.WebGLRenderer({
+    const renderer = createSafeRenderer(container, {
       antialias: !isSoftwareGl && !isEco,
       powerPreference: isEco ? 'low-power' : 'high-performance',
       alpha: true,
     });
+    if (!renderer) return;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;
@@ -2734,6 +2736,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       roomEnv.dispose();
       pmrem.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // sprosti 3D kontekst brskalnika
       if (renderer.domElement.parentNode) {
         renderer.domElement.parentNode.removeChild(renderer.domElement);
       }

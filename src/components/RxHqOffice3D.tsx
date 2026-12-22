@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { createSafeRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -1027,6 +1028,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         isSoftwareGl = /swiftshader|llvmpipe|software|mesa offscreen|microsoft basic/i.test(
           rendererStr
         );
+        glProbe.getExtension('WEBGL_lose_context')?.loseContext();
       }
     } catch {
       isSoftwareGl = false;
@@ -1036,11 +1038,12 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const height = Math.max(1, container.clientHeight);
 
     const initialEco = ecoModeRef.current;
-    const renderer = new THREE.WebGLRenderer({
+    const renderer = createSafeRenderer(container, {
       antialias: !isSoftwareGl && !initialEco,
       alpha: false,
       powerPreference: initialEco ? 'low-power' : 'high-performance',
     });
+    if (!renderer) return;
     const applyEcoSettings = (enabled: boolean) => {
       const targetRatio =
         isSoftwareGl || enabled ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
@@ -4506,6 +4509,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       envTex.dispose();
       pmrem.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // sprosti 3D kontekst brskalnika
     };
   }, []);
 

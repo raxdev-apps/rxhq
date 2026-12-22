@@ -1071,7 +1071,8 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
   }
 
   public grantFounderV1Migration(bonusRx: number): RaxdevBridgeState {
-    this.state.rxCoins = Math.max(0, bonusRx);
+    // Račun, ki ga strežnik že vodi, obdrži svoje stanje (prej se je tu znižalo na bonus in odštelo v bazi).
+    if (!this.state.walletBase) this.state.rxCoins = Math.max(this.state.rxCoins, bonusRx);
     this.state.economyVersion = 2;
     this.state.founderV1Migrated = true;
     this.state.equippedBadge = 'founder_v1';

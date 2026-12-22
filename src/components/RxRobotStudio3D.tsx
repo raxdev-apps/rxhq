@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { createSafeRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RxHqVoxelLogo, drawRxHqVoxelLogoCanvas } from './RxHqVoxelLogo';
@@ -461,6 +462,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
       const dbg = glProbe?.getExtension('WEBGL_debug_renderer_info');
       const rendererName = dbg ? String(glProbe?.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
       isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic render|warp/i.test(rendererName);
+      glProbe?.getExtension('WEBGL_lose_context')?.loseContext();
     } catch {
       isSoftwareGl = false;
     }
@@ -468,11 +470,12 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     let viewportW = Math.max(container.clientWidth, 320);
     let viewportH = Math.max(container.clientHeight, 320);
 
-    const renderer = new THREE.WebGLRenderer({
+    const renderer = createSafeRenderer(container, {
       antialias: !isSoftwareGl,
       alpha: true,
       powerPreference: 'high-performance',
     });
+    if (!renderer) return;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(viewportW, viewportH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1121,6 +1124,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
       roomEnv.dispose();
       pmrem.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // sprosti 3D kontekst brskalnika
 
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
