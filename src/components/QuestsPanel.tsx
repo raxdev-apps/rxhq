@@ -71,9 +71,10 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
           <button
             type="button"
             onClick={() => setSection('daily')}
-            className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            aria-pressed={section === 'daily'}
+            className={`rx-seg min-h-[38px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               section === 'daily'
-                ? 'rxhq-btn-emerald'
+                ? ''
                 : 'text-stone-300 hover:text-white hover:bg-white/[0.05]'
             }`}
           >
@@ -92,9 +93,10 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
           <button
             type="button"
             onClick={() => setSection('achievements')}
-            className={`min-h-[38px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+            aria-pressed={section === 'achievements'}
+            className={`rx-seg min-h-[38px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
               section === 'achievements'
-                ? 'rxhq-btn-brass'
+                ? ''
                 : 'text-stone-300 hover:text-white hover:bg-white/[0.05]'
             }`}
           >
@@ -142,7 +144,7 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
               className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.92) 48%, rgba(17,14,11,0.45) 82%, rgba(17,14,11,0.22) 100%)',
+                  'linear-gradient(90deg, rgb(var(--rx-base, 17 14 11) / calc(0.97 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.92 + var(--rx-veil, 0))) 48%, rgb(var(--rx-base, 17 14 11) / calc(0.45 + var(--rx-veil, 0))) 82%, rgb(var(--rx-base, 17 14 11) / calc(0.22 + var(--rx-veil, 0))) 100%)',
               }}
               aria-hidden="true"
             />
@@ -313,7 +315,7 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
                         }}
                         className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold whitespace-nowrap ${
                           isReady
-                            ? 'rxhq-btn-emerald cursor-pointer'
+                            ? 'rxhq-btn-brass cursor-pointer'
                             : 'bg-white/6 text-stone-500 cursor-not-allowed'
                         }`}
                       >
@@ -342,7 +344,7 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
               className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.90) 50%, rgba(17,14,11,0.42) 84%, rgba(17,14,11,0.2) 100%)',
+                  'linear-gradient(90deg, rgb(var(--rx-base, 17 14 11) / calc(0.97 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.90 + var(--rx-veil, 0))) 50%, rgb(var(--rx-base, 17 14 11) / calc(0.42 + var(--rx-veil, 0))) 84%, rgb(var(--rx-base, 17 14 11) / calc(0.2 + var(--rx-veil, 0))) 100%)',
               }}
               aria-hidden="true"
             />

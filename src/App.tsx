@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ThemeTestStrip } from './components/ThemeTestStrip';
 import { BottomCommandDock } from './components/BottomCommandDock';
 import { type CanvasPulseEvent } from './components/IsometricWorkshopCanvas';
 import type { OnboardingStepReward } from './components/RxGuideAssistant';
@@ -394,7 +395,12 @@ function loadSavedState(
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return {
-        player: { ...defaultPlayer, offlineVaultRx: 25, offlineVaultLp: 6 },
+        player: {
+          ...defaultPlayer,
+          offlineVaultRx: 25,
+          offlineVaultLp: 6,
+          ...(import.meta.env.VITE_RX_THEME_TEST && !localStorage.getItem('rxhq_test_fresh') ? { coins: 5519, rxCoins: 230, gems: 30 } : {}),
+        },
         agents: defaultAgents,
         expansion: defaultExpansion,
         simApprovals: createInitialSimApprovals(lang),
@@ -4107,6 +4113,10 @@ export default function App() {
     setSelectedAgentId(null);
   };
 
+  useEffect(() => {
+    document.documentElement.dataset.rxaccent = bridgeState.activePortalTheme;
+  }, [bridgeState.activePortalTheme]);
+
   const rootThemeBgClass =
     bridgeState.activePortalTheme === 'oled_black'
       ? 'bg-black'
@@ -4279,17 +4289,17 @@ export default function App() {
       </main>
 
       {/* Persistent Live In-Game RXDEV1 Guide Robot Assistant */}
-      {!cinemaMode &&
-        !showWelcomePage &&
-        !showRobotStudio &&
-        !showPocketOs &&
-        !showGooglePortal &&
-        !showStage2Modal &&
-        !showExchangeModal &&
-        !showFounderMigration &&
-        !selectedAgentId &&
-        !activeTab && (
+      {!cinemaMode && !showWelcomePage && !showRobotStudio && (
           <RxGuideAssistant
+            hidden={
+              showPocketOs ||
+              showGooglePortal ||
+              showStage2Modal ||
+              showExchangeModal ||
+              showFounderMigration ||
+              Boolean(selectedAgentId) ||
+              Boolean(activeTab)
+            }
             lang={lang}
             t={t}
             player={player}
@@ -4681,6 +4691,7 @@ export default function App() {
 
       {/* Toast Feedback Stack */}
       <ToastStack toasts={toasts} />
+      {import.meta.env.VITE_RX_THEME_TEST ? <ThemeTestStrip lang={lang} /> : null}
     </div>
   );
 }

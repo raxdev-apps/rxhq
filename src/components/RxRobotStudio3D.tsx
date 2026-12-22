@@ -312,7 +312,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     saveInnerCoreMode(mode);
     onChangeInnerCoreMode?.(mode);
   };
-  const [controlsOpen, setControlsOpen] = useState<boolean>(true);
+  const [controlsOpen, setControlsOpen] = useState<boolean>(() => window.innerWidth >= 640 && window.innerHeight >= 500);
   const [dockTab, setDockTab] = useState<StudioDockTab>('customize');
   const [appearances, setAppearances] = useState<RobotAppearanceMap>(() =>
     getSavedRobotAppearances()
@@ -1387,10 +1387,11 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
       )}
 
       {/* Minimal Top Studio Header (no backdrop-blur over WebGL) */}
-      <header className="fixed top-0 left-0 right-0 z-30 h-[54px] px-3 sm:px-5 bg-[#0B0E12]/92 border-b border-white/10 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <header className="rx-studio-head fixed top-0 left-0 right-0 z-30 h-[54px] px-3 sm:px-5 bg-[#0B0E12]/92 border-b border-white/10 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 shrink-0 sm:shrink sm:min-w-0">
           <button
             type="button"
+            aria-label={t.studio3d.backToWorkshop}
             onClick={() => {
               soundEngine.playTap();
               onClose();
@@ -1401,7 +1402,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
             <span className="hidden sm:inline">{t.studio3d.backToWorkshop}</span>
           </button>
 
-          <div className="min-w-0 flex items-center gap-2.5 truncate">
+          <div className="min-w-0 hidden sm:flex items-center gap-2.5 truncate">
             <RxHqVoxelLogo height={18} />
             <span className="text-white/20 text-xs hidden sm:inline">/</span>
             <span className="text-xs font-medium text-neutral-300 truncate">{headerSubtitle}</span>
@@ -1496,7 +1497,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
           <button
             type="button"
             onClick={handleDownloadZipBackup}
-            className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-300 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-300 hidden sm:inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             title={lang === 'sl' ? 'Prenesi ZIP backup' : 'Download ZIP backup'}
           >
             <Download className="w-3.5 h-3.5" />
@@ -1508,7 +1509,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
       {/* Collapsible Bottom Control Dock (hidden in corner preview so bottom-right stays 100% clear) */}
       {viewMode !== 'corner' && (
         <div className="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-24px)] max-w-[780px] flex flex-col items-center pointer-events-none">
-          <div className="pointer-events-auto mb-1.5 flex items-center gap-1.5">
+          <div className="rx-studio-tabs pointer-events-auto mb-1.5 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -1558,7 +1559,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
           </div>
 
           {controlsOpen && (
-            <div className="pointer-events-auto w-full rounded-2xl bg-[#0B0E14]/96 border border-white/12 p-3 sm:p-3.5 shadow-2xl space-y-2.5">
+            <div className="rx-studio-panel pointer-events-auto w-full rounded-2xl bg-[#0B0E14]/96 border border-white/12 p-3 sm:p-3.5 shadow-2xl space-y-2.5">
               {/* Row 1: All 6 RX Astro Characters (always accessible) */}
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                 {ROLE_ORDER.map((id) => {

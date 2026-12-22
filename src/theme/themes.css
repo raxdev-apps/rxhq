@@ -1,0 +1,126 @@
+/* ============ RXHQ teme oken: žetoni + značaj posamezne teme ============ */
+
+/* Izbirnik videza (vse teme) */
+.rx-theme-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.rx-theme-picker button {
+  min-height: 40px; padding: 0 6px; border-radius: 11px; border: 1px solid rgb(214 168 90 / .22);
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  font-size: 12px; font-weight: 600; color: #d6d3d1; cursor: pointer; white-space: nowrap;
+}
+.rx-theme-picker button[aria-pressed='true'] { border-color: #34d399; color: #fff; background: rgb(16 185 129 / .16); }
+.rx-swatch { width: 24px; height: 18px; border-radius: 6px; display: inline-flex; align-items: end; justify-content: center; gap: 2px; padding: 3px; border: 1px solid rgb(120 100 70 / .45); flex: none; }
+.rx-swatch i { width: 7px; height: 7px; border-radius: 50%; }
+.rx-app-icon { border-radius: 11px; box-shadow: 0 3px 8px rgb(0 0 0 / .28); }
+
+/* ---------- Privzeta · Čista temna: ista postavitev kot Čista, nevtralno temna ---------- */
+html[data-rxui='cista-temna'] {
+  color-scheme: dark;
+  --rx-base: 17 24 22;
+  --rx-s0: #111816; --rx-s1: #1a2320; --rx-s2: #232e2a; --rx-s3: #2e3b36;
+  --rx-well: #0c1210; --rx-tint: #cfe6da; --rx-scrim: rgb(3 8 6 / .68);
+  --rx-ink1: #f2f7f4; --rx-ink2: #d0dbd5; --rx-ink3: #aab9b1; --rx-ink4: #93a39b;
+  --rx-line: #35443e; --rx-brass-line: #41534b;
+  --rx-emerald: #58d98d; --rx-emerald-fill: #2fc56e;
+  --rx-brass: #f5bf55; --rx-brass-fill: #f0a31a;
+  --rx-sky: #74c7f2; --rx-sky-fill: #35a7e0;
+  --rx-violet: #bda0f7; --rx-violet-fill: #9a72ea;
+  --rx-rose: #ff94a0; --rx-rose-fill: #ec5b6e;
+  --rx-shadow: 0 2px 8px rgb(0 0 0 / .28);
+  --rx-pop: 0 26px 70px rgb(0 0 0 / .6);
+  --rx-card-border: 1.5px solid #3a4b44; --rx-radius: 14px; --rx-ink-mix: 0%;
+  --rx-btn: #14803f; --rx-btn-ink: #fff; --rx-btn-edge: #1b9a4d;
+  --rx-gold: #ffc247; --rx-gold-ink: #33210a; --rx-gold-edge: #ffc247;
+  --rx-body: 'Plus Jakarta Sans', system-ui, sans-serif; --rx-head: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+/* ---------- Tema 1 · Jutro: topel papir, medenina, globoko zelena ---------- */
+html[data-rxui='jutro'] {
+  --rx-base: 251 244 230;
+  --rx-s0: #fbf4e6; --rx-s1: #fffbf2; --rx-s2: #f5ead3; --rx-s3: #ecdcbb;
+  --rx-well: #f3e7ce; --rx-tint: #7a5a24; --rx-scrim: rgb(58 40 16 / .5);
+  --rx-ink1: #2b1f10; --rx-ink2: #4f3e29; --rx-ink3: #6a573e; --rx-ink4: #7b684e;
+  --rx-line: #dcc79c; --rx-brass-line: #b98a35;
+  --rx-emerald: #17683d; --rx-emerald-fill: #2b9a5d;
+  --rx-brass: #855309; --rx-brass-fill: #d99a2b;
+  --rx-sky: #1b6285; --rx-sky-fill: #3c97c0;
+  --rx-violet: #6a449e; --rx-violet-fill: #9470c8;
+  --rx-rose: #a8323f; --rx-rose-fill: #d65a66;
+  --rx-shadow: 0 6px 18px rgb(92 64 20 / .13);
+  --rx-pop: 0 28px 70px rgb(58 38 10 / .36);
+  --rx-card-border: 1.5px solid #dac08c; --rx-radius: 16px; --rx-ink-mix: 46%;
+  --rx-btn: linear-gradient(180deg, #2a8a55, #1b6b3f); --rx-btn-ink: #fff; --rx-btn-edge: #124c2b;
+  --rx-gold: linear-gradient(180deg, #f3c25a, #dc9a2a); --rx-gold-ink: #35220a; --rx-gold-edge: #a66c12;
+  --rx-body: 'Plus Jakarta Sans', system-ui, sans-serif; --rx-head: 'Outfit', system-ui, sans-serif;
+}
+
+/* ---------- Tema 2 · Čista: bela, mirna, zelena samo za dejanja ---------- */
+html[data-rxui='cista'] {
+  --rx-base: 255 255 255;
+  --rx-s0: #ffffff; --rx-s1: #f6f9f7; --rx-s2: #eaf1ed; --rx-s3: #dbe8e0;
+  --rx-well: #eef4f0; --rx-tint: #1d4a35; --rx-scrim: rgb(12 32 24 / .46);
+  --rx-ink1: #10211a; --rx-ink2: #34483f; --rx-ink3: #4e6359; --rx-ink4: #60756b;
+  --rx-line: #cfdcd4; --rx-brass-line: #b9cbc0;
+  --rx-emerald: #0b7238; --rx-emerald-fill: #12a150;
+  --rx-brass: #8a5200; --rx-brass-fill: #f0a31a;
+  --rx-sky: #0b6390; --rx-sky-fill: #1f93cc;
+  --rx-violet: #6539b0; --rx-violet-fill: #8c5fdc;
+  --rx-rose: #b3243c; --rx-rose-fill: #e04a5f;
+  --rx-shadow: 0 2px 8px rgb(16 50 34 / .09);
+  --rx-pop: 0 26px 70px rgb(8 34 22 / .3);
+  --rx-card-border: 1.5px solid #c6d5cc; --rx-radius: 14px; --rx-ink-mix: 46%;
+  --rx-btn: #12863f; --rx-btn-ink: #fff; --rx-btn-edge: #12863f;
+  --rx-gold: #ffc247; --rx-gold-ink: #33210a; --rx-gold-edge: #ffc247;
+  --rx-body: 'Plus Jakarta Sans', system-ui, sans-serif; --rx-head: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+/* ---------- Skupno vsem svetlim temam ---------- */
+html[data-rxui] #root { font-family: var(--rx-body); color: var(--rx-ink1); }
+html[data-rxui] .font-display { font-family: var(--rx-head); }
+html[data-rxui] .font-mono { font-family: var(--rx-body); font-variant-numeric: tabular-nums; letter-spacing: normal; }
+html[data-rxui] :is(.text-\[9px\], .text-\[10px\]) { font-size: 12px; }
+html[data-rxui] .text-\[11px\] { font-size: 12.5px; }
+html[data-rxui] .text-xs { font-size: 13px; }
+html[data-rxui] :is(h1, h2, h3, h4) { filter: none; }
+html[data-rxui] ::-webkit-scrollbar-thumb { background: var(--rx-brass-line); }
+html[data-rxui] ::placeholder { color: var(--rx-ink4); opacity: 1; }
+
+html[data-rxui] .rxhq-modal-frame { background: var(--rx-s0); border: 1px solid var(--rx-brass-line); box-shadow: var(--rx-pop); }
+html[data-rxui] .rxhq-modal-frame::after, html[data-rxui] .rx-corner { display: none; }
+html[data-rxui='jutro'] .rx-corner { display: block; border-color: #b98a35; }
+html[data-rxui] .rxhq-obsidian-card { background: var(--rx-s1); border: var(--rx-card-border); border-radius: var(--rx-radius); box-shadow: var(--rx-shadow); }
+html[data-rxui] .rxhq-obsidian-card:hover { border-color: var(--rx-brass-line); box-shadow: var(--rx-shadow); }
+html[data-rxui] .rxhq-dock-surface { background: var(--rx-s1); border: 2px solid var(--rx-accent, var(--rx-brass-line)) !important; box-shadow: 0 14px 36px rgb(40 26 6 / .3); }
+html[data-rxui] .rxhq-hud-surface, html[data-rxui] #root header.fixed { background: var(--rx-s1); border-bottom: 2px solid var(--rx-accent, var(--rx-brass-line)); box-shadow: 0 4px 16px rgb(40 26 6 / .18); }
+html[data-rxui] .rxhq-brass-hairline { background: var(--rx-brass-line); }
+html[data-rxui^='cista'] .rxhq-brass-hairline { background: var(--rx-emerald-fill); }
+
+html[data-rxui] :is(.rxhq-btn-emerald, .rxhq-btn-brass, .rxhq-btn-secondary) { border-radius: 12px; }
+html[data-rxui] .rxhq-btn-emerald { background: var(--rx-btn); color: var(--rx-btn-ink); border: 1px solid var(--rx-btn-edge); box-shadow: var(--rx-shadow); }
+html[data-rxui] .rxhq-btn-brass { background: var(--rx-gold); color: var(--rx-gold-ink); border: 1px solid var(--rx-gold-edge); box-shadow: var(--rx-shadow); }
+html[data-rxui] .rxhq-btn-secondary { background: var(--rx-s1); color: var(--rx-ink1); border: 1px solid var(--rx-brass-line); box-shadow: none; }
+html[data-rxui] .rxhq-btn-secondary:hover:not(:disabled) { background: var(--rx-s2); border-color: var(--rx-brass); }
+
+html[data-rxui] .rx-theme-picker button { border-color: var(--rx-line); color: var(--rx-ink2); font-size: 13px; background: var(--rx-s1); }
+html[data-rxui] .rx-theme-picker button[aria-pressed='true'] { border-color: var(--rx-emerald-fill); color: var(--rx-emerald); background: color-mix(in srgb, var(--rx-emerald-fill) 14%, var(--rx-s1)); font-weight: 700; }
+html[data-rxui] .rx-app-tile { background: var(--rx-s1); border: var(--rx-card-border); box-shadow: var(--rx-shadow); }
+html[data-rxui] .rx-app-tile:hover { background: var(--rx-s2); }
+html[data-rxui] .rx-app-icon { box-shadow: 0 2px 5px rgb(40 26 6 / .25); }
+
+/* Testni preklopnik (samo testna gradnja) */
+.rx-test-strip { position: fixed; right: 8px; top: 50%; translate: 0 -50%; z-index: 90; display: grid; gap: 4px; padding: 5px; border-radius: 16px; background: #fff; box-shadow: 0 8px 26px rgb(0 0 0 / .4); }
+.rx-test-strip button { max-width: 78px; min-height: 44px; min-width: 66px; padding: 4px 6px; border-radius: 12px; display: grid; justify-items: center; align-content: center; gap: 3px; font: 600 12px/1.1 'Plus Jakarta Sans', system-ui, sans-serif; color: #2b2b2b; cursor: pointer; }
+.rx-test-strip button[aria-pressed='true'] { background: #17683d; color: #fff; }
+.rx-test-strip .rx-test-one { display: none; }
+@media (max-width: 900px) {
+  .rx-test-strip { right: 0; padding: 3px; border-radius: 14px 0 0 14px; }
+  .rx-test-strip .rx-test-all { display: none; }
+  .rx-test-strip .rx-test-one { display: grid; min-width: 50px; }
+}
+
+/* Logotip RXHQ: beli "HQ" na svetli podlagi postane temen, brez sija */
+html[data-rxui]:not([data-rxui='cista-temna']) .rx-glyph-white { filter: brightness(.2); }
+html[data-rxui]:not([data-rxui='cista-temna']) .rx-glyph-green { filter: brightness(.82); }
+
+/* Slike za naslovi: svetlejša tančica, da je besedilo berljivo */
+html:is([data-rxui='cista'], [data-rxui='jutro']) { --rx-veil: .24; }
+html[data-rxui] .bg-violet-600\/95, html[data-rxui] .bg-violet-600\/95 span { color: #fff; }

@@ -12,19 +12,19 @@ export const RxFrameCorners: React.FC<{
   <>
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute top-1.5 left-1.5 ${sizeClass} border-t-2 border-l-2 rounded-tl-[4px] ${colorClass} z-30`}
+      className={`rx-corner pointer-events-none absolute top-1.5 left-1.5 ${sizeClass} border-t-2 border-l-2 rounded-tl-[4px] ${colorClass} z-30`}
     />
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute top-1.5 right-1.5 ${sizeClass} border-t-2 border-r-2 rounded-tr-[4px] ${colorClass} z-30`}
+      className={`rx-corner pointer-events-none absolute top-1.5 right-1.5 ${sizeClass} border-t-2 border-r-2 rounded-tr-[4px] ${colorClass} z-30`}
     />
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute bottom-1.5 left-1.5 ${sizeClass} border-b-2 border-l-2 rounded-bl-[4px] ${colorClass} z-30`}
+      className={`rx-corner pointer-events-none absolute bottom-1.5 left-1.5 ${sizeClass} border-b-2 border-l-2 rounded-bl-[4px] ${colorClass} z-30`}
     />
     <span
       aria-hidden="true"
-      className={`pointer-events-none absolute bottom-1.5 right-1.5 ${sizeClass} border-b-2 border-r-2 rounded-br-[4px] ${colorClass} z-30`}
+      className={`rx-corner pointer-events-none absolute bottom-1.5 right-1.5 ${sizeClass} border-b-2 border-r-2 rounded-br-[4px] ${colorClass} z-30`}
     />
   </>
 );

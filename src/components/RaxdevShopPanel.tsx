@@ -58,7 +58,7 @@ const CATEGORY_TABS: Array<{
   labelEn: string;
   icon: React.ReactNode;
 }> = [
-  { id: 'themes', labelSl: 'Teme', labelEn: 'Themes', icon: <Palette className="w-3.5 h-3.5" /> },
+  { id: 'themes', labelSl: 'Okvirji', labelEn: 'Frames', icon: <Palette className="w-3.5 h-3.5" /> },
   { id: 'skins', labelSl: 'Skini', labelEn: 'Skins', icon: <Sparkles className="w-3.5 h-3.5" /> },
   { id: 'badges', labelSl: 'Značke', labelEn: 'Badges', icon: <Award className="w-3.5 h-3.5" /> },
   {
@@ -123,7 +123,7 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(180deg, rgba(17,14,11,0.88) 0%, rgba(17,14,11,0.92) 56%, rgba(15,12,9,0.98) 100%)',
+              'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.88 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.92 + var(--rx-veil, 0))) 56%, rgb(var(--rx-base, 17 14 11) / calc(0.98 + var(--rx-veil, 0))) 100%)',
           }}
           aria-hidden="true"
         />
@@ -235,7 +235,8 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setCategory(tab.id)}
-              className={`min-h-[42px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-95 ${
+              aria-pressed={active}
+              className={`rx-seg min-h-[42px] px-3.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 active:scale-95 ${
                 active
                   ? 'bg-[#252018] border-[#E6BE73]/65 text-[#FAF6EF] shadow-[0_0_16px_rgba(214,168,90,0.18)]'
                   : 'bg-[#16130F] border-white/10 text-stone-400 hover:text-white hover:border-[#D6A85A]/30'
@@ -302,14 +303,14 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
                 <div
                   className="relative h-20 w-full px-3.5 sm:px-4 flex items-center justify-between overflow-hidden border-b border-white/8"
                   style={{
-                    background: `radial-gradient(circle at 82% 50%, ${item.previewColor}42 0%, rgba(20,17,13,0.92) 65%), linear-gradient(120deg, rgba(17,14,11,0.96) 0%, ${item.previewColor}22 100%)`,
+                    background: `radial-gradient(circle at 82% 50%, ${item.previewColor}42 0%, rgb(var(--rx-base, 17 14 11) / calc(0.92 + var(--rx-veil, 0))) 65%), linear-gradient(120deg, rgb(var(--rx-base, 17 14 11) / calc(0.96 + var(--rx-veil, 0))) 0%, ${item.previewColor}22 100%)`,
                   }}
                 >
                   <div className="flex items-center gap-3 min-w-0 z-10">
                     <div
                       className="w-12 h-12 rounded-xl border border-[#D6A85A]/35 flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.5)]"
                       style={{
-                        background: `radial-gradient(circle at 50% 45%, ${item.previewColor}33 0%, rgba(17,14,11,0.95) 78%)`,
+                        background: `radial-gradient(circle at 50% 45%, ${item.previewColor}33 0%, rgb(var(--rx-base, 17 14 11) / calc(0.95 + var(--rx-veil, 0))) 78%)`,
                       }}
                     >
                       <RxShopItemArtwork
@@ -320,7 +321,10 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
                     </div>
                     <div className="min-w-0">
                       <div className="font-mono text-[10px] uppercase tracking-wider text-[#E6BE73]">
-                        {item.category}
+                        {(() => {
+                          const c = CATEGORY_TABS.find((x) => x.id === item.category);
+                          return c ? (lang === 'sl' ? c.labelSl : c.labelEn) : item.category;
+                        })()}
                       </div>
                       <h4 className="font-display text-sm font-bold text-[#FAF6EF] truncate">
                         {getShopItemName(item, lang)}
@@ -393,8 +397,8 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
                     className={`min-h-[42px] px-4 rounded-xl text-xs font-bold active:scale-95 transition-all ${
                       affordable
                         ? item.currency === 'diamonds'
-                          ? 'bg-gradient-to-b from-violet-400 to-violet-600 hover:brightness-110 text-white shadow-[0_6px_18px_rgba(139,92,246,0.35)] cursor-pointer'
-                          : 'rxhq-btn-emerald cursor-pointer'
+                          ? 'rx-k-violet bg-gradient-to-b from-violet-400 to-violet-600 hover:brightness-110 text-white shadow-[0_6px_18px_rgba(139,92,246,0.35)] cursor-pointer'
+                          : 'rxhq-btn-brass cursor-pointer'
                         : 'bg-white/6 text-stone-500 cursor-not-allowed'
                     }`}
                   >

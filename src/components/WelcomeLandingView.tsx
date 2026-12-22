@@ -1,3 +1,4 @@
+import { rxInk } from '../theme/uiTheme';
 import React, { useCallback, useState } from 'react';
 import {
   ArrowRight,
@@ -214,7 +215,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
           className="absolute inset-0"
           style={{
             background:
-              'linear-gradient(180deg, rgba(17,14,11,0.52) 0%, rgba(17,14,11,0.82) 55%, #110E0B 100%)',
+              'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.52 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.82 + var(--rx-veil, 0))) 55%, rgb(var(--rx-base, 17 14 11)) 100%)',
           }}
         />
         <div
@@ -700,7 +701,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
                           </span>
                           <span
                             className="text-xs font-mono font-bold tabular-nums whitespace-nowrap"
-                            style={{ color: isUnlocked ? accent : '#8A8176' }}
+                            style={{ color: rxInk(isUnlocked ? accent : '#8A8176') }}
                           >
                             {isUnlocked
                               ? isSl
@@ -802,7 +803,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.1) 0%, rgba(17,14,11,0.88) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.1 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.88 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -853,7 +854,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  'linear-gradient(95deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.90) 56%, rgba(17,14,11,0.52) 100%)',
+                  'linear-gradient(95deg, rgb(var(--rx-base, 17 14 11) / calc(0.97 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.90 + var(--rx-veil, 0))) 56%, rgb(var(--rx-base, 17 14 11) / calc(0.52 + var(--rx-veil, 0))) 100%)',
               }}
               aria-hidden="true"
             />

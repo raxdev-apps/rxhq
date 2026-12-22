@@ -1,3 +1,4 @@
+import { rxInk } from '../theme/uiTheme';
 import React, { useState } from 'react';
 import {
   ArrowUpRight,
@@ -158,7 +159,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
           <div
             className="w-14 h-14 p-1.5 rounded-xl border border-[#D6A85A]/38 flex items-center justify-center shrink-0 overflow-hidden shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
             style={{
-              background: `radial-gradient(circle at 50% 44%, ${cfg.accent}34 0%, rgba(17,14,11,0.96) 78%)`,
+              background: `radial-gradient(circle at 50% 44%, ${cfg.accent}34 0%, rgb(var(--rx-base, 17 14 11) / calc(0.96 + var(--rx-veil, 0))) 78%)`,
             }}
           >
             {portraitUrl ? (
@@ -171,7 +172,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
             ) : (
               <span
                 className="font-display font-bold text-sm"
-                style={{ color: cfg.accent }}
+                style={{ color: rxInk(cfg.accent) }}
               >
                 {copy.name.slice(0, 2)}
               </span>
@@ -284,7 +285,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
       {state.unlocked && (
         <div className="mt-3.5 rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-bold" style={{ color: evo.color }}>
+            <span className="font-bold" style={{ color: rxInk(evo.color) }}>
               {lang === 'sl' ? evo.titleSl : evo.titleEn} · ×{evo.multiplier}
             </span>
             <span className="font-mono text-neutral-400">
@@ -392,6 +393,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
               type="button"
               onClick={() => onUpgrade(agentId)}
               disabled={!canAffordUpgrade}
+              data-rxtarget="upgrade"
               className={`flex-1 min-h-[44px] px-3.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2 whitespace-nowrap ${
                 canAffordUpgrade
                   ? 'rxhq-btn-emerald cursor-pointer'

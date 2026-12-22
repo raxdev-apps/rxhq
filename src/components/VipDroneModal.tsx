@@ -109,7 +109,7 @@ export function VipDroneModal({
             </div>
             <div
               className="mt-3 rounded-xl border border-white/10 p-6 text-center"
-              style={{ background: `radial-gradient(circle at 50% 0%, ${ad?.accent ?? '#4ade80'}44, #0D0A08 70%)` }}
+              style={{ background: `radial-gradient(circle at 50% 0%, ${ad?.accent ?? '#4ade80'}44, rgb(var(--rx-base, 13 10 8)) 70%)` }}
             >
               <div className="font-display text-2xl font-bold">{ad?.name ?? 'RAXDEV'}</div>
               <p className="mt-2 text-sm text-stone-200">{ad ? (sl ? ad.shortDescSl : ad.shortDescEn) : 'raxdev-apps.github.io'}</p>

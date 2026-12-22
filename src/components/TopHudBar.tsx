@@ -510,7 +510,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               onPointerDown={(e) => {
                 lastPointerTypeRef.current = e.pointerType;
               }}
-            onMouseEnter={(e) => handleMetricMouseEnter('mrx', e)}
+            data-rxcur="mrx"
+              onMouseEnter={(e) => handleMetricMouseEnter('mrx', e)}
             onMouseLeave={handleMetricMouseLeave}
             onClick={(e) => handleMetricClick('mrx', e, onOpenExchange)}
             className={`min-h-[38px] px-2 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
@@ -534,7 +535,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onPointerDown={(e) => {
               lastPointerTypeRef.current = e.pointerType;
             }}
-            onMouseEnter={(e) => handleMetricMouseEnter('rx', e)}
+            data-rxcur="rx"
+              onMouseEnter={(e) => handleMetricMouseEnter('rx', e)}
             onMouseLeave={handleMetricMouseLeave}
             onClick={(e) => handleMetricClick('rx', e, onOpenExchange)}
             className={`min-h-[38px] flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 rounded-lg border transition-colors cursor-pointer ${
@@ -559,6 +561,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
               onPointerDown={(e) => {
                 lastPointerTypeRef.current = e.pointerType;
               }}
+              data-rxcur="power"
               onMouseEnter={(e) => handleMetricMouseEnter('power', e)}
               onMouseLeave={handleMetricMouseLeave}
               onClick={(e) => handleMetricClick('power', e, onOpenExpansion)}
@@ -585,7 +588,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onPointerDown={(e) => {
               lastPointerTypeRef.current = e.pointerType;
             }}
-            onMouseEnter={(e) => handleMetricMouseEnter('crews', e)}
+            data-rxcur="crews"
+              onMouseEnter={(e) => handleMetricMouseEnter('crews', e)}
             onMouseLeave={handleMetricMouseLeave}
             onClick={(e) => handleMetricClick('crews', e, onOpenExpansion)}
             className={`${
@@ -615,7 +619,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onPointerDown={(e) => {
               lastPointerTypeRef.current = e.pointerType;
             }}
-            onMouseEnter={(e) => handleMetricMouseEnter('energy', e)}
+            data-rxcur="energy"
+              onMouseEnter={(e) => handleMetricMouseEnter('energy', e)}
             onMouseLeave={handleMetricMouseLeave}
             onClick={(e) => handleMetricClick('energy', e, onOpenPocketOs)}
             className={`min-h-[38px] px-2 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
@@ -636,7 +641,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onPointerDown={(e) => {
               lastPointerTypeRef.current = e.pointerType;
             }}
-            onMouseEnter={(e) => handleMetricMouseEnter('gems', e)}
+            data-rxcur="gems"
+              onMouseEnter={(e) => handleMetricMouseEnter('gems', e)}
             onMouseLeave={handleMetricMouseLeave}
             onClick={(e) => handleMetricClick('gems', e, onOpenShop)}
             className={`min-h-[38px] px-2 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${
@@ -655,7 +661,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             onPointerDown={(e) => {
               lastPointerTypeRef.current = e.pointerType;
             }}
-            onMouseEnter={(e) => handleMetricMouseEnter('rxp', e)}
+            data-rxcur="rxp"
+              onMouseEnter={(e) => handleMetricMouseEnter('rxp', e)}
             onMouseLeave={handleMetricMouseLeave}
             onClick={(e) => handleMetricClick('rxp', e, onOpenLeague)}
             className={`hidden xl:flex min-h-[38px] px-2 rounded-lg items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border ${

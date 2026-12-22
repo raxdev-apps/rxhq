@@ -138,6 +138,8 @@ export const BottomCommandDock: React.FC<BottomCommandDockProps> = ({
                 return (
                   <button
                     key={tab.id}
+                    data-rxtab={tab.id}
+                    aria-pressed={isActive}
                     type="button"
                     onClick={() => onSelectTab(tab.id)}
                     className={`relative min-h-[48px] sm:min-h-[44px] min-w-[58px] sm:min-w-0 px-2 sm:px-3 rounded-xl inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[10px] sm:text-xs font-semibold transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
@@ -149,6 +151,7 @@ export const BottomCommandDock: React.FC<BottomCommandDockProps> = ({
                     }`}
                   >
                     <span
+                      data-rxicon
                       className={
                         isActive
                           ? 'text-emerald-400'

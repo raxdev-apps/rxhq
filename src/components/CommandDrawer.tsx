@@ -1,3 +1,4 @@
+import { rxInk } from '../theme/uiTheme';
 import React, { useMemo } from 'react';
 import { LeagueBoard } from './LeagueBoard';
 import {
@@ -361,6 +362,14 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
 
   const currentMeta = tabMeta[tab];
 
+  const tabStripRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const strip = tabStripRef.current;
+    const active = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!strip || !active) return;
+    strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2;
+  }, [tab]);
+
   const quickTabs: Array<{
     id: Exclude<DrawerTab, null>;
     label: string;
@@ -425,7 +434,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
       <div
         className={`relative ${sizeClass} p-1.5 rounded-xl border border-[#D6A85A]/30 flex items-center justify-center shrink-0 overflow-hidden`}
         style={{
-          background: `radial-gradient(circle at 50% 44%, ${cfg.accent}2c 0%, rgba(17,14,11,0.96) 76%)`,
+          background: `radial-gradient(circle at 50% 44%, ${cfg.accent}2c 0%, rgb(var(--rx-base, 17 14 11) / calc(0.96 + var(--rx-veil, 0))) 76%)`,
           boxShadow: `inset 0 1px 0 rgba(255,235,190,0.14), 0 4px 14px rgba(0,0,0,0.45)`,
         }}
       >
@@ -439,7 +448,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
         ) : (
           <span
             className="font-display font-bold text-sm"
-            style={{ color: cfg.accent }}
+            style={{ color: rxInk(cfg.accent) }}
           >
             {copy.name.slice(0, 2)}
           </span>
@@ -459,6 +468,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
       }}
     >
       <div
+        data-rxsection={tab}
         className="rxhq-modal-frame w-full sm:max-w-[940px] max-h-[92dvh] sm:max-h-[86vh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden animate-panel-in"
         style={{ borderColor: THEME_ACCENT_LINE[activeTheme] }}
       >
@@ -474,7 +484,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
         <div className="rxhq-brass-hairline h-[2px] w-full shrink-0" aria-hidden="true" />
 
         {/* Panoramic Illustrated Hero Banner */}
-        <div className="relative h-[96px] sm:h-[138px] w-full shrink-0 overflow-hidden border-b border-[#D6A85A]/22 bg-[#110E0B]">
+        <div className="rx-win-banner relative h-[96px] sm:h-[138px] w-full shrink-0 overflow-hidden border-b border-[#D6A85A]/22 bg-[#110E0B]">
           <img
             src={currentMeta.banner}
             alt=""
@@ -487,22 +497,25 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                'linear-gradient(90deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.90) 44%, rgba(17,14,11,0.52) 76%, rgba(17,14,11,0.28) 100%)',
+                'linear-gradient(90deg, rgb(var(--rx-base, 17 14 11) / calc(0.97 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.90 + var(--rx-veil, 0))) 44%, rgb(var(--rx-base, 17 14 11) / calc(0.52 + var(--rx-veil, 0))) 76%, rgb(var(--rx-base, 17 14 11) / calc(0.28 + var(--rx-veil, 0))) 100%)',
             }}
             aria-hidden="true"
           />
           <div
             className="absolute inset-x-0 bottom-0 h-10 pointer-events-none"
             style={{
-              background: 'linear-gradient(180deg, transparent 0%, rgba(17,14,11,0.96) 100%)',
+              background: 'linear-gradient(180deg, transparent 0%, rgb(var(--rx-base, 17 14 11) / calc(0.96 + var(--rx-veil, 0))) 100%)',
             }}
             aria-hidden="true"
           />
 
           <div className="relative z-10 h-full px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center sm:items-start justify-between gap-2.5">
+            <span data-rxicon className="rx-title-icon self-center" aria-hidden="true">
+              {quickTabs.find((q) => q.id === tab)?.icon}
+            </span>
             <div className="min-w-0 flex-1 flex flex-col justify-center h-full">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono text-[9px] sm:text-[11px] font-semibold tracking-[0.16em] text-[#E6BE73] uppercase truncate">
+                <span className="font-mono text-[9px] sm:text-[11px] font-semibold tracking-[0.16em] text-[#E6BE73] uppercase truncate rx-eyebrow">
                   {currentMeta.eyebrow}
                 </span>
                 <span
@@ -511,7 +524,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                   {currentMeta.statValue}
                 </span>
               </div>
-              <h2 className="mt-0.5 font-display text-base sm:text-2xl font-bold text-[#FAF6EF] tracking-tight truncate drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+              <h2 className="mt-0.5 rx-win-title font-display text-base sm:text-2xl font-bold text-[#FAF6EF] tracking-tight leading-tight line-clamp-2 sm:line-clamp-1 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
                 {currentMeta.title}
               </h2>
               <p className="mt-1 hidden sm:block text-xs text-stone-300/90 leading-snug line-clamp-2">
@@ -545,7 +558,8 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
 
         {/* Glowing Sliding Quick-Switch Tab Strip */}
         <nav
-          className="px-2.5 sm:px-5 bg-[#120F0C] border-b border-[#D6A85A]/18 flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar shrink-0"
+          ref={tabStripRef}
+          className="relative px-2.5 sm:px-5 bg-[#120F0C] border-b border-[#D6A85A]/18 flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar shrink-0"
           aria-label={lang === 'sl' ? 'Zavihki poveljniškega okna' : 'Command drawer tabs'}
         >
           {quickTabs.map((item) => {
@@ -553,13 +567,15 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
             return (
               <button
                 key={item.id}
+                data-rxtab={item.id}
+                aria-pressed={active}
                 type="button"
                 onClick={() => onSwitchTab(item.id)}
                 className={`relative min-h-[44px] px-2.5 sm:px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active ? 'text-[#FAF6EF]' : 'text-stone-400 hover:text-stone-200'
                 }`}
               >
-                <span className={active ? 'text-emerald-400' : 'text-stone-500'}>
+                <span data-rxicon className={active ? 'text-emerald-400' : 'text-stone-500'}>
                   {item.icon}
                 </span>
                 <span>{item.label}</span>
@@ -586,7 +602,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
         </nav>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 pb-[max(20px,env(safe-area-inset-bottom))] space-y-4 bg-[#110E0B]">
+        <div className="rx-win-body flex-1 overflow-y-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 pb-[max(20px,env(safe-area-inset-bottom))] space-y-4 bg-[#110E0B]">
           {/* TAB: OFFICE & AGENTS */}
           {tab === 'office' && (
             <>
@@ -629,7 +645,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                     onClick={() => onClaimVault(true)}
                     className={`min-h-[42px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
                       player.offlineVaultRx >= 1
-                        ? 'rxhq-btn-emerald cursor-pointer'
+                        ? 'rxhq-btn-brass cursor-pointer'
                         : 'bg-white/5 text-stone-500 cursor-not-allowed'
                     }`}
                   >
@@ -792,6 +808,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                         <button
                           type="button"
                           disabled={!canAfford}
+                          data-rxtarget={state.unlocked ? 'upgrade' : undefined}
                           onClick={() =>
                             state.unlocked ? onUpgradeAgent(id) : onUnlockAgent(id)
                           }
@@ -809,6 +826,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                             <Lock className="w-3.5 h-3.5" />
                           )}
                           <span className="font-mono tabular-nums">
+                            {state.unlocked ? t.inspector.upgrade : t.inspector.unlock} ·{' '}
                             {formatCompact(cost, 1)} mRX
                           </span>
                         </button>
@@ -928,7 +946,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                       className="absolute inset-0"
                       style={{
                         background:
-                          'linear-gradient(180deg, rgba(17,14,11,0.2) 0%, rgba(17,14,11,0.92) 100%)',
+                          'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.2 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.92 + var(--rx-veil, 0))) 100%)',
                       }}
                       aria-hidden="true"
                     />
@@ -983,7 +1001,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                           <button
                             type="button"
                             onClick={() => onRejectItem(item.id)}
-                            className="min-h-[38px] px-3.5 rounded-lg bg-white/6 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-xs font-semibold text-stone-300 hover:text-rose-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="rx-k-rose min-h-[38px] px-3.5 rounded-lg bg-white/6 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-xs font-semibold text-stone-300 hover:text-rose-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                             {t.approvals.reject}
@@ -1107,7 +1125,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                       className="w-11 h-11 rounded-xl flex items-center justify-center border border-[#D6A85A]/30"
                       style={{ backgroundColor: `${TIER_ACCENT[player.leagueTier]}22` }}
                     >
-                      <Award className="w-5 h-5" style={{ color: TIER_ACCENT[player.leagueTier] }} />
+                      <Award className="w-5 h-5" style={{ color: rxInk(TIER_ACCENT[player.leagueTier]) }} />
                     </div>
                     <div>
                       <div className="text-[11px] text-stone-400">{tierInfo.perk}</div>

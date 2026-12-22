@@ -1,0 +1,172 @@
+/* ============ RXHQ gumbi, barve oken in kažipot za začetnike ============
+   Pomen barve je v vseh oknih enak:
+   zelena = naredi / nadgradi · zlata = RX in nagrade · modra = naroči / pomoč
+   vijolična = diamanti · siva s črtkanim robom = še ni na voljo            */
+
+html[data-rxui] {
+  --k-green: #15803d; --k-green-edge: #0b4f25; --k-green-ink: #fff;
+  --k-gold: #ffc53d; --k-gold-edge: #b9790a; --k-gold-ink: #3a2404;
+  --k-blue: #1f68b3; --k-blue-edge: #123f70; --k-blue-ink: #fff;
+  --k-violet: #7a43c9; --k-violet-edge: #4b2387; --k-violet-ink: #fff;
+  --k-rose: #b3293f; --k-plain: var(--rx-s1); --k-plain-edge: #9fb5a9; --k-plain-line: #a9bdb2;
+  --rx-tab: #15803d;
+}
+html[data-rxui='jutro'] { --k-plain-edge: #c09a52; --k-plain-line: #c9a663; }
+html[data-rxui='cista-temna'] { --k-plain: #26322d; --k-plain-edge: #0a0f0d; --k-plain-line: #566a61; --k-rose: #ff94a0; --k-green-edge: #0a4a23; }
+
+/* Barva razdelka: ista na meniju, zavihku in robu okna */
+html[data-rxui] :is([data-rxtab='office'], [data-rxsection='office']) { --rx-tab: #2470a8; }
+html[data-rxui] :is([data-rxtab='market'], [data-rxsection='market']) { --rx-tab: #b5540f; }
+html[data-rxui] :is([data-rxtab='expansion'], [data-rxsection='expansion']) { --rx-tab: #23793f; }
+html[data-rxui] :is([data-rxtab='quests'], [data-rxsection='quests']) { --rx-tab: #bd3549; }
+html[data-rxui] :is([data-rxtab='approvals'], [data-rxsection='approvals']) { --rx-tab: #17767a; }
+html[data-rxui] :is([data-rxtab='shop'], [data-rxsection='shop']) { --rx-tab: #7c48bd; }
+html[data-rxui] :is([data-rxtab='league'], [data-rxsection='league'], [data-rxsection='exchange']) { --rx-tab: #94650a; }
+html[data-rxui] :is([data-rxtab='logs'], [data-rxsection='logs']) { --rx-tab: #69594a; }
+
+/* Okno */
+html[data-rxui] .rxhq-modal-frame { border: 2px solid color-mix(in srgb, var(--rx-tab) 72%, var(--rx-line)) !important; }
+html[data-rxui] .rxhq-modal-frame .rxhq-brass-hairline { background: var(--rx-tab); height: 5px; }
+html[data-rxui] .rxhq-dock-surface .rxhq-brass-hairline { display: none; }
+
+/* Ploščice ikon */
+html[data-rxui] [data-rxicon] {
+  width: 28px; height: 28px; border-radius: 9px; display: inline-grid; place-items: center; flex: none;
+  color: #fff; background: var(--rx-tab);
+}
+html[data-rxui] [data-rxicon] svg { width: 17px; height: 17px; }
+html[data-rxui] .rx-title-icon { width: 52px; height: 52px; border-radius: 15px; }
+html[data-rxui] .rx-title-icon svg { width: 28px; height: 28px; }
+@media (max-width: 639px) {
+  html[data-rxui] .rx-title-icon { width: 42px; height: 42px; border-radius: 12px; }
+  html[data-rxui] .rx-title-icon svg { width: 23px; height: 23px; }
+}
+
+/* Zavihki in spodnji meni */
+html[data-rxui] [data-rxtab] { color: var(--rx-ink1); font-weight: 700; border-color: transparent; }
+html[data-rxui] [data-rxtab]:hover { background: color-mix(in srgb, var(--rx-tab) 16%, transparent); }
+html[data-rxui] [data-rxtab][aria-pressed='true'] { background: var(--rx-tab); color: #fff; border-color: transparent; box-shadow: none; }
+html[data-rxui] [data-rxtab][aria-pressed='true'] [data-rxicon] { background: rgb(255 255 255 / .2); }
+html[data-rxui] [data-rxtab][aria-pressed='true'] > span[aria-hidden] { display: none; }
+html[data-rxui] .rxhq-modal-frame nav { padding-block: 7px; gap: 5px; }
+html[data-rxui] .rxhq-modal-frame nav > [data-rxtab] { border-radius: 12px; padding-inline: 7px 10px; }
+
+/* Preklop znotraj okna */
+html[data-rxui] .rx-seg { border: 1.5px solid var(--k-plain-line); color: var(--rx-ink2); background: var(--rx-s1); font-weight: 700; }
+html[data-rxui] .rx-seg[aria-pressed='true'] { background: var(--rx-tab); border-color: var(--rx-tab); color: #fff; box-shadow: none; }
+html[data-rxui] .rx-seg[aria-pressed='true'] span { color: #fff; }
+
+/* ---------- Gumbi ---------- */
+html[data-rxui] :is(.rxhq-btn-emerald, .rxhq-btn-brass, .rxhq-btn-secondary, .rx-k-blue, .rx-k-violet, .rx-k-gold, .rx-k-rose):not(:disabled),
+html[data-rxui] :is(.rxhq-modal-frame, .rxhq-obsidian-card) button[class*='border-[#D6A85A]']:not(:disabled, .rx-seg, [data-rxtab]) {
+  --kf: var(--k-plain); --ke: var(--k-plain-edge); --ki: var(--rx-ink1); --kl: var(--k-plain-line);
+  background: var(--kf); color: var(--ki); border: 1.5px solid var(--kl); border-radius: 12px;
+  box-shadow: 0 3px 0 var(--ke); font-weight: 700; filter: none;
+  transition: transform .08s, box-shadow .08s, filter .12s;
+}
+html[data-rxui] .rxhq-btn-emerald:not(:disabled) { --kf: var(--k-green); --ke: var(--k-green-edge); --ki: var(--k-green-ink); --kl: var(--k-green); }
+html[data-rxui] :is(.rxhq-btn-brass, .rx-k-gold):not(:disabled) { --kf: var(--k-gold); --ke: var(--k-gold-edge); --ki: var(--k-gold-ink); --kl: var(--k-gold); }
+html[data-rxui] .rx-k-blue.rx-k-blue.rx-k-blue:not(:disabled) { --kf: var(--k-blue); --ke: var(--k-blue-edge); --ki: var(--k-blue-ink); --kl: var(--k-blue); }
+html[data-rxui] .rx-k-violet.rx-k-violet.rx-k-violet:not(:disabled) { --kf: var(--k-violet); --ke: var(--k-violet-edge); --ki: var(--k-violet-ink); --kl: var(--k-violet); }
+html[data-rxui] .rx-k-gold.rx-k-gold.rx-k-gold:not(:disabled) { --kf: var(--k-gold); --ke: var(--k-gold-edge); --ki: var(--k-gold-ink); --kl: var(--k-gold); }
+html[data-rxui] .rx-k-rose:not(:disabled) { --ki: var(--k-rose); --kl: var(--k-rose); }
+html[data-rxui] :is(.rxhq-btn-emerald, .rxhq-btn-brass, .rx-k-blue, .rx-k-violet, .rx-k-gold):not(:disabled) :is(span, svg) { color: inherit; }
+html[data-rxui] :is(.rxhq-btn-emerald, .rxhq-btn-brass, .rxhq-btn-secondary, .rx-k-blue, .rx-k-violet, .rx-k-gold, .rx-k-rose):hover:not(:disabled) { filter: brightness(1.08); }
+html[data-rxui] :is(.rxhq-btn-emerald, .rxhq-btn-brass, .rxhq-btn-secondary, .rx-k-blue, .rx-k-violet, .rx-k-gold, .rx-k-rose):active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ke); }
+html[data-rxui] :is(.rxhq-modal-frame, .rxhq-dock-surface) button:disabled {
+  background: var(--rx-s1); color: var(--rx-ink3); border: 1.5px dashed var(--k-plain-line); border-radius: 12px; box-shadow: none; opacity: 1; filter: none;
+}
+html[data-rxui] .rxhq-modal-frame button:disabled :is(span, svg) { color: inherit; }
+html[data-rxui] #root button:focus-visible { outline: 3px solid var(--rx-sky-fill); outline-offset: 2px; }
+
+/* Denar v zgornji vrstici: vsaka valuta svoja ploščica */
+html[data-rxui] [data-rxcur] { --c: var(--rx-tint); background: color-mix(in srgb, var(--c) 13%, var(--rx-s1)); border: 1.5px solid color-mix(in srgb, var(--c) 46%, var(--rx-s1)); }
+html[data-rxui] [data-rxcur]:hover { background: color-mix(in srgb, var(--c) 24%, var(--rx-s1)); }
+html[data-rxui] [data-rxcur='mrx'] { --c: var(--rx-emerald-fill); }
+html[data-rxui] [data-rxcur='rx'] { --c: var(--rx-brass-fill); }
+html[data-rxui] [data-rxcur='energy'] { --c: var(--rx-sky-fill); }
+html[data-rxui] [data-rxcur='gems'] { --c: var(--rx-violet-fill); }
+html[data-rxui] [data-rxcur='gems'] :is(span, svg) { color: var(--rx-violet); }
+
+/* ---------- Kažipot za prve minute ---------- */
+@keyframes rx-beacon { 50% { outline-color: transparent; } }
+html[data-rxnext='office'] .rxhq-dock-surface [data-rxtab='office'],
+html[data-rxnext='market'] .rxhq-dock-surface [data-rxtab='market'],
+html[data-rxnext='expansion'] .rxhq-dock-surface [data-rxtab='expansion'],
+html[data-rxnext='quests'] .rxhq-dock-surface [data-rxtab='quests'],
+html[data-rxnext='approvals'] .rxhq-dock-surface [data-rxtab='approvals'],
+html[data-rxnext='shop'] .rxhq-dock-surface [data-rxtab='shop'],
+html[data-rxstep='day1_upgrade_bot'] [data-rxtarget='upgrade']:not(:disabled),
+html[data-rxstep='day1_craft_or_ship'] [data-rxtarget='craft']:not(:disabled),
+html[data-rxstep='day1_first_build'] [data-rxtarget='plot']:not(:disabled),
+html[data-rxstep='day1_mint_rx'] [data-rxtarget='mint']:not(:disabled) {
+  outline: 3px solid #ffb01f; outline-offset: -3px; animation: rx-beacon 1.4s ease-in-out infinite;
+}
+html[data-rxstep] [data-rxtarget]:not(:disabled) { outline-offset: 2px !important; }
+@media (prefers-reduced-motion: reduce) { html[data-rxnext] *, html[data-rxstep] * { animation-name: none !important; } }
+
+html[data-rxui] .rx-step { background: transparent; border: 1.5px solid transparent; }
+html[data-rxui] .rx-step[aria-current] { background: color-mix(in srgb, var(--rx-emerald-fill) 14%, var(--rx-s1)); border-color: var(--rx-emerald-fill); }
+html[data-rxui] .rx-step[aria-current] button > span { white-space: normal; font-weight: 700; color: var(--rx-ink1); }
+
+.rx-legend { display: grid; gap: 7px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--rx-line); background: var(--rx-s1); font-size: 13px; line-height: 1.3; }
+.rx-legend li { display: grid; grid-template-columns: 26px auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.rx-legend i { height: 18px; border-radius: 6px; background: var(--f); box-shadow: 0 2px 0 var(--e); }
+.rx-legend b { color: var(--rx-ink1); }
+.rx-legend span { color: var(--rx-ink3); }
+.rx-legend [data-k='emerald'] { --f: var(--k-green); --e: var(--k-green-edge); }
+.rx-legend [data-k='brass'] { --f: var(--k-gold); --e: var(--k-gold-edge); }
+.rx-legend [data-k='blue'] { --f: var(--k-blue); --e: var(--k-blue-edge); }
+.rx-legend [data-k='violet'] { --f: var(--k-violet); --e: var(--k-violet-edge); }
+.rx-legend [data-k='off'] { --f: transparent; border: 1.5px dashed var(--k-plain-line); box-shadow: none; }
+
+/* Kupljeni okvirji iz Trgovine */
+html[data-rxaccent='oled_black'] { --rx-accent: #d9a441; }
+html[data-rxaccent='emerald_matrix'] { --rx-accent: #1fb871; }
+html[data-rxaccent='cyber_cobalt'] { --rx-accent: #2f8fe0; }
+html[data-rxui='cista-temna'][data-rxaccent='oled_black'] { --rx-base: 0 0 0; --rx-s0: #000; --rx-s1: #0c100e; --rx-s2: #161d1a; --rx-well: #050706; }
+
+/* Potrditev koraka, ko je okno odprto */
+.rx-step-done { position: fixed; z-index: 60; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); translate: -50% 0; min-height: 50px; padding: 0 20px; display: inline-flex; align-items: center; gap: 9px; font-size: 15px; white-space: nowrap; cursor: pointer; }
+@media (max-width: 900px) { .rx-test-strip button { min-width: 0; max-width: 58px; font-size: 11px; padding: 3px; } }
+
+/* ---------- Telefon ---------- */
+html[data-rxdone] .rxhq-modal-frame .overflow-y-auto { padding-bottom: 96px; }
+@media (max-width: 639px) {
+  html[data-rxui] .rx-eyebrow { display: none; }
+  html[data-rxui] .rx-win-title { font-size: 19px; }
+  html[data-rxui] .rx-theme-picker .rx-swatch { display: none; }
+  .rx-step-done { min-height: 46px; font-size: 14px; padding: 0 16px; }
+
+  /* Spodnji meni in zavihki oken: ikona nad napisom, več jih je vidnih hkrati */
+  html[data-rxui] .rxhq-dock-surface [data-rxtab] { min-width: 54px; padding-inline: 3px; font-size: 11px; gap: 3px; }
+  html[data-rxui] .rxhq-modal-frame nav { gap: 3px; padding: 6px 8px; }
+  html[data-rxui] .rxhq-modal-frame nav > [data-rxtab] { flex-direction: column; justify-content: center; gap: 4px; min-width: 60px; min-height: 56px; padding: 5px 5px; font-size: 11.5px; line-height: 1.1; }
+  html[data-rxui] .rxhq-modal-frame nav > [data-rxtab] > .tabular-nums { position: absolute; top: 3px; right: 3px; border-radius: 99px; }
+  html[data-rxui] .rxhq-modal-frame .rx-seg { padding-inline: 8px; }
+
+  /* Studio: nizka plošča, robotek ostane viden */
+  .rx-studio-panel { max-height: 40dvh; overflow-y: auto; }
+  .rx-studio-panel .flex-wrap .flex-wrap { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .rx-studio-panel .flex-wrap .flex-wrap > * { flex: none; }
+  .rx-studio-panel button.h-7 { height: 38px; min-width: 38px; justify-content: center; }
+  .rx-studio-tabs button { min-height: 38px; white-space: nowrap; }
+  html[data-rxui] .rx-studio-tabs svg { display: none; }
+}
+
+/* ---------- Ležeč telefon ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  html[data-rxui] .rxhq-modal-frame[class*='max-h'] { max-height: 97dvh; }
+  html[data-rxui] .rx-win-banner { height: 58px; }
+  html[data-rxui] .rx-win-banner p, html[data-rxui] .rx-eyebrow { display: none; }
+  html[data-rxui] .rx-win-banner > .relative { padding-block: 5px; align-items: center; }
+  html[data-rxui] .rx-win-title { font-size: 18px; }
+  html[data-rxui] .rx-title-icon { width: 38px; height: 38px; border-radius: 11px; }
+  html[data-rxui] .rx-title-icon svg { width: 21px; height: 21px; }
+  html[data-rxui] .rxhq-modal-frame nav { padding-block: 3px; }
+  html[data-rxui] aside .rxhq-modal-frame .overflow-y-auto { max-height: calc(100dvh - 215px); }
+  html[data-rxui] [data-rxsection='exchange'] .rx-win-banner { height: 74px; padding-right: 58px; }
+  html[data-rxui] [data-rxsection='exchange'] .rx-win-banner > .absolute.bottom-0, html[data-rxui] [data-rxsection='exchange'] .rx-win-banner > .absolute:last-child { right: 58px; }
+  .rx-step-done { left: auto; right: 14px; translate: none; bottom: 8px; min-height: 42px; font-size: 13px; padding: 0 14px; }
+  .rx-studio-panel { max-height: 45dvh; overflow-y: auto; }
+}

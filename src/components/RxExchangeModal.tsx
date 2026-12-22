@@ -49,7 +49,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="rxhq-modal-frame relative w-full sm:max-w-2xl max-h-[92dvh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col animate-panel-in">
+      <div data-rxsection="exchange" className="rxhq-modal-frame relative w-full sm:max-w-2xl max-h-[92dvh] rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col animate-panel-in">
         <RxFrameCorners sizeClass="w-3 h-3" />
         <div className="sm:hidden flex justify-center pt-2 pb-1 bg-[#14100C] shrink-0" aria-hidden="true">
           <span className="w-10 h-1 rounded-full bg-[#D6A85A]/45" />
@@ -57,7 +57,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
         <div className="rxhq-brass-hairline h-[2px] w-full shrink-0" aria-hidden="true" />
 
         {/* Panoramic Obsidian & Brass Vault Header */}
-        <div className="relative h-28 sm:h-36 shrink-0 overflow-hidden border-b border-[#D6A85A]/24">
+        <div className="rx-win-banner relative h-28 sm:h-36 shrink-0 overflow-hidden border-b border-[#D6A85A]/24">
           <img
             src={artShopVaultImg}
             alt={sl ? 'RX Menjalnica trezor' : 'RX Exchange vault'}
@@ -161,7 +161,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
               <button
                     type="button"
                     onClick={() => openEconomyGuide(lang)}
-                    className="min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="rx-k-blue min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     <CircleHelp className="w-3.5 h-3.5" />
                     {sl ? 'Kako deluje?' : 'How it works'}
@@ -176,6 +176,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
                     key={amt}
                     type="button"
                     disabled={!canAfford}
+                    data-rxtarget={amt === 1 ? 'mint' : undefined}
                     onClick={() => onConvertMrxToRx(amt)}
                     className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold font-mono tabular-nums flex flex-col items-center justify-center transition-all ${
                       canAfford
@@ -195,7 +196,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
                 onClick={() => onConvertMrxToRx(maxConvertibleRx)}
                 className={`min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold font-mono tabular-nums flex flex-col items-center justify-center transition-all ${
                   maxConvertibleRx >= 1
-                    ? 'rxhq-btn-emerald cursor-pointer'
+                    ? 'rxhq-btn-brass cursor-pointer'
                     : 'bg-white/5 border border-white/10 text-stone-500 cursor-not-allowed'
                 }`}
               >
@@ -241,7 +242,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
                     onClick={() => onConvertRxToDiamonds(pack.rxCost, pack.diamonds)}
                     className={`min-h-[52px] px-3 py-2 rounded-xl text-xs font-bold font-mono tabular-nums flex flex-col items-center justify-center transition-all ${
                       canAfford
-                        ? 'bg-gradient-to-b from-amber-400/24 to-amber-500/12 border border-amber-300/60 text-amber-100 hover:border-amber-200 hover:brightness-110 active:scale-[0.98] cursor-pointer shadow-[0_6px_18px_rgba(245,158,11,0.16)]'
+                        ? 'rx-k-violet bg-gradient-to-b from-amber-400/24 to-amber-500/12 border border-amber-300/60 text-amber-100 hover:border-amber-200 hover:brightness-110 active:scale-[0.98] cursor-pointer shadow-[0_6px_18px_rgba(245,158,11,0.16)]'
                         : 'bg-white/5 border border-white/10 text-stone-500 cursor-not-allowed'
                     }`}
                   >

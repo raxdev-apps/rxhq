@@ -30,6 +30,8 @@ import { CircleHelp } from 'lucide-react';
 import type { AuthUserProfile, Lang } from '../types/bothq';
 import { RXHQ_LOGO_V1_PALETTE, RXHQ_VOXEL_GLYPHS } from '../utils/rxHqVoxelLogoCore';
 import { RxFrameCorners } from './RxProductArtwork';
+import { AppIcon } from './AppIcon';
+import { ThemePicker } from './ThemePicker';
 
 const RX_ONLY_GLYPHS = RXHQ_VOXEL_GLYPHS.slice(0, 2); // Exact RAXDEV 'R' & 'X' building cubes
 
@@ -453,7 +455,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
               <div className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#E6BE73] font-semibold">
                 {sl ? 'RAXDEV EKOSISTEM · RX PORTAL' : 'RAXDEV ECOSYSTEM · RX HUB'}
               </div>
-              <h2 className="font-display text-base sm:text-lg font-bold text-[#FAF6EF] truncate">
+              <h2 className="font-display text-base sm:text-lg font-bold text-[#FAF6EF] leading-tight line-clamp-2">
                 {sl ? 'Google Račun, RX Portal & Pocket OS' : 'Google Account, RX Portal & Pocket OS'}
               </h2>
             </div>
@@ -476,8 +478,8 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
               soundEngine.playTap();
               setTab('portal');
             }}
-            className={`min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              tab === 'portal'
+            aria-pressed={tab === 'portal'}
+ className={`rx-seg min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${tab === 'portal'
                 ? 'bg-emerald-500/15 border-emerald-400/55 text-emerald-200'
                 : 'bg-transparent border-white/8 text-stone-400 hover:text-stone-200'
             }`}
@@ -491,8 +493,8 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
               soundEngine.playTap();
               setTab('pocket');
             }}
-            className={`min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
-              tab === 'pocket'
+            aria-pressed={tab === 'pocket'}
+ className={`rx-seg min-h-[40px] px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${tab === 'pocket'
                 ? 'bg-emerald-500/15 border-emerald-400/55 text-emerald-200'
                 : 'bg-transparent border-white/8 text-stone-400 hover:text-stone-200'
             }`}
@@ -501,6 +503,8 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
             <span>Pocket OS · RXDEV1</span>
           </button>
         </div>
+
+        <ThemePicker lang={lang} className="px-4 py-2 border-b border-[#D6A85A]/18 bg-[#120F0C] shrink-0" />
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#110E0B]">
@@ -580,7 +584,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                   <button
                     type="button"
                     onClick={() => openEconomyGuide(lang)}
-                    className="min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                    className="rx-k-blue min-h-[38px] px-3 rounded-lg border border-emerald-400/40 bg-emerald-500/12 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                   >
                     <CircleHelp className="w-3.5 h-3.5" />
                     {sl ? 'Kako deluje?' : 'How it works'}
@@ -642,7 +646,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                         onClose();
                         onOpenExchange();
                       }}
-                      className="min-h-[38px] px-3 rounded-xl border border-[#F5B951]/55 bg-[#F5B951]/14 hover:bg-[#F5B951]/24 text-[#F6D998] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                      className="rx-k-gold min-h-[38px] px-3 rounded-xl border border-[#F5B951]/55 bg-[#F5B951]/14 hover:bg-[#F5B951]/24 text-[#F6D998] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                     >
                       <ArrowRightLeft className="w-3.5 h-3.5" />
                       <span>{sl ? 'RX Menjalnica' : 'RX Exchange'}</span>
@@ -652,21 +656,21 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
 
                 {/* Compact secondary resources: Diamonds + Energy + Guardrail */}
                 <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/8">
-                  <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/30 border border-amber-400/20">
+                  <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-amber-400/20">
                     <span className="text-[11px] text-stone-300 inline-flex items-center gap-1.5">
-                      <Gem className="w-3.5 h-3.5 text-amber-300" />
+                      <Gem className="max-[400px]:hidden w-3.5 h-3.5 text-amber-300" />
                       <span>{sl ? 'Diamanti' : 'Diamonds'}</span>
                     </span>
-                    <span className="font-mono tabular-nums text-xs font-bold text-amber-200">
+                    <span className="font-mono tabular-nums text-xs font-bold text-amber-200 whitespace-nowrap">
                       {Math.floor(gems).toLocaleString('en-US')} 💎
                     </span>
                   </div>
-                  <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-black/30 border border-sky-400/20">
+                  <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-sky-400/20">
                     <span className="text-[11px] text-stone-300 inline-flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-sky-400" />
+                      <Zap className="max-[400px]:hidden w-3.5 h-3.5 text-sky-400" />
                       <span>{sl ? 'Energija' : 'Energy'}</span>
                     </span>
-                    <span className="font-mono tabular-nums text-xs font-bold text-sky-300">
+                    <span className="font-mono tabular-nums text-xs font-bold text-sky-300 whitespace-nowrap">
                       {Math.floor(bridgeState.energy)}/{bridgeState.maxEnergy} ⚡
                     </span>
                   </div>
@@ -699,14 +703,19 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                           }
                           bridge.registerAppVisit(app.id);
                         }}
-                        className={`min-h-[54px] px-3 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
+                        className={`rx-app-tile min-h-[60px] pl-2 pr-2.5 py-2 rounded-xl border flex items-center justify-between gap-2.5 transition-colors ${
                           isHere
                             ? 'bg-emerald-500/12 border-emerald-400/45 hover:bg-emerald-500/18'
                             : 'bg-[#18140F] hover:bg-[#221C15] border-[#D6A85A]/26 hover:border-[#E6BE73]/60'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#FAF6EF] truncate">{app.name}</div>
+                        {app.id === 'portal' ? (
+                          <RxPortalEmblem className="w-10 h-10" />
+                        ) : (
+                          <AppIcon id={app.id} name={app.name} accent={app.accent} />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[#FAF6EF] leading-tight line-clamp-2">{app.name}</div>
                           <div
                             className={`font-mono text-[10px] ${
                               isHere ? 'text-emerald-300 font-bold' : 'text-[#E6BE73]'
@@ -716,7 +725,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                           </div>
                         </div>
                         <ArrowUpRight
-                          className={`w-3.5 h-3.5 shrink-0 ${
+                          className={`hidden min-[420px]:block w-3.5 h-3.5 shrink-0 ${
                             isHere ? 'text-emerald-300' : 'text-stone-400'
                           }`}
                         />

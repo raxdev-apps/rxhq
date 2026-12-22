@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const d = 'dist-artifact';
+let h = fs.readFileSync(path.join(d, 'index.html'), 'utf8');
+const rd = (p) => fs.readFileSync(path.join(d, p), 'utf8');
+let js = '';
+h = h.replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, p) => { js += rd(p); return ''; });
+h = h.replace(/<link rel="stylesheet"[^>]*href="(\.[^"]+)"[^>]*>/g, (_, p) => `<style>${rd(p)}</style>`);
+h = h.replace(/<link rel="(manifest|icon|canonical)"[^>]*>/g, '').replace(/<meta property="og:[^>]*>/g, '');
+h = h.replace(/<title>[\s\S]*?<\/title>/, () => '<title>RXHQ test tem</title><meta name="claude:search" content="Playable test build of the RXHQ 3D office tycoon game for comparing interface themes. A switcher at the right edge changes every window, button and icon between three looks: Čista temna (clean dark, the default), Čista (white) and Jutro (warm paper). The RX Portal window shows real app icons.">');
+h = h.replace('</body>', () => `<script type="module">${js.replace(/<\/script/gi, '<\\/script')}</script></body>`);
+fs.writeFileSync(path.join(d, 'rxhq-test-tem.html'), h);
+console.log((h.length / 1e6).toFixed(2), 'MB', (h.match(/src="\.|href="\./g) || []).length, 'lokalnih povezav');

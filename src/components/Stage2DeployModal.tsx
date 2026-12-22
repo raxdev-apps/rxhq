@@ -178,7 +178,7 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                'linear-gradient(95deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.88) 52%, rgba(17,14,11,0.38) 100%)',
+                'linear-gradient(95deg, rgb(var(--rx-base, 17 14 11) / calc(0.97 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.88 + var(--rx-veil, 0))) 52%, rgb(var(--rx-base, 17 14 11) / calc(0.38 + var(--rx-veil, 0))) 100%)',
             }}
             aria-hidden="true"
           />
@@ -274,7 +274,7 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
                 className="absolute inset-0"
                 style={{
                   background:
-                    'linear-gradient(95deg, rgba(17,14,11,0.96) 0%, rgba(17,14,11,0.7) 58%, rgba(17,14,11,0.3) 100%)',
+                    'linear-gradient(95deg, rgb(var(--rx-base, 17 14 11) / calc(0.96 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.7 + var(--rx-veil, 0))) 58%, rgb(var(--rx-base, 17 14 11) / calc(0.3 + var(--rx-veil, 0))) 100%)',
                 }}
                 aria-hidden="true"
               />

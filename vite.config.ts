@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import rxThemePlugin from './scripts/rx-theme-plugin.mjs';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
@@ -9,6 +10,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      rxThemePlugin(),
     ],
     build: {
       chunkSizeWarningLimit: 700,

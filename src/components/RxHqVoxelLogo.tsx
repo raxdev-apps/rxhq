@@ -66,7 +66,7 @@ export const RxHqVoxelLogo: React.FC<RxHqVoxelLogoProps> = ({
         const b = 1.7;
 
         return (
-          <g key={glyph.char} filter={filterAttr}>
+          <g key={glyph.char} className={`rx-glyph-${glyph.tone}`} filter={filterAttr}>
             {glyph.rows.map((row, ry) =>
               Array.from(row).map((ch, rx) => {
                 if (ch !== '1') return null;

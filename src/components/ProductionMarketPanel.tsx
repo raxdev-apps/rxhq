@@ -1,3 +1,4 @@
+import { rxInk } from '../theme/uiTheme';
 import React, { useState } from 'react';
 import {
   ArrowDownRight,
@@ -237,7 +238,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
               },
               {
                 id: 'research' as const,
-                shortLabel: `R&D (${expansion.research.completed.length}/12)`,
+                shortLabel: 'R&D',
                 label: sl
                   ? `R&D Drevo (${expansion.research.completed.length}/12)`
                   : `R&D Tree (${expansion.research.completed.length}/12)`,
@@ -251,7 +252,8 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`min-h-[44px] px-2 sm:px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
+                aria-pressed={active}
+                className={`rx-seg min-h-[44px] px-2 sm:px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap active:scale-95 ${
                   active
                     ? 'bg-[#262018] text-[#FAF6EF] border border-[#D6A85A]/50 shadow-[0_4px_14px_rgba(214,168,90,0.14)]'
                     : 'text-stone-400 hover:text-stone-200 hover:bg-white/[0.04] border border-transparent'
@@ -282,7 +284,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
                     : `Warehouse Lvl ${state.warehouseLevel} · ${usedSlots}/${warehouseCap} items`}
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {totalSpotValue > 0 && (
                   <button
                     type="button"
@@ -322,7 +324,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
 
           {/* Tier 1: Raw Materials Extraction & Quick Supply */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-semibold text-[#F6D998]">
                 {sl ? '1. Stopnja · Surovine (Silicij, Litij, Hlajenje)' : 'Tier 1 · Raw Materials'}
               </span>
@@ -346,7 +348,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
                       <div
                         className="w-11 h-11 rounded-xl border border-[#D6A85A]/28 flex items-center justify-center shrink-0"
                         style={{
-                          background: `radial-gradient(circle at 50% 50%, ${def.accent}26 0%, rgba(17,14,11,0.95) 74%)`,
+                          background: `radial-gradient(circle at 50% 50%, ${def.accent}26 0%, rgb(var(--rx-base, 17 14 11) / calc(0.95 + var(--rx-veil, 0))) 74%)`,
                         }}
                       >
                         <RxRawMaterialArtwork rawId={rawId} className="w-9 h-9" />
@@ -358,7 +360,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
                           </span>
                           <span
                             className="text-xs font-mono font-bold tabular-nums shrink-0"
-                            style={{ color: def.accent }}
+                            style={{ color: rxInk(def.accent) }}
                           >
                             {stock}/{rawCap}
                           </span>
@@ -381,7 +383,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
                         onClick={() => onOrderRawBatch(rawId)}
                         className={`w-full min-h-[42px] px-2.5 rounded-xl text-[11px] font-bold font-mono tabular-nums transition-all active:scale-95 ${
                           canOrder
-                            ? 'bg-[#231D15] hover:bg-[#2F271C] border border-[#D6A85A]/38 text-[#FAF6EF] cursor-pointer'
+                            ? 'rx-k-blue bg-[#231D15] hover:bg-[#2F271C] border border-[#D6A85A]/38 text-[#FAF6EF] cursor-pointer'
                             : 'bg-white/4 border border-white/8 text-stone-500 cursor-not-allowed'
                         }`}
                       >
@@ -398,7 +400,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
 
           {/* Tier 2 & 3: Finished Products */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-semibold text-[#F6D998]">
                 {sl ? '2. & 3. Stopnja · Izdelki & Tržne cene' : 'Tier 2 & 3 · Products & Live Spot Market'}
               </span>
@@ -489,6 +491,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
                         <button
                           type="button"
                           disabled={!canCraft}
+                          data-rxtarget="craft"
                           onClick={() => onManualCraft(id)}
                           className={`flex-1 min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-95 ${
                             canCraft
@@ -592,7 +595,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
 
           {/* B2B Customer Contracts */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-semibold text-[#F6D998]">
                 {sl ? 'B2B Pogodbe strank (pošlji z vozilom iz flote)' : 'B2B Customer Contracts (Fleet Dispatch)'}
               </span>
@@ -702,7 +705,7 @@ export const ProductionMarketPanel: React.FC<ProductionMarketPanelProps> = ({
 
           {/* Fleet Hangar: Buy Vans, Heavy E-Trucks, and Helipad Cargo Drones */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-semibold text-[#F6D998]">
                 {sl ? 'Hangar Dostavne Flote' : 'Delivery Fleet Hangar'}
               </span>

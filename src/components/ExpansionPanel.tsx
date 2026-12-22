@@ -1,3 +1,4 @@
+import { rxInk } from '../theme/uiTheme';
 import React, { useEffect, useState } from 'react';
 import {
   Building2,
@@ -270,7 +271,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
             onClick={() => onSpeedUpConstruction(zone, 'diamonds')}
             className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
               canDiamond
-                ? 'bg-sky-400 hover:bg-sky-300 text-black cursor-pointer'
+                ? 'rx-k-violet bg-sky-400 hover:bg-sky-300 text-black cursor-pointer'
                 : 'bg-white/6 text-neutral-500 cursor-not-allowed'
             }`}
           >
@@ -287,7 +288,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
             onClick={() => onSpeedUpConstruction(zone, 'energy')}
             className={`min-h-[42px] px-3 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
               canEnergy
-                ? 'bg-amber-400 hover:bg-amber-300 text-black cursor-pointer'
+                ? 'rx-k-blue bg-amber-400 hover:bg-amber-300 text-black cursor-pointer'
                 : 'bg-white/6 text-neutral-500 cursor-not-allowed'
             }`}
           >
@@ -498,7 +499,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                             onClick={() => onSpeedUpJob(job.id, 'energy')}
                             className={`min-h-[30px] px-2 rounded-lg text-[10px] font-mono font-bold inline-flex items-center gap-1 ${
                               canEnergy
-                                ? 'bg-sky-400/20 hover:bg-sky-400/32 border border-sky-400/45 text-sky-200 cursor-pointer'
+                                ? 'rx-k-blue bg-sky-400/20 hover:bg-sky-400/32 border border-sky-400/45 text-sky-200 cursor-pointer'
                                 : 'bg-white/5 text-stone-500 cursor-not-allowed'
                             }`}
                           >
@@ -511,7 +512,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                             onClick={() => onSpeedUpJob(job.id, 'diamonds')}
                             className={`min-h-[30px] px-2 rounded-lg text-[10px] font-mono font-bold inline-flex items-center gap-1 ${
                               canDiamond
-                                ? 'bg-violet-500/22 hover:bg-violet-500/35 border border-violet-400/45 text-violet-200 cursor-pointer'
+                                ? 'rx-k-violet bg-violet-500/22 hover:bg-violet-500/35 border border-violet-400/45 text-violet-200 cursor-pointer'
                                 : 'bg-white/5 text-stone-500 cursor-not-allowed'
                             }`}
                           >
@@ -613,7 +614,8 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                 setPhaseTab(item.id);
                 setConfirmPrestige(false);
               }}
-              className={`min-h-[42px] px-2 rounded-xl border text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-colors cursor-pointer ${
+              aria-pressed={active}
+              className={`rx-seg min-h-[42px] px-2 rounded-xl border text-xs font-semibold flex flex-col sm:flex-row items-center justify-center gap-1 transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#22C55E] border-[#22C55E] text-black'
                   : item.building
@@ -690,7 +692,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                       <div>
                         <div
                           className="font-mono text-[10px] uppercase tracking-wider font-bold"
-                          style={{ color: cfg.accent }}
+                          style={{ color: rxInk(cfg.accent) }}
                         >
                           {lang === 'sl' ? cfg.roleSl : cfg.roleEn}
                         </div>
@@ -700,7 +702,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                       </div>
                       <span
                         className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-black/50 border"
-                        style={{ borderColor: `${cfg.accent}55`, color: cfg.accent }}
+                        style={{ borderColor: `${cfg.accent}55`, color: rxInk(cfg.accent) }}
                       >
                         Lvl {curLvl}/3
                       </span>
@@ -744,6 +746,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                       <button
                         type="button"
                         disabled={!canAfford}
+                        data-rxtarget="plot"
                         onClick={() => onAction(plotActionMap[plotKey])}
                         className={`w-full min-h-[42px] px-3.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 ${
                           canAfford
@@ -966,7 +969,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0 pointer-events-none"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.35) 55%, rgba(19,16,13,0.98) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.35 + var(--rx-veil, 0))) 55%, rgb(var(--rx-base, 17 14 11) / calc(0.98 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1091,7 +1094,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0 pointer-events-none"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.35) 55%, rgba(19,16,13,0.98) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.35 + var(--rx-veil, 0))) 55%, rgb(var(--rx-base, 17 14 11) / calc(0.98 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1179,7 +1182,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     onClick={() => onAction('upgrade_east_wing')}
                     className={`w-full min-h-[42px] px-3 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
                       hasFreeCrew && coins >= eastCost && rxCoins >= eastRxCost
-                        ? 'bg-gradient-to-b from-sky-300 to-sky-500 hover:brightness-110 text-[#04141f] shadow-[0_6px_18px_rgba(56,189,248,0.3)] cursor-pointer'
+                        ? 'rxhq-btn-emerald bg-gradient-to-b from-sky-300 to-sky-500 hover:brightness-110 text-[#04141f] shadow-[0_6px_18px_rgba(56,189,248,0.3)] cursor-pointer'
                         : 'bg-white/6 text-stone-500 cursor-not-allowed'
                     }`}
                   >
@@ -1223,7 +1226,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0 pointer-events-none"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.35) 55%, rgba(19,16,13,0.98) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.35 + var(--rx-veil, 0))) 55%, rgb(var(--rx-base, 17 14 11) / calc(0.98 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1348,7 +1351,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.94) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.94 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1452,7 +1455,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(95deg, rgba(17,14,11,0.95) 0%, rgba(17,14,11,0.68) 55%, rgba(17,14,11,0.35) 100%)',
+                        'linear-gradient(95deg, rgb(var(--rx-base, 17 14 11) / calc(0.95 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.68 + var(--rx-veil, 0))) 55%, rgb(var(--rx-base, 17 14 11) / calc(0.35 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1614,7 +1617,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.94) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.94 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1714,7 +1717,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                   className="absolute inset-0"
                   style={{
                     background:
-                      'linear-gradient(95deg, rgba(17,14,11,0.95) 0%, rgba(17,14,11,0.68) 58%, rgba(17,14,11,0.35) 100%)',
+                      'linear-gradient(95deg, rgb(var(--rx-base, 17 14 11) / calc(0.95 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.68 + var(--rx-veil, 0))) 58%, rgb(var(--rx-base, 17 14 11) / calc(0.35 + var(--rx-veil, 0))) 100%)',
                   }}
                   aria-hidden="true"
                 />
@@ -1820,7 +1823,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.94) 100%)',
+                        'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.94 + var(--rx-veil, 0))) 100%)',
                     }}
                     aria-hidden="true"
                   />
@@ -1920,7 +1923,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
                   className="absolute inset-0"
                   style={{
                     background:
-                      'linear-gradient(95deg, rgba(17,14,11,0.95) 0%, rgba(17,14,11,0.7) 58%, rgba(17,14,11,0.35) 100%)',
+                      'linear-gradient(95deg, rgb(var(--rx-base, 17 14 11) / calc(0.95 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.7 + var(--rx-veil, 0))) 58%, rgb(var(--rx-base, 17 14 11) / calc(0.35 + var(--rx-veil, 0))) 100%)',
                   }}
                   aria-hidden="true"
                 />
@@ -2081,7 +2084,7 @@ export const ExpansionPanel: React.FC<ExpansionPanelProps> = ({
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(17,14,11,0.18) 0%, rgba(17,14,11,0.95) 100%)',
+                  'linear-gradient(180deg, rgb(var(--rx-base, 17 14 11) / calc(0.18 + var(--rx-veil, 0))) 0%, rgb(var(--rx-base, 17 14 11) / calc(0.95 + var(--rx-veil, 0))) 100%)',
               }}
               aria-hidden="true"
             />

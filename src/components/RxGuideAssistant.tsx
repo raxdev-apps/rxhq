@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -24,6 +24,8 @@ import {
   getUpgradeCost,
 } from '../data/agents';
 import {
+  CITY_PLOT_CONFIGS,
+  CITY_PLOT_ORDER,
   MRX_PER_RX,
   type PowerGridSummary,
 } from '../data/economyV2';
@@ -69,6 +71,8 @@ export interface OnboardingStepReward {
 }
 
 interface RxGuideAssistantProps {
+  /** Okno je odprto: kartica se skrije, kažipot in potrditev koraka ostaneta. */
+  hidden?: boolean;
   lang: Lang;
   t: TranslationPack;
   player: PlayerState;
@@ -109,6 +113,24 @@ interface GuideStep {
 
 type AssistantSubView = 'hint' | 'roadmap' | 'glossary';
 
+/** Kateri zavihek spodnjega menija označi posamezen nasvet. */
+const GUIDE_TAB: Record<string, Exclude<DrawerTab, null>> = {
+  day1_upgrade_bot: 'office',
+  day1_craft_or_ship: 'market',
+  day1_first_build: 'expansion',
+  'golden-drop': 'quests',
+  'power-grid-low': 'expansion',
+  'daily-streak': 'shop',
+  'claim-quests': 'quests',
+  'ship-orders': 'market',
+  approvals: 'approvals',
+  'start-rd-research': 'market',
+  'expand-hq': 'expansion',
+  'claim-vault': 'office',
+  'warehouse-full': 'market',
+  'craft-boost': 'market',
+};
+
 const GUIDE_STORAGE_KEY = 'rxhq_guide_expanded_v1';
 const ONBOARDING_CLAIMED_KEY = 'rxhq_onboarding_claimed_v1';
 
@@ -124,6 +146,7 @@ function loadClaimedOnboarding(): string[] {
 }
 
 export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
+  hidden = false,
   lang,
   t,
   player,
@@ -156,9 +179,9 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
       const saved = localStorage.getItem(GUIDE_STORAGE_KEY);
       if (saved === '0') return false;
       if (saved === '1') return true;
-      return typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+      return typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerHeight >= 560 : true;
     } catch {
-      return typeof window !== 'undefined' ? window.innerWidth >= 768 : true;
+      return typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerHeight >= 560 : true;
     }
   });
   const [subView, setSubView] = useState<AssistantSubView>('hint');
@@ -203,7 +226,7 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
   // 5-Step "First Day in RXHQ" Interactive Onboarding
   const onboardingSteps = useMemo(() => {
     const hasCraftedOrShipped =
-      warehouseUsed > 0 ||
+      productionState.manualCraftsCount > 0 ||
       productionState.ordersShipped > 0 ||
       productionState.activeDeliveries.length > 0 ||
       productionState.totalSalesRx > 0;
@@ -213,6 +236,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
     return [
       {
         id: 'day1_earn_mrx',
+        bodySl: 'Klikni robotka RXDEV1 v pisarni. Vsak klik ti prinese mRX, osnovni denar igre.',
+        bodyEn: 'Tap the RXDEV1 robot in the office. Every tap earns mRX, the basic money of the game.',
+        ctaSl: 'Pokaži robotka',
+        ctaEn: 'Show the robot',
         titleSl: 'Zberi prvih 40 mRX (klikaj 3D robote)',
         titleEn: 'Earn your first 40 mRX (tap 3D robots)',
         rewardMrx: 50,
@@ -224,6 +251,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
       },
       {
         id: 'day1_upgrade_bot',
+        bodySl: 'Pri robotku pritisni zeleni gumb »Nadgradi«. Višji nivo zasluži več mRX na sekundo.',
+        bodyEn: 'Press the green “Upgrade” button on your robot. A higher level earns more mRX per second.',
+        ctaSl: 'Odpri Pisarno',
+        ctaEn: 'Open Office',
         titleSl: 'Nadgradi prvega robota na Nivo 2+',
         titleEn: 'Upgrade your first robot to Lv.2+',
         rewardMrx: 100,
@@ -235,6 +266,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
       },
       {
         id: 'day1_craft_or_ship',
+        bodySl: 'V Proizvodnji pritisni zeleni gumb »Izdelaj«. Izdelke nato prodaš ali pošlješ strankam.',
+        bodyEn: 'In the Factory, press the green “Craft” button. Then sell the products or ship them to buyers.',
+        ctaSl: 'Odpri Proizvodnjo',
+        ctaEn: 'Open Factory',
         titleSl: 'Izdelaj izdelek ali pošlji B2B dostavo',
         titleEn: 'Craft a product or ship a B2B order',
         rewardMrx: 150,
@@ -246,6 +281,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
       },
       {
         id: 'day1_first_build',
+        bodySl: 'V Širitvi izberi prvo parcelo in začni gradnjo. Stavba nato ves čas povečuje zaslužek.',
+        bodyEn: 'In Expand, pick your first plot and start building. It then boosts your income all the time.',
+        ctaSl: 'Odpri Širitev',
+        ctaEn: 'Open Expand',
         titleSl: 'Začni 1. zunanjo parcelo ali 3D krilo',
         titleEn: 'Start your 1st City Plot or 3D Wing',
         rewardMrx: 300,
@@ -257,6 +296,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
       },
       {
         id: 'day1_mint_rx',
+        bodySl: 'V Menjalnici zamenjaj 1.000 mRX za 1 redki RX. Z RX kupuješ najboljše stvari.',
+        bodyEn: 'In the Exchange, swap 1,000 mRX for 1 scarce RX. RX buys the best things.',
+        ctaSl: 'Odpri Menjalnico',
+        ctaEn: 'Open Exchange',
         titleSl: 'Skuj prvi redki RX (1.000 mRX → 1 RX)',
         titleEn: 'Mint your first scarce RX (1,000 mRX → 1 RX)',
         rewardMrx: 0,
@@ -278,9 +321,9 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
     player.totalRxMinted,
     plotsBuilt,
     productionState.activeDeliveries.length,
+    productionState.manualCraftsCount,
     productionState.ordersShipped,
     productionState.totalSalesRx,
-    warehouseUsed,
     wingsBuiltCount,
   ]);
 
@@ -288,7 +331,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
     (s) => s.completed && !claimedSteps.includes(s.id)
   ).length;
   const allOnboardingClaimed = onboardingSteps.every((s) => claimedSteps.includes(s.id));
-  const nextOnboardingStep = onboardingSteps.find((s) => !claimedSteps.includes(s.id)) ?? null;
+  const nextOnboardingStep =
+    onboardingSteps.find((s) => s.completed && !claimedSteps.includes(s.id)) ??
+    onboardingSteps.find((s) => !claimedSteps.includes(s.id)) ??
+    null;
 
   const handleClaimStep = (step: (typeof onboardingSteps)[number]) => {
     if (!step.completed || claimedSteps.includes(step.id)) return;
@@ -698,6 +744,79 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
     warehouseUsed,
   ]);
 
+  // Prvi dan: en sam jasen naslednji korak. Prekine ga le preobremenjeno omrežje.
+  const liveEvent = primaryGuide.id === 'power-grid-low';
+  // Koliko mRX še manjka za korak, ki stane (prva parcela, prvo kovanje RX).
+  const stepCost =
+    nextOnboardingStep?.id === 'day1_first_build'
+      ? Math.min(...CITY_PLOT_ORDER.map((k) => CITY_PLOT_CONFIGS[k].levels[0]).filter((l) => l.costRx <= player.rxCoins).map((l) => l.costMrx))
+      : nextOnboardingStep?.id === 'day1_mint_rx'
+        ? MRX_PER_RX
+        : 0;
+  const stepMissing =
+    nextOnboardingStep && !nextOnboardingStep.completed && Number.isFinite(stepCost)
+      ? Math.max(0, Math.ceil(stepCost - player.coins))
+      : 0;
+  const guide: GuideStep =
+    nextOnboardingStep && !liveEvent
+      ? {
+          id: nextOnboardingStep.id,
+          tag: sl
+            ? `Korak ${onboardingSteps.indexOf(nextOnboardingStep) + 1} od ${onboardingSteps.length}`
+            : `Step ${onboardingSteps.indexOf(nextOnboardingStep) + 1} of ${onboardingSteps.length}`,
+          title: sl ? nextOnboardingStep.titleSl : nextOnboardingStep.titleEn,
+          body: nextOnboardingStep.completed
+            ? sl
+              ? 'Odlično, korak je opravljen! Prevzemi nagrado in pokazal ti bom naslednjega.'
+              : 'Great, this step is done! Claim the reward and I will show you the next one.'
+            : stepMissing > 0
+              ? sl
+                ? `Za ta korak rabiš ${stepCost} mRX, manjka ti še ${stepMissing}. Najhitreje jih dobiš, če v Proizvodnji izdeluješ in prodajaš izdelke.`
+                : `This step needs ${stepCost} mRX and you are ${stepMissing} short. The fastest way is to craft and sell products in the Factory.`
+              : sl
+                ? nextOnboardingStep.bodySl
+                : nextOnboardingStep.bodyEn,
+          ctaLabel: nextOnboardingStep.completed
+            ? sl
+              ? `Prevzemi ${nextOnboardingStep.rewardLabel}`
+              : `Claim ${nextOnboardingStep.rewardLabel}`
+            : stepMissing > 0
+              ? sl
+                ? 'Zasluži v Proizvodnji'
+                : 'Earn in the Factory'
+              : sl
+                ? nextOnboardingStep.ctaSl
+                : nextOnboardingStep.ctaEn,
+          tone: nextOnboardingStep.completed ? 'brass' : 'emerald',
+          urgent: true,
+          onAction: () =>
+            nextOnboardingStep.completed
+              ? handleClaimStep(nextOnboardingStep)
+              : stepMissing > 0
+                ? onSelectTab('market')
+                : nextOnboardingStep.onGo(),
+        }
+      : primaryGuide;
+
+  const doneInWindow = hidden && Boolean(nextOnboardingStep?.completed);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-rxdone', doneInWindow);
+    return () => document.documentElement.removeAttribute('data-rxdone');
+  }, [doneInWindow]);
+
+  // Zavihek in gumb, ki ju v meniju in oknih označi utripajoč obroč.
+  const beaconTab = nextOnboardingStep?.completed && !liveEvent ? '' : stepMissing > 0 ? 'market' : GUIDE_TAB[guide.id] ?? '';
+  const beaconStep = !liveEvent && nextOnboardingStep && !nextOnboardingStep.completed ? nextOnboardingStep.id : '';
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.rxnext = beaconTab;
+    el.dataset.rxstep = beaconStep;
+    return () => {
+      delete el.dataset.rxnext;
+      delete el.dataset.rxstep;
+    };
+  }, [beaconTab, beaconStep]);
+
   const roadmapItems = useMemo(() => {
     return [
       {
@@ -789,6 +908,22 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
     [onOpenExchange, onSelectTab, sl]
   );
 
+  if (hidden) {
+    if (!nextOnboardingStep?.completed) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => handleClaimStep(nextOnboardingStep)}
+        className="rx-step-done rxhq-btn-brass"
+      >
+        <CheckCircle2 className="w-5 h-5 shrink-0" />
+        <span>
+          {sl ? 'Korak opravljen! Prevzemi' : 'Step done! Claim'} {nextOnboardingStep.rewardLabel}
+        </span>
+      </button>
+    );
+  }
+
   return (
     <aside
       className="fixed bottom-[76px] sm:bottom-[72px] left-2.5 sm:left-5 z-30 flex flex-col items-start gap-2 pointer-events-none max-w-[calc(100vw-20px)]"
@@ -820,7 +955,7 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
                     {sl ? 'RXDEV1 Vodnik' : 'RXDEV1 Guide'}
                   </span>
                   <span className="font-mono text-[10px] text-[#E6BE73] truncate">
-                    · {primaryGuide.tag}
+                    · {guide.tag}
                   </span>
                 </div>
                 <div className="text-[11px] font-mono tabular-nums text-stone-400 truncate">
@@ -894,10 +1029,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
             <div className="p-3.5 bg-[#120F0C] space-y-3 max-h-[54vh] overflow-y-auto">
               <div>
                 <h3 className="font-display text-sm font-bold text-[#FAF6EF] leading-snug">
-                  {primaryGuide.title}
+                  {guide.title}
                 </h3>
                 <p className="mt-1 text-xs text-stone-300/90 leading-relaxed">
-                  {primaryGuide.body}
+                  {guide.body}
                 </p>
               </div>
 
@@ -905,13 +1040,13 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
                 type="button"
                 onClick={() => {
                   soundEngine.playTap();
-                  primaryGuide.onAction();
+                  guide.onAction();
                 }}
                 className={`w-full min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                  primaryGuide.tone === 'brass' ? 'rxhq-btn-brass' : 'rxhq-btn-emerald'
+                  guide.tone === 'brass' ? 'rxhq-btn-brass' : 'rxhq-btn-emerald'
                 }`}
               >
-                <span>{primaryGuide.ctaLabel}</span>
+                <span>{guide.ctaLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
 
@@ -953,7 +1088,8 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
                       return (
                         <div
                           key={step.id}
-                          className={`rounded-lg px-2.5 py-1.5 border flex items-center justify-between gap-2 transition-colors ${
+                          aria-current={step.id === nextOnboardingStep?.id ? 'step' : undefined}
+                          className={`rx-step rounded-lg px-2.5 py-1.5 border flex items-center justify-between gap-2 transition-colors ${
                             claimed
                               ? 'bg-black/25 border-white/6 opacity-60'
                               : claimable
@@ -1003,7 +1139,7 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
                             <button
                               type="button"
                               onClick={() => handleClaimStep(step)}
-                              className="px-2 py-1 rounded-md rxhq-btn-emerald text-[10px] font-mono font-bold shrink-0 cursor-pointer whitespace-nowrap"
+                              className="px-2 py-1 rounded-md rxhq-btn-brass text-[10px] font-mono font-bold shrink-0 cursor-pointer whitespace-nowrap"
                             >
                               {step.rewardLabel}
                             </button>
@@ -1075,6 +1211,30 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
                   ? 'Namig: z miško pokaži (ali na telefonu tapni) katerokoli ikono v zgornji vrstici za razlago v živo.'
                   : 'Tip: hover (or tap on mobile) any icon in the top HUD bar for live explanations.'}
               </p>
+              <ul className="rx-legend" aria-label={sl ? 'Pomen barv gumbov' : 'What button colours mean'}>
+                {(sl
+                  ? [
+                      ['emerald', 'Naredi', 'nadgradi, zgradi, potrdi'],
+                      ['brass', 'RX in nagrade', 'prevzemi, prodaj, zamenjaj'],
+                      ['blue', 'Naroči in pomoč', 'surovine, energija, razlaga'],
+                      ['violet', 'Diamanti', 'redko in najmočnejše'],
+                      ['off', 'Še ni na voljo', 'manjka denar ali pogoj'],
+                    ]
+                  : [
+                      ['emerald', 'Do it', 'upgrade, build, confirm'],
+                      ['brass', 'RX and rewards', 'claim, sell, swap'],
+                      ['blue', 'Order and help', 'materials, energy, info'],
+                      ['violet', 'Diamonds', 'rare and strongest'],
+                      ['off', 'Not yet', 'money or condition missing'],
+                    ]
+                ).map(([k, name, what]) => (
+                  <li key={k}>
+                    <i data-k={k} />
+                    <b>{name}</b>
+                    <span>{what}</span>
+                  </li>
+                ))}
+              </ul>
               <div className="space-y-2">
                 {glossaryCards.map((card) => (
                   <div
@@ -1108,12 +1268,12 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
 
       {/* Compact Minimized Launcher Bar (Always shows framed Robot Avatar + Next Hint + mRX/RXP Rates) */}
       {!expanded && (
-        <div className="pointer-events-auto flex items-center gap-2 max-w-[calc(100vw-116px)] sm:max-w-none">
+        <div className="pointer-events-auto flex items-center gap-2 max-w-[calc(100vw-134px)] sm:max-w-none">
           <button
             type="button"
             onClick={() => toggleExpanded(true)}
             className={`group rxhq-obsidian-card min-h-[46px] sm:min-h-[48px] pl-1.5 pr-3 sm:pr-3.5 py-1.5 rounded-2xl flex items-center gap-2 sm:gap-2.5 transition-all cursor-pointer max-w-full ${
-              primaryGuide.urgent || claimableOnboardingCount > 0
+              guide.urgent || claimableOnboardingCount > 0
                 ? 'border-[#E6BE73]/65 shadow-[0_6px_24px_rgba(214,168,90,0.22)]'
                 : 'border-[#D6A85A]/34 hover:border-[#E6BE73]/65'
             }`}
@@ -1132,7 +1292,7 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
             <div className="text-left min-w-0 flex-1 sm:max-w-[235px]">
               <div className="text-[10px] font-mono font-semibold text-[#E6BE73] truncate flex items-center gap-1.5">
                 <span>
-                  {sl ? 'RX Vodnik' : 'RX Guide'} · {primaryGuide.tag}
+                  {sl ? 'RX Vodnik' : 'RX Guide'} · {guide.tag}
                 </span>
                 {claimableOnboardingCount > 0 && (
                   <span className="px-1 py-0.2 rounded bg-emerald-400 text-black text-[9px] font-bold">
@@ -1141,11 +1301,7 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
                 )}
               </div>
               <div className="text-xs font-bold text-[#FAF6EF] truncate">
-                {nextOnboardingStep && nextOnboardingStep.completed
-                  ? sl
-                    ? `Prevzemi nagrado: ${nextOnboardingStep.rewardLabel}`
-                    : `Claim reward: ${nextOnboardingStep.rewardLabel}`
-                  : primaryGuide.title}
+                {nextOnboardingStep?.completed && !liveEvent ? guide.ctaLabel : guide.title}
               </div>
             </div>
             <ChevronUp className="w-4 h-4 text-stone-400 group-hover:text-[#FAF6EF] shrink-0" />
