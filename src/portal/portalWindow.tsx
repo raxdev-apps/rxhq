@@ -5,6 +5,7 @@ import React, { useEffect, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { GooglePortalModal } from '../components/GooglePortalModal';
 import { getRaxdevBridge } from '../services/raxdevBridge';
+import { watchWelcomeGem } from '../services/welcomeGem';
 import { setUiThemeTarget } from '../theme/uiTheme';
 import type { AuthUserProfile } from '../types/bothq';
 
@@ -78,6 +79,7 @@ const PortalHost: React.FC = () => {
   const bridge = getRaxdevBridge();
   useEffect(() => {
     void bridge.initAuth();
+    watchWelcomeGem();
     const off = bridge.subscribe(() => refresh());
     const timer = window.setInterval(refresh, 1000);
     return () => {

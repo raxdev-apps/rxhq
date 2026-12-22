@@ -162,6 +162,8 @@ import {
 } from './data/agents';
 import { TRANSLATIONS } from './i18n/translations';
 import { getRaxdevBridge, type RaxdevBridgeState } from './services/raxdevBridge';
+import { watchWelcomeGem } from './services/welcomeGem';
+import { offerSignIn } from './utils/saveOffer';
 import { soundEngine } from './services/sound';
 import {
   getSavedInnerCoreMode,
@@ -1603,6 +1605,15 @@ export default function App() {
     const bridge = getRaxdevBridge();
     bridge.registerAppVisit('bothq');
     void bridge.initAuth();
+    watchWelcomeGem(
+      () =>
+        pushToast(
+          lang === 'sl' ? '+1 💎 za prvo prijavo' : '+1 💎 for your first sign-in',
+          lang === 'sl' ? 'Tvoj napredek je na varnem.' : 'Your progress is safe.',
+          'emerald'
+        ),
+      () => setPlayer((prev) => ({ ...prev, gems: prev.gems + 1 }))
+    );
 
     const applyPendingExternal = () => {
       const pending = bridge.consumeExternalRewards();
@@ -1717,6 +1728,21 @@ export default function App() {
       pushToast(t.toasts.authFallback, res.error, 'neutral');
     }
   };
+
+  // Gost, ki je pravkar zaslužil 💎: ponudimo prijavo, da ga ne izgubi (pogostost ureja rx-offer.js).
+  const guestGemsRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (authUser) {
+      guestGemsRef.current = null;
+      return;
+    }
+    const before = guestGemsRef.current;
+    guestGemsRef.current = player.gems;
+    if (before === null || player.gems <= before) return;
+    const tid = window.setTimeout(() => offerSignIn(lang, () => void handleSignIn()), 2500);
+    return () => window.clearTimeout(tid);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player.gems, authUser]);
 
   const handleSignOut = async () => {
     soundEngine.playTap();

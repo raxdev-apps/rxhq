@@ -564,14 +564,14 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                         <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                       )}
                     </div>
-                    <div className="text-[11px] text-stone-400 truncate mt-0.5">
+                    <div className={`text-[11px] text-stone-400 mt-0.5 ${authUser ? 'truncate' : ''}`}>
                       {authUser
                         ? sl
                           ? `${authUser.email || 'Povezan račun'} · ${bridgeState.streakDays}-dnevni niz · Oblak aktiven`
                           : `${authUser.email || 'Connected'} · ${bridgeState.streakDays}-day streak · Cloud synced`
                         : sl
-                          ? 'Sinhronizira tvoj mRX/RX Wallet, 💎 in barve robotkov na vseh RAXDEV straneh.'
-                          : 'Syncs your mRX/RX Wallet, 💎 & robot colors across every RAXDEV app.'}
+                          ? '+1 💎 za prvo prijavo. RX, 💎 in napredek na vseh napravah.'
+                          : '+1 💎 for your first sign-in. RX, 💎 & progress on all devices.'}
                     </div>
                   </div>
                 </div>
