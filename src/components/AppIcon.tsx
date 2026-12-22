@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 const files = import.meta.glob('../assets/app-icons/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const ICONS: Record<string, string> = {};
@@ -11,9 +11,12 @@ export const AppIcon: React.FC<{ id: string; name: string; accent: string; class
   name,
   accent,
   className = 'w-10 h-10',
-}) =>
-  ICONS[id] ? (
-    <img src={ICONS[id]} alt="" width={96} height={96} draggable={false} className={`rx-app-icon ${className} object-cover shrink-0 select-none`} />
+}) => {
+  // ikona nove aplikacije, ki je še ni v igri, pride s portala
+  const [missing, setMissing] = useState(false);
+  const src = ICONS[id] ?? (missing ? '' : `https://raxdev-apps.github.io/assets/icons/apps/${id}.png`);
+  return src ? (
+    <img src={src} alt="" width={96} height={96} draggable={false} onError={() => setMissing(true)} className={`rx-app-icon ${className} object-cover shrink-0 select-none`} />
   ) : (
     <span
       aria-hidden="true"
@@ -23,3 +26,4 @@ export const AppIcon: React.FC<{ id: string; name: string; accent: string; class
       {name.slice(0, 1)}
     </span>
   );
+};

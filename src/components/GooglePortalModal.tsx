@@ -16,8 +16,9 @@ import {
 import {
   askRaxdevBrain,
   detectCurrentAppId,
+  fetchLiveRaxdevCatalog,
+  getActiveRaxdevCatalog,
   getContextualQuickActions,
-  RAXDEV_APP_CATALOG,
   type SecretCodeReward,
 } from '../data/raxdevBrain';
 import { MRX_PER_RX } from '../data/economyV2';
@@ -321,6 +322,16 @@ interface GooglePortalModalProps {
   onOpenShop?: () => void;
   onRedeemReward?: (reward: SecretCodeReward) => void;
   onClose: () => void;
+  /** Kje je okno odprto. V RXHQ se določi samo, skupno okno (rx-portal.js) ga poda. */
+  appId?: string;
+  /** Okno je odprto zunaj RXHQ: nagrade se v RXHQ knjižijo ob naslednjem obisku. */
+  external?: boolean;
+  /** mRX je zaslužen v tej igri (ne v RXHQ). */
+  ownMrx?: boolean;
+  /** Stanje shranjevanja v oblak in upravljanje računa (kjer ju stran podpira). */
+  syncText?: string;
+  onSync?: () => void;
+  onDeleteAccount?: () => void;
 }
 
 interface EmbeddedChatMsg {
@@ -344,6 +355,12 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   onOpenShop,
   onRedeemReward,
   onClose,
+  appId,
+  external = false,
+  ownMrx = false,
+  syncText,
+  onSync,
+  onDeleteAccount,
 }) => {
   const sl = lang === 'sl';
   const bridge = getRaxdevBridge();
@@ -364,7 +381,15 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   const rxdev1Portrait = portraits.scout;
   const msgSeqRef = useRef(2);
   const msgEndRef = useRef<HTMLDivElement | null>(null);
-  const currentAppId = detectCurrentAppId();
+  const [catalog, setCatalog] = useState(getActiveRaxdevCatalog);
+  const currentAppId = appId ?? detectCurrentAppId();
+  useEffect(() => {
+    let alive = true;
+    void fetchLiveRaxdevCatalog().then((items) => alive && setCatalog(items));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const quickActions = getContextualQuickActions(currentAppId, lang);
 
   useEffect(() => {
@@ -414,7 +439,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
     });
 
     if (reply.rewardCode) {
-      const res = bridge.redeemSecretCode(reply.rewardCode.code, { fromExternalApp: false });
+      const res = bridge.redeemSecretCode(reply.rewardCode.code, { fromExternalApp: external });
       if (res.ok && res.reward) {
         soundEngine.playCrate();
         onRedeemReward?.(res.reward);
@@ -614,7 +639,9 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                       {Math.floor(mRxCoins).toLocaleString('en-US')} mRX
                     </div>
                     <div className="text-[10px] text-stone-400 mt-0.5 leading-snug">
-                      {sl ? 'Rudarjenje v pisarni · Menjaj v RX' : 'Office mining · Convert to RX'}
+                      {ownMrx
+                        ? sl ? 'Zaslužen v tej igri · Menjaj v RX' : 'Earned in this game · Convert to RX'
+                        : sl ? 'Rudarjenje v pisarni · Menjaj v RX' : 'Office mining · Convert to RX'}
                     </div>
                   </div>
                 </div>
@@ -686,7 +713,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  {RAXDEV_APP_CATALOG.map((app) => {
+                  {catalog.map((app) => {
                     const isHere = app.id === currentAppId;
                     return (
                       <a
@@ -753,6 +780,24 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                   </span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
+              </div>
+
+              {/* Oblak, zasebnost in račun */}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-0.5 text-[12px] text-stone-400">
+                {authUser && syncText && <span className="mr-auto">{syncText}</span>}
+                {authUser && onSync && (
+                  <button type="button" onClick={onSync} className="min-h-[36px] underline underline-offset-4 hover:text-white cursor-pointer">
+                    {sl ? 'Shrani zdaj' : 'Save now'}
+                  </button>
+                )}
+                <a href="https://raxdev-apps.github.io/zasebnost.html" className="min-h-[36px] inline-flex items-center underline underline-offset-4 hover:text-white">
+                  {sl ? 'Zasebnost' : 'Privacy'}
+                </a>
+                {authUser && onDeleteAccount && (
+                  <button type="button" onClick={onDeleteAccount} className="min-h-[36px] underline underline-offset-4 hover:text-white cursor-pointer">
+                    {sl ? 'Izbriši račun' : 'Delete account'}
+                  </button>
+                )}
               </div>
             </>
           ) : (

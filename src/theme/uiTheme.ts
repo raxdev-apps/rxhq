@@ -28,8 +28,17 @@ function read(): UiThemeId {
   return 'cista-temna';
 }
 
+let target: HTMLElement | null = null;
+
+/** Skupno okno RX Portal živi v drugih aplikacijah: tema velja samo zanj, ne za celo stran. */
+export function setUiThemeTarget(el: HTMLElement): void {
+  target = el;
+  current = read();
+  applyUiTheme();
+}
+
 export function applyUiTheme(): void {
-  document.documentElement.setAttribute('data-rxui', current);
+  (target ?? document.documentElement).setAttribute('data-rxui', current);
 }
 
 export function setUiTheme(id: UiThemeId): void {
