@@ -10,6 +10,7 @@ import { ToastStack } from './components/ToastStack';
 import { TopHudBar } from './components/TopHudBar';
 import { WelcomeBackModal } from './components/WelcomeBackModal';
 import { ActivityReport } from './components/ActivityReport';
+import { buyPermanent, watchOwned } from './services/serverShop';
 import { WelcomeLandingView } from './components/WelcomeLandingView';
 
 const CommandDrawer = lazy(() =>
@@ -2482,8 +2483,11 @@ export default function App() {
     persistNow();
   }, [lang, persistNow, pushToast, pushWalletToSupabase]);
 
+  const shopBusyRef = useRef(false);
+  useEffect(() => { if (authUser) watchOwned((ids) => { getRaxdevBridge().acceptOwnedItems(ids); }); }, [authUser]);
+
   const handleBuyOrEquipShopItem = useCallback(
-    (item: ShopItem) => {
+    async (item: ShopItem) => {
       const bridge = getRaxdevBridge();
       const alreadyOwned =
         !item.consumable && (item.price === 0 || bridgeState.ownedShopItems.includes(item.id));
@@ -2508,11 +2512,23 @@ export default function App() {
         return;
       }
 
-      // RXHQ 2.0: RAXDEV Shop uses scarce RXcoin (player.rxCoins) & RAX Diamonds
-      const res = bridge.purchaseShopItem(item.id, {
-        rxCoins: player.rxCoins,
-        raxDiamonds: player.gems,
-      });
+      // Trajne stvari kupi strežnik in jih zapiše v Google račun; enkratni pospeški gredo prek denarnice.
+      let res: { ok: boolean; spentRx?: number; spentDiamonds?: number };
+      if (item.consumable) {
+        res = bridge.purchaseShopItem(item.id, { rxCoins: player.rxCoins, raxDiamonds: player.gems });
+      } else {
+        if (shopBusyRef.current) return;
+        shopBusyRef.current = true;
+        pushToast(lang === 'sl' ? 'Shranjujem v tvoj Google račun …' : 'Saving to your Google account …', getShopItemName(item, lang), 'neutral');
+        const r = await buyPermanent(item.id).finally(() => { shopBusyRef.current = false; });
+        if (r !== 'bought' && r !== 'owned' && r !== 'insufficient') {
+          if (r === 'signin') pushToast(lang === 'sl' ? 'Najprej se prijavi z Google' : 'Sign in with Google first', lang === 'sl' ? 'Nakup se shrani v tvoj račun in ostane tvoj za vedno.' : 'The purchase is saved to your account and stays yours for good.', 'amber');
+          else pushToast(lang === 'sl' ? 'Nakup ni potrjen' : 'Purchase not confirmed', lang === 'sl' ? 'Poskusi znova, dvakrat ne plačaš nikoli.' : 'Try again, you never pay twice.', 'neutral');
+          return;
+        }
+        if (r !== 'insufficient') { bridge.acceptOwnedItems([item.id]); bridge.equipShopItem(item.id); }
+        res = { ok: r !== 'insufficient' };   // stanje RX in diamantov popravi denarnica sama
+      }
       if (!res.ok) {
         pushToast(
           lang === 'sl' ? 'Premalo redkih RX / 💎' : 'Not enough scarce RX / 💎',

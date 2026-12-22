@@ -139,6 +139,8 @@ export interface RaxdevBridgeApi {
     state: RaxdevBridgeState;
   };
   equipShopItem: (itemId: string) => RaxdevBridgeState;
+  /** Stvari, ki jih je strežnik že zapisal v Google račun (rx_owned). Nič se ne odšteje. */
+  acceptOwnedItems: (itemIds: string[]) => RaxdevBridgeState;
   canClaimDailyStreak: () => boolean;
   claimDailyStreakReward: () => {
     ok: boolean;
@@ -1022,6 +1024,14 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
 
     this.persist();
     return { ok: true, item, spentRx, spentDiamonds, state: this.state };
+  }
+
+  public acceptOwnedItems(itemIds: string[]): RaxdevBridgeState {
+    const fresh = itemIds.filter((id) => !this.state.ownedShopItems.includes(id));
+    if (fresh.length === 0) return this.state;
+    this.state.ownedShopItems = [...this.state.ownedShopItems, ...fresh];
+    this.persist();
+    return this.state;
   }
 
   public equipShopItem(itemId: string): RaxdevBridgeState {
