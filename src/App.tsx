@@ -1,33 +1,64 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BottomCommandDock } from './components/BottomCommandDock';
 import { type CanvasPulseEvent } from './components/IsometricWorkshopCanvas';
+import type { OnboardingStepReward } from './components/RxGuideAssistant';
 import type { VipFlashContract } from './components/RxHqOffice3D';
 import { ToastStack } from './components/ToastStack';
 import { TopHudBar } from './components/TopHudBar';
 import { WelcomeBackModal } from './components/WelcomeBackModal';
-import { WorkstationInspector } from './components/WorkstationInspector';
+import { WelcomeLandingView } from './components/WelcomeLandingView';
 
+const CommandDrawer = lazy(() =>
+  import('./components/CommandDrawer').then((m) => ({ default: m.CommandDrawer }))
+);
+const FounderMigrationModal = lazy(() =>
+  import('./components/FounderMigrationModal').then((m) => ({ default: m.FounderMigrationModal }))
+);
+const GooglePortalModal = lazy(() =>
+  import('./components/GooglePortalModal').then((m) => ({ default: m.GooglePortalModal }))
+);
+const PocketOsModal = lazy(() =>
+  import('./components/PocketOsModal').then((m) => ({ default: m.PocketOsModal }))
+);
+const RxExchangeModal = lazy(() =>
+  import('./components/RxExchangeModal').then((m) => ({ default: m.RxExchangeModal }))
+);
+const RxGuideAssistant = lazy(() =>
+  import('./components/RxGuideAssistant').then((m) => ({ default: m.RxGuideAssistant }))
+);
 const loadRxHqOffice3D = () =>
   import('./components/RxHqOffice3D').then((m) => ({ default: m.RxHqOffice3D }));
 const RxHqOffice3D = lazy(loadRxHqOffice3D);
 const RxRobotStudio3D = lazy(() =>
   import('./components/RxRobotStudio3D').then((m) => ({ default: m.RxRobotStudio3D }))
 );
-const CommandDrawer = lazy(() =>
-  import('./components/CommandDrawer').then((m) => ({ default: m.CommandDrawer }))
-);
 const Stage2DeployModal = lazy(() =>
   import('./components/Stage2DeployModal').then((m) => ({ default: m.Stage2DeployModal }))
 );
-const PocketOsModal = lazy(() =>
-  import('./components/PocketOsModal').then((m) => ({ default: m.PocketOsModal }))
-);
-const WelcomeLandingView = lazy(() =>
-  import('./components/WelcomeLandingView').then((m) => ({ default: m.WelcomeLandingView }))
+const WorkstationInspector = lazy(() =>
+  import('./components/WorkstationInspector').then((m) => ({ default: m.WorkstationInspector }))
 );
 import type { ExpansionAction } from './components/ExpansionPanel';
 import type { SaveSlotSummary } from './components/RaxdevShopPanel';
 import {
+  CITY_PLOT_CONFIGS,
+  CONSTRUCTION_SPEEDUP_DIAMOND_COST,
+  CONSTRUCTION_SPEEDUP_ENERGY_COST,
+  CONSTRUCTION_SPEEDUP_SECONDS,
+  ECONOMY_VERSION,
+  FOUNDER_V1_BONUS_RX,
+  FOUNDER_V1_START_MRX,
+  MEGAPROJECT_STAGES,
+  MRX_PER_RX,
+  RESEARCH_NODES,
+  computePowerGridSummary,
+  formatLongDuration,
+  getResearchBonuses,
+  type CityPlotKey,
+  type ResearchNodeId,
+} from './data/economyV2';
+import {
+  RXDEV1_SKIN_STYLES,
   getEvolutionBadge,
   getEvolutionMilestone,
   getShopItemName,
@@ -41,14 +72,20 @@ import {
   canUnlockSkyscraper,
   createInitialExpansionState,
   formatCountdownMmSs,
+  getActiveConstructionJobs,
+  getCityPlotBonusSummary,
   getExpansionGlobalMultiplier,
+  getMaxBuilderCrews,
   getMiniRobotRatePerMin,
   getNextPrestigeMultiplier,
   getPrestigeDiamondReward,
   getScaledCost,
   getSeasonCountdown,
+  getSpatialWingDurationSec,
   getSpatialWingUpgradeCost,
+  getSpatialWingUpgradeRxCost,
   normalizeExpansionState,
+  type ConstructionJob,
   type ConstructionZoneKey,
   type ExpansionFocusKey,
   type ExpansionState,
@@ -67,25 +104,37 @@ import {
   type DailyQuestProgressState,
 } from './data/questsAndAchievements';
 import {
+  FLEET_VEHICLE_CONFIGS,
   MARKET_SHIFT_INTERVAL_MS,
   PRODUCT_DEFS,
   PRODUCT_ORDER,
+  RAW_MATERIAL_DEFS,
+  RAW_MATERIAL_ORDER,
   canFulfillOrder,
+  consumeRawMaterialsForProduct,
   generateCustomerOrder,
+  getMaxFleetSlots,
+  getMaxRawCapacity,
   getOrderPayoutRx,
   getProductLabel,
   getProductRatePerMin,
   getProductUnitPrice,
+  getRawExtractionRatesPerMin,
+  getRawMaterialLabel,
   getTotalInventoryCount,
   getWarehouseCapacity,
   getWarehouseUpgradeCost,
+  hasRawMaterialsForProduct,
   isProductUnlocked,
   loadProductionMarketState,
   rollMarketMultipliers,
   saveProductionMarketState,
+  type ActiveDelivery,
   type CustomerOrder,
+  type FleetVehicleType,
   type ProductId,
   type ProductionMarketState,
+  type RawMaterialId,
 } from './data/productionMarket';
 import {
   AGENT_CONFIGS,
@@ -111,6 +160,7 @@ import {
   saveInnerCoreMode,
   type InnerCoreColorMode,
 } from './utils/innerCoreMode';
+import { saveRobotAppearance } from './three/rxVoxelRobot';
 import {
   extractAuthUser,
   fetchRemoteApprovals,
@@ -306,7 +356,9 @@ const SIM_PROPOSAL_POOL: Record<Lang, Array<{ title: string; details: string; rx
   ],
 };
 
-function loadInitialState(lang: Lang): PersistedState & { offlineAwaySec: number } {
+function loadInitialState(
+  lang: Lang
+): PersistedState & { offlineAwaySec: number; founderMigrated: boolean } {
   const defaultAgents = createInitialAgents();
   const defaultPlayer = createInitialPlayer();
   const defaultExpansion = createInitialExpansionState();
@@ -315,16 +367,62 @@ function loadInitialState(lang: Lang): PersistedState & { offlineAwaySec: number
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return {
-        player: { ...defaultPlayer, offlineVaultRx: 32, offlineVaultLp: 8 },
+        player: { ...defaultPlayer, offlineVaultRx: 25, offlineVaultLp: 6 },
         agents: defaultAgents,
         expansion: defaultExpansion,
         simApprovals: createInitialSimApprovals(lang),
         localLogs: createInitialLogs(lang),
         offlineAwaySec: 0,
+        founderMigrated: false,
       };
     }
 
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
+
+    // RXHQ Automatic Founder 1.0 Save Migration (only resets legacy inflated v1 saves; v2 saves upgrade seamlessly to v3!)
+    const savedEconomyVersion = Number(parsed.player?.economyVersion ?? 1);
+    if (savedEconomyVersion < 2) {
+      const preservedGems = Math.max(defaultPlayer.gems, Math.floor(Number(parsed.player?.gems ?? 0)));
+      const migratedPlayer: PlayerState = {
+        ...defaultPlayer,
+        coins: FOUNDER_V1_START_MRX,
+        rxCoins: FOUNDER_V1_BONUS_RX,
+        totalRxMinted: FOUNDER_V1_BONUS_RX,
+        gems: preservedGems,
+        economyVersion: ECONOMY_VERSION,
+        founderV1Migrated: true,
+        exchangeHistory: [],
+        lastCollectedAt: Date.now(),
+      };
+      getRaxdevBridge().grantFounderV1Migration(FOUNDER_V1_BONUS_RX);
+      try {
+        // Varnostna kopija napredka izpred Ekonomije 3.0 (za morebitno povrnitev).
+        localStorage.setItem('raxdev_bothq_state_backup_pred_v3', raw);
+        localStorage.removeItem('rxhq_production_market_v1');
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            player: migratedPlayer,
+            agents: defaultAgents,
+            expansion: defaultExpansion,
+            simApprovals: createInitialSimApprovals(lang),
+            localLogs: createInitialLogs(lang),
+          })
+        );
+      } catch {
+        // ignore storage write errors
+      }
+      return {
+        player: migratedPlayer,
+        agents: defaultAgents,
+        expansion: defaultExpansion,
+        simApprovals: createInitialSimApprovals(lang),
+        localLogs: createInitialLogs(lang),
+        offlineAwaySec: 0,
+        founderMigrated: true,
+      };
+    }
+
     const agents: Record<AgentId, AgentState> = { ...defaultAgents };
     if (parsed.agents) {
       for (const id of AGENT_ORDER) {
@@ -342,6 +440,12 @@ function loadInitialState(lang: Lang): PersistedState & { offlineAwaySec: number
     const savedPlayer: PlayerState = {
       ...defaultPlayer,
       ...(parsed.player || {}),
+      economyVersion: ECONOMY_VERSION,
+      rxCoins: Math.max(0, Number(parsed.player?.rxCoins ?? 0)),
+      totalRxMinted: Math.max(0, Number(parsed.player?.totalRxMinted ?? 0)),
+      exchangeHistory: Array.isArray(parsed.player?.exchangeHistory)
+        ? parsed.player!.exchangeHistory.slice(0, 20)
+        : [],
     };
 
     // Calculate real offline earnings since lastCollectedAt (capped by Manager capacity)
@@ -351,8 +455,37 @@ function loadInitialState(lang: Lang): PersistedState & { offlineAwaySec: number
     if (elapsedSec >= 15) {
       const capSec = getOfflineCapSeconds(agents);
       const effectiveSec = Math.min(elapsedSec, capSec);
-      const expMult = getExpansionGlobalMultiplier(expansion).total;
-      const { rxPerSec, lpPerSec } = getTotalProduction(agents, false, [], false, expMult);
+      const expMult = getExpansionGlobalMultiplier(expansion);
+      const rd = getResearchBonuses(expansion.research.completed);
+      const grid = computePowerGridSummary({
+        agents,
+        westWingLevel: expansion.westWingLevel,
+        eastWingLevel: expansion.eastWingLevel,
+        skyDeckLevel: expansion.skyDeckLevel,
+        skyscraperUnlocked: expansion.skyscraperUnlocked,
+        floorsCount:
+          (expansion.floors.marketing ? 1 : 0) +
+          (expansion.floors.rnd ? 1 : 0) +
+          (expansion.floors.serverRoom ? 1 : 0),
+        factoryUnlocked: expansion.factoryUnlocked,
+        factoryLinesCount: expansion.conveyors + expansion.printers3d + expansion.assemblyLines,
+        campusUnlocked: expansion.campusUnlocked,
+        solarPlants: expansion.solarPlants,
+        coolingTowers: expansion.coolingTowers,
+        quantumUnits: expansion.quantumUnits,
+        cityPlots: expansion.cityPlots,
+        megaprojectStage: expansion.megaprojectStage,
+        completedResearch: expansion.research.completed,
+      });
+      const { rxPerSec, lpPerSec } = getTotalProduction(
+        agents,
+        false,
+        [],
+        false,
+        expMult.additiveBonus,
+        grid.efficiency,
+        rd.rxpMultiplier
+      );
       savedPlayer.offlineVaultRx = (savedPlayer.offlineVaultRx || 0) + rxPerSec * effectiveSec;
       savedPlayer.offlineVaultLp = (savedPlayer.offlineVaultLp || 0) + lpPerSec * effectiveSec;
       savedPlayer.offlineSecondsAccumulated = Math.min(
@@ -378,6 +511,7 @@ function loadInitialState(lang: Lang): PersistedState & { offlineAwaySec: number
           ? parsed.localLogs
           : createInitialLogs(lang),
       offlineAwaySec,
+      founderMigrated: false,
     };
   } catch {
     return {
@@ -387,6 +521,7 @@ function loadInitialState(lang: Lang): PersistedState & { offlineAwaySec: number
       simApprovals: createInitialSimApprovals(lang),
       localLogs: createInitialLogs(lang),
       offlineAwaySec: 0,
+      founderMigrated: false,
     };
   }
 }
@@ -412,6 +547,11 @@ export default function App() {
   const [showStage2Modal, setShowStage2Modal] = useState(false);
   const [showRobotStudio, setShowRobotStudio] = useState(false);
   const [showPocketOs, setShowPocketOs] = useState(false);
+  const [showGooglePortal, setShowGooglePortal] = useState(false);
+  const [showExchangeModal, setShowExchangeModal] = useState(false);
+  const [showFounderMigration, setShowFounderMigration] = useState<boolean>(
+    () => initialBundle.founderMigrated
+  );
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() =>
     getRaxdevBridge().getState()
   );
@@ -546,6 +686,48 @@ export default function App() {
   );
 
   const expansionMult = useMemo(() => getExpansionGlobalMultiplier(expansion), [expansion]);
+  const rdBonuses = useMemo(
+    () => getResearchBonuses(expansion.research.completed),
+    [expansion.research.completed]
+  );
+  const powerGrid = useMemo(
+    () =>
+      computePowerGridSummary({
+        agents,
+        westWingLevel: expansion.westWingLevel,
+        eastWingLevel: expansion.eastWingLevel,
+        skyDeckLevel: expansion.skyDeckLevel,
+        skyscraperUnlocked: expansion.skyscraperUnlocked,
+        floorsCount:
+          (expansion.floors.marketing ? 1 : 0) +
+          (expansion.floors.rnd ? 1 : 0) +
+          (expansion.floors.serverRoom ? 1 : 0),
+        factoryUnlocked: expansion.factoryUnlocked,
+        factoryLinesCount: expansion.conveyors + expansion.printers3d + expansion.assemblyLines,
+        campusUnlocked: expansion.campusUnlocked,
+        solarPlants: expansion.solarPlants,
+        coolingTowers: expansion.coolingTowers,
+        quantumUnits: expansion.quantumUnits,
+        cityPlots: expansion.cityPlots,
+        megaprojectStage: expansion.megaprojectStage,
+        completedResearch: expansion.research.completed,
+      }),
+    [agents, expansion]
+  );
+
+  const activeBuildJobs = getActiveConstructionJobs(expansion);
+  const maxBuildCrews = getMaxBuilderCrews(expansion);
+  const nextBuildRemainingSec = useMemo(() => {
+    if (activeBuildJobs.length === 0) return 0;
+    const minEnd = Math.min(...activeBuildJobs.map((j) => j.endsAt));
+    return Math.max(0, (minEnd - nowMs) / 1000);
+  }, [activeBuildJobs, nowMs]);
+
+  const activeDeliveriesCount = productionState.activeDeliveries.length;
+  const activeDroneDeliveriesCount = useMemo(
+    () => productionState.activeDeliveries.filter((d) => d.vehicleType === 'cargo_drone').length,
+    [productionState.activeDeliveries]
+  );
 
   const warehouseFillRatio = useMemo(() => {
     const used = getTotalInventoryCount(productionState.inventory);
@@ -554,27 +736,51 @@ export default function App() {
   }, [productionState.inventory, productionState.warehouseLevel, expansion]);
 
   const canExpandHighlight = useMemo(() => {
-    const westCost = getSpatialWingUpgradeCost('westWing', expansion.westWingLevel ?? 0);
-    const eastCost = getSpatialWingUpgradeCost('eastWing', expansion.eastWingLevel ?? 0);
-    const skyCost = getSpatialWingUpgradeCost('skyDeck', expansion.skyDeckLevel ?? 0);
-    if (
-      (westCost !== null && player.coins >= westCost) ||
-      (eastCost !== null && player.coins >= eastCost) ||
-      (skyCost !== null && player.coins >= skyCost)
-    ) {
-      return true;
+    if (activeBuildJobs.length < maxBuildCrews) {
+      for (const plotKey of Object.keys(CITY_PLOT_CONFIGS) as CityPlotKey[]) {
+        const curLvl = expansion.cityPlots?.[plotKey] ?? 0;
+        if (curLvl < 3 && !activeBuildJobs.some((j) => j.targetKey === plotKey)) {
+          const def = CITY_PLOT_CONFIGS[plotKey].levels[curLvl];
+          if (player.coins >= def.costMrx && player.rxCoins >= def.costRx) return true;
+        }
+      }
+      const westCost = getSpatialWingUpgradeCost('westWing', expansion.westWingLevel ?? 0);
+      const westRx = getSpatialWingUpgradeRxCost('westWing', expansion.westWingLevel ?? 0);
+      const eastCost = getSpatialWingUpgradeCost('eastWing', expansion.eastWingLevel ?? 0);
+      const eastRx = getSpatialWingUpgradeRxCost('eastWing', expansion.eastWingLevel ?? 0);
+      const skyCost = getSpatialWingUpgradeCost('skyDeck', expansion.skyDeckLevel ?? 0);
+      const skyRx = getSpatialWingUpgradeRxCost('skyDeck', expansion.skyDeckLevel ?? 0);
+      if (
+        (westCost !== null && player.coins >= westCost && player.rxCoins >= westRx) ||
+        (eastCost !== null && player.coins >= eastCost && player.rxCoins >= eastRx) ||
+        (skyCost !== null && player.coins >= skyCost && player.rxCoins >= skyRx)
+      ) {
+        return true;
+      }
     }
     if (!expansion.skyscraperUnlocked) {
-      return canUnlockSkyscraper(agents).ready && player.coins >= PHASE_COSTS.skyscraperUnlock;
+      return (
+        canUnlockSkyscraper(agents).ready &&
+        player.coins >= PHASE_COSTS.skyscraperUnlock &&
+        player.rxCoins >= PHASE_COSTS.skyscraperUnlockRx
+      );
     }
     if (!expansion.factoryUnlocked) {
-      return canUnlockFactory(expansion).ready && player.coins >= PHASE_COSTS.factoryUnlock;
+      return (
+        canUnlockFactory(expansion).ready &&
+        player.coins >= PHASE_COSTS.factoryUnlock &&
+        player.rxCoins >= PHASE_COSTS.factoryUnlockRx
+      );
     }
     if (!expansion.campusUnlocked) {
-      return canUnlockCampus(expansion).ready && player.coins >= PHASE_COSTS.campusUnlock;
+      return (
+        canUnlockCampus(expansion).ready &&
+        player.coins >= PHASE_COSTS.campusUnlock &&
+        player.rxCoins >= PHASE_COSTS.campusUnlockRx
+      );
     }
     return player.coins >= PHASE_COSTS.prestigeMinCoins;
-  }, [agents, expansion, player.coins]);
+  }, [activeBuildJobs, agents, expansion, maxBuildCrews, player.coins, player.rxCoins]);
 
   const { rxPerSec, lpPerSec, managerMultiplier } = useMemo(
     () =>
@@ -583,14 +789,18 @@ export default function App() {
         isOverdriveActive,
         bridgeState.ownedShopItems,
         isShopBoosterActive,
-        expansionMult.total
+        expansionMult.additiveBonus,
+        powerGrid.efficiency,
+        rdBonuses.rxpMultiplier
       ),
     [
       agents,
       isOverdriveActive,
       bridgeState.ownedShopItems,
       isShopBoosterActive,
-      expansionMult.total,
+      expansionMult.additiveBonus,
+      powerGrid.efficiency,
+      rdBonuses.rxpMultiplier,
     ]
   );
 
@@ -694,7 +904,7 @@ export default function App() {
     };
   }, [persistNow]);
 
-  // Core 250ms Economy Tick + Phase 3 Mini-Robot Factory Production
+  // Core 250ms Economy Tick + Unified Construction Queue + R&D Completion + Mini-Bots
   useEffect(() => {
     const dt = 0.25;
     const timer = window.setInterval(() => {
@@ -702,52 +912,134 @@ export default function App() {
       setNowMs(currentNow);
 
       const expSnap = latestStateRef.current.expansion;
+      const isSl = latestStateRef.current.lang === 'sl';
 
-      // Auto-complete finished 3D North Campus constructions
-      const activeMap = expSnap.activeConstructions;
-      if (activeMap) {
-        const finishedZones = (['skyscraper', 'factory', 'campus'] as const).filter((z) => {
-          const item = activeMap[z];
-          return Boolean(item && currentNow >= item.endsAt);
-        });
-        if (finishedZones.length > 0) {
-          soundEngine.playCrate();
-          setExpansion((prev) => {
-            const nextActive = { ...(prev.activeConstructions ?? {}) };
-            let nextSky = prev.skyscraperUnlocked;
-            let nextFac = prev.factoryUnlocked;
-            let nextCam = prev.campusUnlocked;
-            let nextMini = prev.miniRobotsBuilt;
-            for (const z of finishedZones) {
-              delete nextActive[z];
-              if (z === 'skyscraper') nextSky = true;
-              if (z === 'factory') {
+      // 1. Auto-complete finished Unified Construction Queue jobs (Plots, Wings, North Zones, Megaproject)
+      const finishedJobs = (expSnap.constructionQueue ?? []).filter((j) => currentNow >= j.endsAt);
+      const legacyActiveMap = expSnap.activeConstructions;
+      const finishedLegacyZones = legacyActiveMap
+        ? (['skyscraper', 'factory', 'campus'] as const).filter((z) => {
+            const item = legacyActiveMap[z];
+            return Boolean(
+              item &&
+                currentNow >= item.endsAt &&
+                !finishedJobs.some((j) => j.targetType === 'zone' && j.targetKey === z)
+            );
+          })
+        : [];
+
+      if (finishedJobs.length > 0 || finishedLegacyZones.length > 0) {
+        soundEngine.playCrate();
+        setExpansion((prev) => {
+          const finishedIds = new Set(finishedJobs.map((j) => j.id));
+          const nextQueue = (prev.constructionQueue ?? []).filter((j) => !finishedIds.has(j.id));
+          const nextActive = { ...(prev.activeConstructions ?? {}) };
+          const nextPlots = { ...prev.cityPlots };
+          let nextWest = prev.westWingLevel;
+          let nextEast = prev.eastWingLevel;
+          let nextSkyDeck = prev.skyDeckLevel;
+          let nextSky = prev.skyscraperUnlocked;
+          let nextFac = prev.factoryUnlocked;
+          let nextCam = prev.campusUnlocked;
+          let nextMini = prev.miniRobotsBuilt;
+          let nextMega = prev.megaprojectStage;
+
+          for (const job of finishedJobs) {
+            if (job.targetType === 'wing') {
+              if (job.targetKey === 'westWing') nextWest = Math.max(nextWest, job.targetLevel);
+              if (job.targetKey === 'eastWing') nextEast = Math.max(nextEast, job.targetLevel);
+              if (job.targetKey === 'skyDeck') nextSkyDeck = Math.max(nextSkyDeck, job.targetLevel);
+            } else if (job.targetType === 'plot') {
+              const pk = job.targetKey as CityPlotKey;
+              nextPlots[pk] = Math.max(nextPlots[pk] ?? 0, job.targetLevel);
+            } else if (job.targetType === 'zone') {
+              const zk = job.targetKey as ConstructionZoneKey;
+              delete nextActive[zk];
+              if (zk === 'skyscraper') nextSky = true;
+              if (zk === 'factory') {
                 nextFac = true;
                 nextMini = Math.max(1, nextMini);
               }
-              if (z === 'campus') nextCam = true;
+              if (zk === 'campus') nextCam = true;
+            } else if (job.targetType === 'megaproject') {
+              nextMega = Math.max(nextMega, job.targetLevel);
             }
-            return {
-              ...prev,
-              skyscraperUnlocked: nextSky,
-              factoryUnlocked: nextFac,
-              campusUnlocked: nextCam,
-              miniRobotsBuilt: nextMini,
-              activeConstructions: nextActive,
-            };
-          });
-          for (const z of finishedZones) {
-            const cfg = CONSTRUCTION_CONFIGS[z];
-            const isSl = latestStateRef.current.lang === 'sl';
-            pushToast(
-              isSl ? `Gradnja zaključena!` : `Construction Complete!`,
-              isSl ? `${cfg.labelSl} je zdaj aktivna!` : `${cfg.labelEn} is now online!`,
-              'emerald'
-            );
           }
+
+          for (const z of finishedLegacyZones) {
+            delete nextActive[z];
+            if (z === 'skyscraper') nextSky = true;
+            if (z === 'factory') {
+              nextFac = true;
+              nextMini = Math.max(1, nextMini);
+            }
+            if (z === 'campus') nextCam = true;
+          }
+
+          return {
+            ...prev,
+            westWingLevel: nextWest,
+            eastWingLevel: nextEast,
+            skyDeckLevel: nextSkyDeck,
+            cityPlots: nextPlots,
+            skyscraperUnlocked: nextSky,
+            factoryUnlocked: nextFac,
+            campusUnlocked: nextCam,
+            miniRobotsBuilt: nextMini,
+            megaprojectStage: nextMega,
+            activeConstructions: nextActive,
+            constructionQueue: nextQueue,
+          };
+        });
+
+        for (const job of finishedJobs) {
+          pushToast(
+            isSl ? 'Gradnja zaključena!' : 'Construction Complete!',
+            isSl ? job.labelSl : job.labelEn,
+            'emerald'
+          );
+          if (job.targetType === 'wing' && job.targetKey === 'eastWing') {
+            setShuttleLaunchSeq((s) => s + 1);
+          }
+        }
+        for (const z of finishedLegacyZones) {
+          const cfg = CONSTRUCTION_CONFIGS[z];
+          pushToast(
+            isSl ? 'Gradnja zaključena!' : 'Construction Complete!',
+            isSl ? `${cfg.labelSl} je zdaj aktivna!` : `${cfg.labelEn} is now online!`,
+            'emerald'
+          );
         }
       }
 
+      // 2. Auto-complete finished R&D Research
+      const activeRd = expSnap.research?.active;
+      if (activeRd && currentNow >= activeRd.endsAt) {
+        soundEngine.playUnlock();
+        const nodeDef = RESEARCH_NODES.find((n) => n.id === activeRd.nodeId);
+        setExpansion((prev) => {
+          if (!prev.research.active || prev.research.active.nodeId !== activeRd.nodeId) return prev;
+          const completed = prev.research.completed.includes(activeRd.nodeId)
+            ? prev.research.completed
+            : [...prev.research.completed, activeRd.nodeId];
+          return {
+            ...prev,
+            research: {
+              completed,
+              active: null,
+            },
+          };
+        });
+        if (nodeDef) {
+          pushToast(
+            isSl ? 'R&D Raziskava zaključena!' : 'R&D Research Complete!',
+            isSl ? nodeDef.titleSl : nodeDef.titleEn,
+            'amber'
+          );
+        }
+      }
+
+      // 3. Mini-Robot Factory tick
       const miniPerMin = getMiniRobotRatePerMin(expSnap);
       if (expSnap.factoryUnlocked && miniPerMin > 0) {
         miniBotProgressRef.current += (miniPerMin / 60) * dt;
@@ -761,26 +1053,51 @@ export default function App() {
         }
       }
 
+      // 4. Calibrated RXHQ 2.0 mRX + RXP tick (additive bonuses + MW Power Grid efficiency)
       setPlayer((prev) => {
         const boostOn = prev.boostExpiresAt !== null && prev.boostExpiresAt > currentNow;
         const bState = latestStateRef.current.bridgeState;
         const shopBoostOn = Boolean(
           bState.shopBoosterExpiresAt && bState.shopBoosterExpiresAt > currentNow
         );
-        const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion).total;
+        const curExp = latestStateRef.current.expansion;
+        const curAgents = latestStateRef.current.agents;
+        const expMult = getExpansionGlobalMultiplier(curExp);
+        const rd = getResearchBonuses(curExp.research.completed);
+        const grid = computePowerGridSummary({
+          agents: curAgents,
+          westWingLevel: curExp.westWingLevel,
+          eastWingLevel: curExp.eastWingLevel,
+          skyDeckLevel: curExp.skyDeckLevel,
+          skyscraperUnlocked: curExp.skyscraperUnlocked,
+          floorsCount:
+            (curExp.floors.marketing ? 1 : 0) +
+            (curExp.floors.rnd ? 1 : 0) +
+            (curExp.floors.serverRoom ? 1 : 0),
+          factoryUnlocked: curExp.factoryUnlocked,
+          factoryLinesCount: curExp.conveyors + curExp.printers3d + curExp.assemblyLines,
+          campusUnlocked: curExp.campusUnlocked,
+          solarPlants: curExp.solarPlants,
+          coolingTowers: curExp.coolingTowers,
+          quantumUnits: curExp.quantumUnits,
+          cityPlots: curExp.cityPlots,
+          megaprojectStage: curExp.megaprojectStage,
+          completedResearch: curExp.research.completed,
+        });
         const prod = getTotalProduction(
-          latestStateRef.current.agents,
+          curAgents,
           boostOn,
           bState.ownedShopItems,
           shopBoostOn,
-          expMult
+          expMult.additiveBonus,
+          grid.efficiency,
+          rd.rxpMultiplier
         );
         const rxGain = prod.rxPerSec * dt;
         const lpGain = prod.lpPerSec * dt;
         const nextLp = prev.leaguePoints + lpGain;
         const nextTier = getLeagueTierForLp(nextLp);
-        // Passive vault accumulates 10% side-bonus while active so players can always enjoy vault claims
-        const vaultCapRx = prod.rxPerSec * getOfflineCapSeconds(latestStateRef.current.agents);
+        const vaultCapRx = prod.rxPerSec * getOfflineCapSeconds(curAgents);
         const nextVaultRx = Math.min(vaultCapRx, prev.offlineVaultRx + rxGain * 0.1);
 
         return {
@@ -799,51 +1116,129 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Korak 8B: Live 1s Production Lines, Warehouse Auto-Crafting & Dynamic Market Demand Shift
+  // RXHQ 2.0: 1s 3-Tier Raw Material Extraction, Raw-Consuming Auto-Crafting, Fleet Delivery Completion & Market Shift
   useEffect(() => {
     const timer = window.setInterval(() => {
       const snap = latestStateRef.current;
       const now = Date.now();
       const boostOn =
         snap.player.boostExpiresAt !== null && snap.player.boostExpiresAt > now;
+      const grid = computePowerGridSummary({
+        agents: snap.agents,
+        westWingLevel: snap.expansion.westWingLevel,
+        eastWingLevel: snap.expansion.eastWingLevel,
+        skyDeckLevel: snap.expansion.skyDeckLevel,
+        skyscraperUnlocked: snap.expansion.skyscraperUnlocked,
+        floorsCount:
+          (snap.expansion.floors.marketing ? 1 : 0) +
+          (snap.expansion.floors.rnd ? 1 : 0) +
+          (snap.expansion.floors.serverRoom ? 1 : 0),
+        factoryUnlocked: snap.expansion.factoryUnlocked,
+        factoryLinesCount:
+          snap.expansion.conveyors + snap.expansion.printers3d + snap.expansion.assemblyLines,
+        campusUnlocked: snap.expansion.campusUnlocked,
+        solarPlants: snap.expansion.solarPlants,
+        coolingTowers: snap.expansion.coolingTowers,
+        quantumUnits: snap.expansion.quantumUnits,
+        cityPlots: snap.expansion.cityPlots,
+        megaprojectStage: snap.expansion.megaprojectStage,
+        completedResearch: snap.expansion.research.completed,
+      });
+
+      const completedDeliveries: ActiveDelivery[] = [];
 
       setProductionState((prev) => {
         const capacity = getWarehouseCapacity(prev.warehouseLevel, snap.expansion);
+        const rawCap = getMaxRawCapacity(prev.warehouseLevel, snap.expansion);
         let used = getTotalInventoryCount(prev.inventory);
+        const nextRaw = { ...prev.rawInventory };
+        const nextRawProg = { ...prev.rawProgress };
         const nextInv = { ...prev.inventory };
         const nextProg = { ...prev.progress };
         let mintedAny = false;
         let progChanged = false;
 
+        // Tier-1 Raw Material Passive Extraction
+        const rawRates = getRawExtractionRatesPerMin(snap.expansion);
+        for (const rId of RAW_MATERIAL_ORDER) {
+          const curQty = Math.floor(nextRaw[rId] || 0);
+          if (curQty >= rawCap) continue;
+          const nextRVal = (nextRawProg[rId] || 0) + (rawRates[rId] * grid.efficiency) / 60;
+          if (nextRVal >= 1) {
+            const added = Math.min(Math.floor(nextRVal), rawCap - curQty);
+            nextRaw[rId] = curQty + added;
+            nextRawProg[rId] = nextRVal - Math.floor(nextRVal);
+            mintedAny = mintedAny || added > 0;
+            progChanged = true;
+          } else {
+            nextRawProg[rId] = nextRVal;
+            progChanged = true;
+          }
+        }
+
+        // Tier-2/3 Product Auto-Crafting (consumes Tier-1 Raw Materials!)
         for (const id of PRODUCT_ORDER) {
           const ratePerMin = getProductRatePerMin(
             id,
             snap.agents,
             snap.expansion,
-            boostOn
+            boostOn,
+            grid.efficiency
           );
           if (ratePerMin <= 0) continue;
 
-          if (used >= capacity) {
-            // Keep bar full at 99% when warehouse is capped so user clearly sees lines are waiting
-            if (nextProg[id] < 0.99) {
-              nextProg[id] = Math.min(0.99, nextProg[id] + ratePerMin / 60);
-              progChanged = true;
-            }
+          if (used >= capacity || !hasRawMaterialsForProduct(nextRaw, id, 1)) {
             continue;
           }
 
           const nextVal = nextProg[id] + ratePerMin / 60;
           if (nextVal >= 1) {
-            const minted = Math.min(Math.floor(nextVal), capacity - used);
-            nextInv[id] = (nextInv[id] || 0) + minted;
-            used += minted;
-            nextProg[id] = nextVal - Math.floor(nextVal);
-            mintedAny = minted > 0;
-            progChanged = true;
+            let toMint = Math.min(Math.floor(nextVal), capacity - used);
+            let actualMinted = 0;
+            let workingRaw = nextRaw;
+            while (toMint > 0 && hasRawMaterialsForProduct(workingRaw, id, 1)) {
+              workingRaw = consumeRawMaterialsForProduct(workingRaw, id, 1);
+              actualMinted += 1;
+              toMint -= 1;
+            }
+            if (actualMinted > 0) {
+              for (const rk of RAW_MATERIAL_ORDER) {
+                nextRaw[rk] = workingRaw[rk];
+              }
+              nextInv[id] = (nextInv[id] || 0) + actualMinted;
+              used += actualMinted;
+              nextProg[id] = nextVal - Math.floor(nextVal);
+              mintedAny = true;
+              progChanged = true;
+            }
           } else {
             nextProg[id] = nextVal;
             progChanged = true;
+          }
+        }
+
+        // Complete Arrived Fleet Deliveries
+        let nextDeliveries = prev.activeDeliveries;
+        let nextTotalSales = prev.totalSalesRx;
+        let nextUnitsSold = prev.totalUnitsSold;
+        let nextOrdersShipped = prev.ordersShipped;
+        let deliveriesFinished = false;
+
+        if (prev.activeDeliveries.length > 0) {
+          const stillEnRoute: ActiveDelivery[] = [];
+          for (const d of prev.activeDeliveries) {
+            if (now >= d.endsAt) {
+              completedDeliveries.push(d);
+              nextTotalSales += d.payoutMrx;
+              nextUnitsSold += d.unitCount;
+              nextOrdersShipped += 1;
+              deliveriesFinished = true;
+            } else {
+              stillEnRoute.push(d);
+            }
+          }
+          if (deliveriesFinished) {
+            nextDeliveries = stillEnRoute;
           }
         }
 
@@ -854,30 +1249,79 @@ export default function App() {
 
         if (now - prev.lastMarketShiftAt >= MARKET_SHIFT_INTERVAL_MS) {
           const rolled = rollMarketMultipliers(prev.marketMultipliers);
-          nextMults = rolled.next;
+          nextMults = rolled.multipliers;
           nextTrend = rolled.trend;
           nextShiftAt = now;
           marketShifted = true;
         }
 
-        if (!progChanged && !mintedAny && !marketShifted) {
+        if (!progChanged && !mintedAny && !marketShifted && !deliveriesFinished) {
           return prev;
         }
 
         const updated: ProductionMarketState = {
           ...prev,
+          rawInventory: nextRaw,
+          rawProgress: nextRawProg,
           inventory: nextInv,
           progress: nextProg,
+          activeDeliveries: nextDeliveries,
+          totalSalesRx: nextTotalSales,
+          totalUnitsSold: nextUnitsSold,
+          ordersShipped: nextOrdersShipped,
           marketMultipliers: nextMults,
           marketTrend: nextTrend,
           lastMarketShiftAt: nextShiftAt,
         };
 
-        if (mintedAny || marketShifted) {
+        if (mintedAny || marketShifted || deliveriesFinished) {
           saveProductionMarketState(updated);
         }
         return updated;
       });
+
+      // Award completed fleet delivery payouts outside setProductionState
+      if (completedDeliveries.length > 0) {
+        soundEngine.playCrate();
+        let sumMrx = 0;
+        let sumScarceRx = 0;
+        let sumRxp = 0;
+        let sumGems = 0;
+        for (const d of completedDeliveries) {
+          sumMrx += d.payoutMrx;
+          sumScarceRx += d.payoutScarceRx;
+          sumRxp += d.rewardRxp;
+          sumGems += d.rewardDiamonds;
+        }
+        setPlayer((prev) => {
+          const xpRes = applyXpGain(prev.xp, prev.level, 14 * completedDeliveries.length);
+          const nextLp = prev.leaguePoints + sumRxp;
+          return {
+            ...prev,
+            coins: prev.coins + sumMrx,
+            rxCoins: prev.rxCoins + sumScarceRx,
+            totalRxMinted: (prev.totalRxMinted ?? 0) + sumScarceRx,
+            gems: prev.gems + sumGems + (xpRes.leveledUp ? 2 : 0),
+            xp: xpRes.xp,
+            level: xpRes.level,
+            leaguePoints: nextLp,
+            leagueTier: getLeagueTierForLp(nextLp),
+          };
+        });
+        const isSl = latestStateRef.current.lang === 'sl';
+        const lastDel = completedDeliveries[completedDeliveries.length - 1];
+        const parts = [`+${formatCompact(sumMrx, 0)} mRX`];
+        if (sumScarceRx > 0) parts.push(`+${sumScarceRx} RX`);
+        if (sumRxp > 0) parts.push(`+${sumRxp} RXP`);
+        if (sumGems > 0) parts.push(`+${sumGems} 💎`);
+        pushToast(
+          isSl
+            ? `Dostava zaključena: ${lastDel.buyerLabel}`
+            : `Delivery Completed: ${lastDel.buyerLabel}`,
+          parts.join(' · '),
+          'emerald'
+        );
+      }
     }, 1000);
 
     return () => window.clearInterval(timer);
@@ -887,13 +1331,13 @@ export default function App() {
   useEffect(() => {
     const spawnCrate = () => {
       const bState = latestStateRef.current.bridgeState;
-      const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion).total;
+      const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion);
       const prod = getTotalProduction(
         latestStateRef.current.agents,
         false,
         bState.ownedShopItems,
         false,
-        expMult
+        expMult.additiveBonus
       );
       const oracleLvl = latestStateRef.current.agents.oracle.unlocked
         ? latestStateRef.current.agents.oracle.level
@@ -975,13 +1419,13 @@ export default function App() {
       if (unlockedIds.length === 0) return;
       const targetId = unlockedIds[Math.floor(Math.random() * unlockedIds.length)];
       const bState = latestStateRef.current.bridgeState;
-      const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion).total;
+      const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion);
       const prod = getTotalProduction(
         latestStateRef.current.agents,
         false,
         bState.ownedShopItems,
         false,
-        expMult
+        expMult.additiveBonus
       );
       const now = Date.now();
       const contract: VipFlashContract = {
@@ -1070,7 +1514,8 @@ export default function App() {
           if (profile) {
             setPlayer((prev) => ({
               ...prev,
-              coins: Math.max(prev.coins, profile.coins),
+              // Economy 2.0: Supabase `profiles.coins` stores ONLY scarce RX, never working mRX!
+              rxCoins: Math.max(prev.rxCoins, profile.coins),
               gems: Math.max(prev.gems, profile.gems),
               xp: Math.max(prev.xp, profile.xp),
               level: Math.max(prev.level, profile.level),
@@ -1127,11 +1572,16 @@ export default function App() {
     };
   }, [syncLiveSupabaseData]);
 
-  // Push wallet deltas to Supabase profiles when logged in
+  // Push wallet deltas to Supabase profiles when logged in (Economy 2.0: scarce RX ONLY, never working mRX!)
   const pushWalletToSupabase = useCallback(
-    (nextWallet: { coins: number; gems: number; xp: number; level: number }) => {
+    (nextWallet: { coins: number; rxCoins?: number; gems: number; xp: number; level: number }) => {
       if (!authUser) return;
-      void syncRemoteProfile(authUser.id, nextWallet);
+      void syncRemoteProfile(authUser.id, {
+        coins: Math.max(0, Math.floor(nextWallet.rxCoins ?? 0)),
+        gems: Math.max(0, Math.floor(nextWallet.gems)),
+        xp: Math.max(0, Math.floor(nextWallet.xp)),
+        level: Math.max(1, Math.floor(nextWallet.level)),
+      });
     },
     [authUser]
   );
@@ -1150,13 +1600,15 @@ export default function App() {
 
     const applyPendingExternal = () => {
       const pending = bridge.consumeExternalRewards();
-      if (pending.rx > 0 || pending.diamonds > 0) {
+      if (pending.mRx > 0 || pending.rx > 0 || pending.diamonds > 0) {
         setPlayer((prev) => ({
           ...prev,
-          coins: prev.coins + pending.rx,
+          coins: prev.coins + pending.mRx,
+          rxCoins: Number((prev.rxCoins + pending.rx).toFixed(2)),
           gems: prev.gems + pending.diamonds,
         }));
         const parts: string[] = [];
+        if (pending.mRx > 0) parts.push(`+${pending.mRx} mRX`);
         if (pending.rx > 0) parts.push(`+${pending.rx} RX`);
         if (pending.diamonds > 0) parts.push(`+${pending.diamonds} 💎`);
         pushToast(
@@ -1171,7 +1623,7 @@ export default function App() {
     return bridge.subscribe((st) => {
       setBridgeState({ ...st });
       setInnerCoreMode((prev) => (prev === st.innerCoreMode ? prev : st.innerCoreMode));
-      if (st.pendingExternalRx > 0 || st.pendingExternalDiamonds > 0) {
+      if (st.pendingExternalMrx > 0 || st.pendingExternalRx > 0 || st.pendingExternalDiamonds > 0) {
         applyPendingExternal();
       }
     });
@@ -1181,18 +1633,29 @@ export default function App() {
     const bridge = getRaxdevBridge();
     const st = bridge.getState();
     // Avoid overwriting unconsumed external rewards until they are imported
-    if (st.pendingExternalRx > 0 || st.pendingExternalDiamonds > 0) return;
+    if (st.pendingExternalMrx > 0 || st.pendingExternalRx > 0 || st.pendingExternalDiamonds > 0) {
+      return;
+    }
+    // RXHQ 2.0: Sync BOTH working mRX (mRxCoins) and scarce RXcoin (rxCoins) cleanly separated!
     bridge.updateWallet({
-      rxCoins: player.coins,
+      mRxCoins: player.coins,
+      rxCoins: player.rxCoins,
       raxDiamonds: player.gems,
       seasonalRxp: player.leaguePoints,
     });
-  }, [player.coins, player.gems, player.leaguePoints]);
+  }, [player.coins, player.rxCoins, player.gems, player.leaguePoints]);
 
   useEffect(() => {
     const unlockedCount = AGENT_ORDER.filter((id) => agents[id].unlocked).length;
     soundEngine.setActiveWorkerCount(unlockedCount);
   }, [agents]);
+
+  useEffect(() => {
+    return soundEngine.subscribe(() => {
+      setMuted(soundEngine.isMuted());
+      setMusicEnabled(soundEngine.isMusicEnabled());
+    });
+  }, []);
 
   const handleChangeInnerCoreMode = useCallback((mode: InnerCoreColorMode) => {
     setInnerCoreMode(mode);
@@ -1265,21 +1728,12 @@ export default function App() {
       let hitOverclock = nextLevel % 10 === 0;
 
       if (syncMode === 'rpc_verified') {
-        if (authUser) await syncRemoteProfile(authUser.id, player);
         const res = await rpcUpgradeAgent(id);
         if (!res.ok) {
           if (res.missingRpc) {
             setSyncMode('basic_live');
           } else {
-            if (/insufficient/i.test(res.error || '')) {
-              pushToast(
-                lang === 'sl' ? 'Premalo RX kovancev' : 'Not enough RX coins',
-                lang === 'sl' ? 'Zberi več RX ali počakaj, da se nabere.' : 'Collect more RX or wait for production.',
-                'amber'
-              );
-            } else {
-              pushToast(t.toasts.syncError, res.error, 'neutral');
-            }
+            pushToast(t.toasts.syncError, res.error, 'neutral');
             return;
           }
         } else if (res.data) {
@@ -1376,9 +1830,6 @@ export default function App() {
       syncMode,
       t,
       triggerPulse,
-      authUser,
-      lang,
-      player,
     ]
   );
 
@@ -1404,21 +1855,12 @@ export default function App() {
       if (player.coins < cfg.unlockCost) return;
 
       if (syncMode === 'rpc_verified') {
-        if (authUser) await syncRemoteProfile(authUser.id, player);
         const res = await rpcUnlockAgent(id);
         if (!res.ok) {
           if (res.missingRpc) {
             setSyncMode('basic_live');
           } else {
-            if (/insufficient/i.test(res.error || '')) {
-              pushToast(
-                lang === 'sl' ? 'Premalo RX kovancev' : 'Not enough RX coins',
-                lang === 'sl' ? 'Zberi več RX ali počakaj, da se nabere.' : 'Collect more RX or wait for production.',
-                'amber'
-              );
-            } else {
-              pushToast(t.toasts.syncError, res.error, 'neutral');
-            }
+            pushToast(t.toasts.syncError, res.error, 'neutral');
             return;
           }
         } else if (res.data) {
@@ -1483,8 +1925,6 @@ export default function App() {
       syncMode,
       t,
       triggerPulse,
-      authUser,
-      player,
     ]
   );
 
@@ -1566,12 +2006,12 @@ export default function App() {
           }));
           triggerPulse(
             agents.manager.unlocked ? 'manager' : 'creator',
-            `+${formatCompact(srv.rxEarned, 1)} RX`,
+            `+${formatCompact(srv.rxEarned, 1)} mRX`,
             '#4ADE80'
           );
           pushToast(
             t.toasts.vaultClaimed,
-            `+${formatCompact(srv.rxEarned, 1)} RX · +${formatCompact(srv.lpEarned, 0)} LP`,
+            `+${formatCompact(srv.rxEarned, 1)} mRX · +${formatCompact(srv.lpEarned, 0)} LP`,
             withOverdrive ? 'amber' : 'emerald'
           );
           persistNow();
@@ -1612,7 +2052,7 @@ export default function App() {
         return updated;
       });
 
-      triggerPulse(agents.manager.unlocked ? 'manager' : 'creator', `+${formatCompact(rxGain, 1)} RX`, '#4ADE80');
+      triggerPulse(agents.manager.unlocked ? 'manager' : 'creator', `+${formatCompact(rxGain, 1)} mRX`, '#4ADE80');
       pushToast(
         t.toasts.vaultClaimed,
         `+${formatCompact(rxGain, 1)} RX${lpGain > 0 ? ` · +${formatCompact(lpGain, 0)} LP` : ''}`,
@@ -1663,10 +2103,10 @@ export default function App() {
               leaguePoints: prev.leaguePoints + target.rewardLp,
               leagueTier: getLeagueTierForLp(prev.leaguePoints + target.rewardLp),
             }));
-            triggerPulse(target.agentId, `+${target.rewardRx} RX`, '#4ADE80');
+            triggerPulse(target.agentId, `+${target.rewardRx} mRX`, '#4ADE80');
             pushToast(
               t.toasts.approvedTitle,
-              `+${target.rewardRx} RX · +${target.rewardLp} LP`,
+              `+${target.rewardRx} mRX · +${target.rewardLp} LP`,
               'emerald'
             );
             persistNow();
@@ -1702,10 +2142,10 @@ export default function App() {
         return updated;
       });
 
-      triggerPulse(target.agentId, `+${target.rewardRx} RX`, '#4ADE80');
+      triggerPulse(target.agentId, `+${target.rewardRx} mRX`, '#4ADE80');
       pushToast(
         t.toasts.approvedTitle,
-        `+${target.rewardRx} RX · +${target.rewardLp} LP`,
+        `+${target.rewardRx} mRX · +${target.rewardLp} LP`,
         'emerald'
       );
       appendLocalLog({
@@ -1818,7 +2258,7 @@ export default function App() {
 
       pushToast(
         t.toasts.crateClaimed,
-        `+${formatCompact(rewardRx, 1)} RX · +${rewardGems} Gems · +${rewardLp} LP`,
+        `+${formatCompact(rewardRx, 1)} mRX · +${rewardGems} Gems · +${rewardLp} LP`,
         'amber'
       );
       appendLocalLog({
@@ -1850,13 +2290,13 @@ export default function App() {
     soundEngine.playCrate();
 
     const bState = latestStateRef.current.bridgeState;
-    const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion).total;
+    const expMult = getExpansionGlobalMultiplier(latestStateRef.current.expansion);
     const prod = getTotalProduction(
       latestStateRef.current.agents,
       false,
       bState.ownedShopItems,
       false,
-      expMult
+      expMult.additiveBonus
     );
     const rewardRx = Math.max(450, Math.round(prod.rxPerSec * 75));
     const rewardGems = 4;
@@ -1884,10 +2324,10 @@ export default function App() {
       return updated;
     });
 
-    triggerPulse('scout', `+${formatCompact(rewardRx, 1)} RX · +${rewardGems}💎`, '#FBBF24');
+    triggerPulse('scout', `+${formatCompact(rewardRx, 1)} mRX · +${rewardGems}💎`, '#FBBF24');
     pushToast(
       lang === 'sl' ? 'Zlati dron prestrežen!' : 'Golden Drone Captured!',
-      `+${formatCompact(rewardRx, 1)} RX · +${rewardGems} 💎 · +${rewardEnergy} ⚡`,
+      `+${formatCompact(rewardRx, 1)} mRX · +${rewardGems} 💎 · +${rewardEnergy} ⚡`,
       'amber'
     );
     appendLocalLog({
@@ -1938,10 +2378,10 @@ export default function App() {
         return updated;
       });
 
-      triggerPulse(agentId, `⚡ VIP +${formatCompact(rewardRx, 1)} RX`, '#A78BFA');
+      triggerPulse(agentId, `⚡ VIP +${formatCompact(rewardRx, 1)} mRX`, '#A78BFA');
       pushToast(
         lang === 'sl' ? 'VIP naročilo zaključeno!' : 'VIP Contract Completed!',
-        `+${formatCompact(rewardRx, 1)} RX · +${rewardEnergy} ⚡ · +${rewardLp} RXP`,
+        `+${formatCompact(rewardRx, 1)} mRX · +${rewardEnergy} ⚡ · +${rewardLp} RXP`,
         'emerald'
       );
       appendLocalLog({
@@ -1975,7 +2415,9 @@ export default function App() {
     setPlayer((prev) => {
       const updated = {
         ...prev,
-        coins: prev.coins + r.rx,
+        coins: prev.coins + r.mRx,
+        rxCoins: Number((prev.rxCoins + r.rx).toFixed(2)),
+        totalRxMinted: (prev.totalRxMinted ?? 0) + r.rx,
         gems: prev.gems + r.diamonds,
       };
       pushWalletToSupabase(updated);
@@ -1997,6 +2439,16 @@ export default function App() {
       if (alreadyOwned) {
         soundEngine.playTap();
         bridge.equipShopItem(item.id);
+        if (item.skinId) {
+          const skinStyle = RXDEV1_SKIN_STYLES[item.skinId] ?? RXDEV1_SKIN_STYLES.classic;
+          saveRobotAppearance('scout', {
+            accentHex:
+              item.skinId === 'classic'
+                ? null
+                : Number.parseInt(skinStyle.accentHex.replace('#', ''), 16),
+            shellFinish: skinStyle.shellFinish,
+          });
+        }
         pushToast(
           lang === 'sl' ? 'Aktivirano' : 'Equipped',
           getShopItemName(item, lang),
@@ -2005,23 +2457,36 @@ export default function App() {
         return;
       }
 
+      // RXHQ 2.0: RAXDEV Shop uses scarce RXcoin (player.rxCoins) & RAX Diamonds
       const res = bridge.purchaseShopItem(item.id, {
-        rxCoins: player.coins,
+        rxCoins: player.rxCoins,
         raxDiamonds: player.gems,
       });
       if (!res.ok) {
         pushToast(
-          lang === 'sl' ? 'Premalo sredstev' : 'Not enough funds',
-          getShopItemName(item, lang),
+          lang === 'sl' ? 'Premalo redkih RX / 💎' : 'Not enough scarce RX / 💎',
+          lang === 'sl'
+            ? 'Pretvori 1.000 mRX → 1 RX v RX Menjalnici.'
+            : 'Convert 1,000 mRX → 1 RX in the RX Exchange.',
           'neutral'
         );
         return;
       }
       soundEngine.playUnlock();
+      if (item.skinId) {
+        const skinStyle = RXDEV1_SKIN_STYLES[item.skinId] ?? RXDEV1_SKIN_STYLES.classic;
+        saveRobotAppearance('scout', {
+          accentHex:
+            item.skinId === 'classic'
+              ? null
+              : Number.parseInt(skinStyle.accentHex.replace('#', ''), 16),
+          shellFinish: skinStyle.shellFinish,
+        });
+      }
       setPlayer((prev) => {
         const updated = {
           ...prev,
-          coins: Math.max(0, prev.coins - (res.spentRx ?? 0)),
+          rxCoins: Math.max(0, Number((prev.rxCoins - (res.spentRx ?? 0)).toFixed(2))),
           gems: Math.max(0, prev.gems - (res.spentDiamonds ?? 0)),
         };
         pushWalletToSupabase(updated);
@@ -2038,8 +2503,8 @@ export default function App() {
       bridgeState.ownedShopItems,
       lang,
       persistNow,
-      player.coins,
       player.gems,
+      player.rxCoins,
       pushToast,
       pushWalletToSupabase,
     ]
@@ -2062,7 +2527,7 @@ export default function App() {
         setSaveSlots(readSaveSlots());
         pushToast(
           lang === 'sl' ? `Shranjeno v Slot #${slotIndex}` : `Saved to Slot #${slotIndex}`,
-          `${formatCompact(snap.player.coins, 1)} RX`,
+          `${formatCompact(snap.player.coins, 1)} mRX`,
           'emerald'
         );
       } catch {
@@ -2087,7 +2552,7 @@ export default function App() {
           if (Array.isArray(parsed.localLogs)) setLocalLogs(parsed.localLogs);
           pushToast(
             lang === 'sl' ? `Naložen Slot #${slotIndex}` : `Loaded Slot #${slotIndex}`,
-            `${formatCompact(parsed.player.coins, 1)} RX`,
+            `${formatCompact(parsed.player.coins, 1)} mRX`,
             'amber'
           );
         }
@@ -2098,219 +2563,488 @@ export default function App() {
     [lang, pushToast]
   );
 
+  const handleConvertMrxToRx = useCallback(
+    (rxAmount: number) => {
+      const wholeRx = Math.floor(rxAmount);
+      if (wholeRx < 1) return;
+      const neededMrx = wholeRx * MRX_PER_RX;
+      if (latestStateRef.current.player.coins < neededMrx) return;
+
+      soundEngine.playExchange();
+      setPlayer((prev) => {
+        if (prev.coins < neededMrx) return prev;
+        const entry = {
+          id: `ex-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          timestamp: Date.now(),
+          kind: 'mrx_to_rx' as const,
+          mRxSpent: neededMrx,
+          rxMinted: wholeRx,
+        };
+        const updated: PlayerState = {
+          ...prev,
+          coins: Math.max(0, prev.coins - neededMrx),
+          rxCoins: Number((prev.rxCoins + wholeRx).toFixed(2)),
+          totalRxMinted: (prev.totalRxMinted ?? 0) + wholeRx,
+          exchangeHistory: [entry, ...(prev.exchangeHistory ?? [])].slice(0, 20),
+        };
+        pushWalletToSupabase(updated);
+        return updated;
+      });
+      pushToast(
+        lang === 'sl' ? `Skovano +${wholeRx} RX!` : `Minted +${wholeRx} RX!`,
+        `-${formatCompact(neededMrx, 0)} mRX · 1.000:1`,
+        'amber'
+      );
+      appendLocalLog({
+        agentId: 'manager',
+        title: lang === 'sl' ? `RX Menjalnica: +${wholeRx} RX` : `RX Exchange: +${wholeRx} RX`,
+        details: `${formatCompact(neededMrx, 0)} mRX → ${wholeRx} RX`,
+      });
+      persistNow();
+    },
+    [appendLocalLog, lang, persistNow, pushToast, pushWalletToSupabase]
+  );
+
+  const handleConvertRxToDiamonds = useCallback(
+    (rxCost: number, diamonds: number) => {
+      const cleanRxCost = Math.floor(rxCost);
+      const cleanDiamonds = Math.floor(diamonds);
+      if (cleanRxCost < 1 || cleanDiamonds < 1) return;
+      if (latestStateRef.current.player.rxCoins < cleanRxCost) return;
+
+      soundEngine.playExchange();
+      setPlayer((prev) => {
+        if (prev.rxCoins < cleanRxCost) return prev;
+        const entry = {
+          id: `exd-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          timestamp: Date.now(),
+          kind: 'rx_to_diamond' as const,
+          mRxSpent: 0,
+          rxMinted: 0,
+          rxSpent: cleanRxCost,
+          diamondsMinted: cleanDiamonds,
+        };
+        const updated: PlayerState = {
+          ...prev,
+          rxCoins: Number(Math.max(0, prev.rxCoins - cleanRxCost).toFixed(2)),
+          gems: prev.gems + cleanDiamonds,
+          exchangeHistory: [entry, ...(prev.exchangeHistory ?? [])].slice(0, 20),
+        };
+        pushWalletToSupabase(updated);
+        return updated;
+      });
+      pushToast(
+        lang === 'sl' ? `Skovano +${cleanDiamonds} 💎!` : `Forged +${cleanDiamonds} 💎!`,
+        `-${cleanRxCost} RX · RAXDEV 3.0`,
+        'emerald'
+      );
+      appendLocalLog({
+        agentId: 'manager',
+        title:
+          lang === 'sl'
+            ? `RX Menjalnica: +${cleanDiamonds} 💎`
+            : `RX Exchange: +${cleanDiamonds} 💎`,
+        details: `${cleanRxCost} RX → ${cleanDiamonds} 💎`,
+      });
+      persistNow();
+    },
+    [appendLocalLog, lang, persistNow, pushToast, pushWalletToSupabase]
+  );
+
   const handleExpansionAction = useCallback(
     (action: ExpansionAction) => {
       const exp = latestStateRef.current.expansion;
       const curCoins = latestStateRef.current.player.coins;
+      const curRx = latestStateRef.current.player.rxCoins;
       const curAgents = latestStateRef.current.agents;
+      const curProd = latestStateRef.current.productionState;
+      const rd = getResearchBonuses(exp.research.completed);
+      const maxCrews = getMaxBuilderCrews(exp);
+      const queue = exp.constructionQueue ?? [];
+      const hasFreeCrew = queue.length < maxCrews;
+      const isBuildingTarget = (key: string) => queue.some((j) => j.targetKey === key);
 
-      let cost = 0;
+      let costMrx = 0;
+      let costRx = 0;
+      let consumeProd: { id: ProductId; qty: number } | null = null;
       let nextExp: ExpansionState | null = null;
       let toastTitle = '';
       let toastDetail = '';
       let toastTone: 'emerald' | 'amber' = 'emerald';
       let isConstructionStart = false;
 
-      const startZoneBuild = (zone: ConstructionZoneKey): ExpansionState => {
-        const cfg = CONSTRUCTION_CONFIGS[zone];
+      const enqueueJob = (
+        targetType: ConstructionJob['targetType'],
+        targetKey: string,
+        targetLevel: number,
+        labelSl: string,
+        labelEn: string,
+        baseDurationSec: number,
+        mirrorZone?: ConstructionZoneKey
+      ): ExpansionState => {
         const startedAt = Date.now();
+        const dur = Math.max(60, Math.round(baseDurationSec * rd.buildTimeMultiplier));
+        const endsAt = startedAt + dur * 1000;
+        const job: ConstructionJob = {
+          id: `job-${targetKey}-${startedAt}`,
+          targetType,
+          targetKey,
+          targetLevel,
+          labelSl,
+          labelEn,
+          startedAt,
+          endsAt,
+          durationSec: dur,
+        };
         return {
           ...exp,
-          activeConstructions: {
-            ...(exp.activeConstructions ?? {}),
-            [zone]: {
-              startedAt,
-              endsAt: startedAt + cfg.durationSec * 1000,
-              durationSec: cfg.durationSec,
-            },
-          },
+          constructionQueue: [...queue, job],
+          activeConstructions: mirrorZone
+            ? {
+                ...(exp.activeConstructions ?? {}),
+                [mirrorZone]: { startedAt, endsAt, durationSec: dur },
+              }
+            : exp.activeConstructions,
         };
       };
 
+      const handleCityPlotBuild = (plotKey: CityPlotKey) => {
+        if (!hasFreeCrew || isBuildingTarget(plotKey)) return;
+        const curLvl = exp.cityPlots?.[plotKey] ?? 0;
+        if (curLvl >= 3) return;
+        const cfg = CITY_PLOT_CONFIGS[plotKey];
+        const nextDef = cfg.levels[curLvl];
+        if (!nextDef) return;
+        costMrx = nextDef.costMrx;
+        costRx = nextDef.costRx;
+        const dur = Math.max(60, Math.round(nextDef.durationSec * rd.buildTimeMultiplier));
+        nextExp = enqueueJob(
+          'plot',
+          plotKey,
+          nextDef.level,
+          `${cfg.nameSl} L${nextDef.level}`,
+          `${cfg.nameEn} L${nextDef.level}`,
+          nextDef.durationSec
+        );
+        isConstructionStart = true;
+        toastTone = 'amber';
+        toastTitle =
+          lang === 'sl'
+            ? `Gradnja: ${cfg.nameSl} L${nextDef.level}`
+            : `Building: ${cfg.nameEn} L${nextDef.level}`;
+        toastDetail = `${formatLongDuration(dur)} · ${lang === 'sl' ? nextDef.benefitSl : nextDef.benefitEn}`;
+      };
+
       switch (action) {
+        case 'build_plot_west_solar':
+          handleCityPlotBuild('west_solar');
+          break;
+        case 'build_plot_south_logistics':
+          handleCityPlotBuild('south_logistics');
+          break;
+        case 'build_plot_east_refinery':
+          handleCityPlotBuild('east_refinery');
+          break;
+        case 'build_plot_north_rd_spire':
+          handleCityPlotBuild('north_rd_spire');
+          break;
+        case 'start_megaproject_stage': {
+          if (!hasFreeCrew || isBuildingTarget('megaproject')) return;
+          if ((exp.cityPlots?.north_rd_spire ?? 0) < 3) return;
+          const nextIdx = exp.megaprojectStage ?? 0;
+          const stageDef = MEGAPROJECT_STAGES[nextIdx];
+          if (!stageDef) return;
+          const ownedProd = Math.floor(curProd.inventory[stageDef.requiredProductId] ?? 0);
+          if (ownedProd < stageDef.requiredProductQty) return;
+          costMrx = stageDef.costMrx;
+          costRx = stageDef.costRx;
+          consumeProd = { id: stageDef.requiredProductId, qty: stageDef.requiredProductQty };
+          const dur = Math.max(60, Math.round(stageDef.durationSec * rd.buildTimeMultiplier));
+          nextExp = enqueueJob(
+            'megaproject',
+            'megaproject',
+            stageDef.stage,
+            stageDef.titleSl,
+            stageDef.titleEn,
+            stageDef.durationSec
+          );
+          isConstructionStart = true;
+          toastTone = 'amber';
+          toastTitle = lang === 'sl' ? stageDef.titleSl : stageDef.titleEn;
+          toastDetail = `${formatLongDuration(dur)} · ${lang === 'sl' ? stageDef.bonusSl : stageDef.bonusEn}`;
+          break;
+        }
         case 'unlock_skyscraper':
           if (
+            !hasFreeCrew ||
             exp.skyscraperUnlocked ||
             exp.activeConstructions?.skyscraper ||
+            isBuildingTarget('skyscraper') ||
             !canUnlockSkyscraper(curAgents).ready
           )
             return;
-          cost = PHASE_COSTS.skyscraperUnlock;
-          nextExp = startZoneBuild('skyscraper');
+          costMrx = PHASE_COSTS.skyscraperUnlock;
+          costRx = PHASE_COSTS.skyscraperUnlockRx;
+          nextExp = enqueueJob(
+            'zone',
+            'skyscraper',
+            1,
+            CONSTRUCTION_CONFIGS.skyscraper.labelSl,
+            CONSTRUCTION_CONFIGS.skyscraper.labelEn,
+            CONSTRUCTION_CONFIGS.skyscraper.durationSec,
+            'skyscraper'
+          );
           isConstructionStart = true;
           toastTone = 'amber';
           toastTitle = lang === 'sl' ? 'Gradnja Stolpnice začeta!' : 'Skyscraper Build Started!';
           toastDetail =
             lang === 'sl'
-              ? `3D žerjav deluje · ${formatCountdownMmSs(CONSTRUCTION_CONFIGS.skyscraper.durationSec)}`
-              : `3D crane deployed · ${formatCountdownMmSs(CONSTRUCTION_CONFIGS.skyscraper.durationSec)}`;
+              ? `3D žerjav deluje · ${formatCountdownMmSs(Math.round(CONSTRUCTION_CONFIGS.skyscraper.durationSec * rd.buildTimeMultiplier))}`
+              : `3D crane deployed · ${formatCountdownMmSs(Math.round(CONSTRUCTION_CONFIGS.skyscraper.durationSec * rd.buildTimeMultiplier))}`;
           break;
         case 'buy_floor_marketing':
           if (!exp.skyscraperUnlocked || exp.floors.marketing) return;
-          cost = PHASE_COSTS.floorMarketing;
+          costMrx = PHASE_COSTS.floorMarketing;
           nextExp = { ...exp, floors: { ...exp.floors, marketing: true } };
           toastTitle = lang === 'sl' ? 'Marketing nadstropje' : 'Marketing Floor';
-          toastDetail = '+15% HQ RX & RXP';
+          toastDetail = '+12% HQ mRX & RXP';
           break;
         case 'buy_floor_rnd':
           if (!exp.skyscraperUnlocked || exp.floors.rnd) return;
-          cost = PHASE_COSTS.floorRnd;
+          costMrx = PHASE_COSTS.floorRnd;
           nextExp = { ...exp, floors: { ...exp.floors, rnd: true } };
           toastTitle = lang === 'sl' ? 'R&D Laboratorij' : 'R&D Laboratory';
-          toastDetail = '+20% HQ RX & RXP';
+          toastDetail = '+16% HQ mRX & RXP';
           break;
         case 'buy_floor_serverRoom':
           if (!exp.skyscraperUnlocked || exp.floors.serverRoom) return;
-          cost = PHASE_COSTS.floorServerRoom;
+          costMrx = PHASE_COSTS.floorServerRoom;
           nextExp = { ...exp, floors: { ...exp.floors, serverRoom: true } };
           toastTitle = lang === 'sl' ? 'Strežniška soba' : 'Server Room';
-          toastDetail = '+25% HQ RX & RXP';
+          toastDetail = '+20% HQ mRX & RXP';
           break;
         case 'hire_engineer':
           if (!exp.skyscraperUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.engineerBase, exp.hiredEngineers, 1.45);
+          costMrx = getScaledCost(PHASE_COSTS.engineerBase, exp.hiredEngineers, 1.52);
           nextExp = { ...exp, hiredEngineers: exp.hiredEngineers + 1 };
           toastTitle = lang === 'sl' ? 'Najet AI Inženir' : 'Hired AI Engineer';
-          toastDetail = '+20% HQ Bonus';
+          toastDetail = '+12% HQ Bonus';
           break;
         case 'hire_manager':
           if (!exp.skyscraperUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.managerBase, exp.hiredManagers, 1.48);
+          costMrx = getScaledCost(PHASE_COSTS.managerBase, exp.hiredManagers, 1.55);
           nextExp = { ...exp, hiredManagers: exp.hiredManagers + 1 };
           toastTitle = lang === 'sl' ? 'Najet Menedžer' : 'Hired Manager';
-          toastDetail = '+20% HQ Bonus';
+          toastDetail = '+12% HQ Bonus';
           break;
         case 'unlock_factory':
           if (
+            !hasFreeCrew ||
             exp.factoryUnlocked ||
             exp.activeConstructions?.factory ||
+            isBuildingTarget('factory') ||
             !canUnlockFactory(exp).ready
           )
             return;
-          cost = PHASE_COSTS.factoryUnlock;
-          nextExp = startZoneBuild('factory');
+          costMrx = PHASE_COSTS.factoryUnlock;
+          costRx = PHASE_COSTS.factoryUnlockRx;
+          nextExp = enqueueJob(
+            'zone',
+            'factory',
+            1,
+            CONSTRUCTION_CONFIGS.factory.labelSl,
+            CONSTRUCTION_CONFIGS.factory.labelEn,
+            CONSTRUCTION_CONFIGS.factory.durationSec,
+            'factory'
+          );
           isConstructionStart = true;
           toastTone = 'amber';
           toastTitle = lang === 'sl' ? 'Gradnja Tovarne začeta!' : 'Factory Build Started!';
           toastDetail =
             lang === 'sl'
-              ? `3D gradbišče aktivno · ${formatCountdownMmSs(CONSTRUCTION_CONFIGS.factory.durationSec)}`
-              : `3D site active · ${formatCountdownMmSs(CONSTRUCTION_CONFIGS.factory.durationSec)}`;
+              ? `3D gradbišče aktivno · ${formatCountdownMmSs(Math.round(CONSTRUCTION_CONFIGS.factory.durationSec * rd.buildTimeMultiplier))}`
+              : `3D site active · ${formatCountdownMmSs(Math.round(CONSTRUCTION_CONFIGS.factory.durationSec * rd.buildTimeMultiplier))}`;
           break;
         case 'buy_conveyor':
           if (!exp.factoryUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.conveyorBase, exp.conveyors, 1.48);
+          costMrx = getScaledCost(PHASE_COSTS.conveyorBase, exp.conveyors, 1.52);
           nextExp = { ...exp, conveyors: exp.conveyors + 1 };
           toastTitle = lang === 'sl' ? 'Tekoči trak postavljen' : 'Conveyor Deployed';
-          toastDetail = '+25% · +1 mini-bot/min';
+          toastDetail = '+14% · +1 mini-bot/min';
           break;
         case 'buy_printer3d':
           if (!exp.factoryUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.printer3dBase, exp.printers3d, 1.5);
+          costMrx = getScaledCost(PHASE_COSTS.printer3dBase, exp.printers3d, 1.55);
           nextExp = { ...exp, printers3d: exp.printers3d + 1 };
           toastTitle = lang === 'sl' ? '3D Tiskalnik aktiven' : '3D Printer Active';
-          toastDetail = '+40% · +2 mini-bot/min';
+          toastDetail = '+22% · +2 mini-bot/min';
           break;
         case 'buy_assemblyLine':
           if (!exp.factoryUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.assemblyLineBase, exp.assemblyLines, 1.54);
+          costMrx = getScaledCost(PHASE_COSTS.assemblyLineBase, exp.assemblyLines, 1.58);
           nextExp = { ...exp, assemblyLines: exp.assemblyLines + 1 };
           toastTitle = lang === 'sl' ? 'Montažna linija' : 'Assembly Line';
-          toastDetail = '+65% · +4 mini-bot/min';
+          toastDetail = '+34% · +4 mini-bot/min';
           break;
         case 'unlock_campus':
           if (
+            !hasFreeCrew ||
             exp.campusUnlocked ||
             exp.activeConstructions?.campus ||
+            isBuildingTarget('campus') ||
             !canUnlockCampus(exp).ready
           )
             return;
-          cost = PHASE_COSTS.campusUnlock;
-          nextExp = startZoneBuild('campus');
+          costMrx = PHASE_COSTS.campusUnlock;
+          costRx = PHASE_COSTS.campusUnlockRx;
+          nextExp = enqueueJob(
+            'zone',
+            'campus',
+            1,
+            CONSTRUCTION_CONFIGS.campus.labelSl,
+            CONSTRUCTION_CONFIGS.campus.labelEn,
+            CONSTRUCTION_CONFIGS.campus.durationSec,
+            'campus'
+          );
           isConstructionStart = true;
           toastTone = 'amber';
           toastTitle = lang === 'sl' ? 'Gradnja Kampusa začeta!' : 'Campus Build Started!';
           toastDetail =
             lang === 'sl'
-              ? `3D žerjav & odri · ${formatCountdownMmSs(CONSTRUCTION_CONFIGS.campus.durationSec)}`
-              : `3D crane & rig · ${formatCountdownMmSs(CONSTRUCTION_CONFIGS.campus.durationSec)}`;
+              ? `3D žerjav & odri · ${formatCountdownMmSs(Math.round(CONSTRUCTION_CONFIGS.campus.durationSec * rd.buildTimeMultiplier))}`
+              : `3D crane & rig · ${formatCountdownMmSs(Math.round(CONSTRUCTION_CONFIGS.campus.durationSec * rd.buildTimeMultiplier))}`;
           break;
         case 'buy_coolingTower':
           if (!exp.campusUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.coolingTowerBase, exp.coolingTowers, 1.48);
+          costMrx = getScaledCost(PHASE_COSTS.coolingTowerBase, exp.coolingTowers, 1.52);
           nextExp = { ...exp, coolingTowers: exp.coolingTowers + 1 };
           toastTitle = lang === 'sl' ? 'Hladilni stolp' : 'Cooling Tower';
-          toastDetail = '+35 MW cooling';
+          toastDetail = '+35 MW cooling · +12 MW grid';
           break;
         case 'buy_solarPlant':
           if (!exp.campusUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.solarPlantBase, exp.solarPlants, 1.48);
+          costMrx = getScaledCost(PHASE_COSTS.solarPlantBase, exp.solarPlants, 1.52);
           nextExp = { ...exp, solarPlants: exp.solarPlants + 1 };
           toastTitle = lang === 'sl' ? 'Sončna elektrarna' : 'Solar Plant';
-          toastDetail = '+32 MW clean solar';
+          toastDetail = '+22 MW clean solar';
           break;
         case 'buy_quantumUnit':
           if (!exp.campusUnlocked) return;
-          cost = getScaledCost(PHASE_COSTS.quantumUnitBase, exp.quantumUnits, 1.56);
+          costMrx = getScaledCost(PHASE_COSTS.quantumUnitBase, exp.quantumUnits, 1.58);
           nextExp = { ...exp, quantumUnits: exp.quantumUnits + 1 };
           toastTitle = lang === 'sl' ? 'Kvantna enota' : 'Quantum Core Unit';
-          toastDetail = '+65% output · +40 MW heat';
+          toastDetail = '+28% output · +26 MW load';
           break;
         case 'upgrade_west_wing': {
+          if (!hasFreeCrew || isBuildingTarget('westWing')) return;
           const curLvl = exp.westWingLevel ?? 0;
           const nextCost = getSpatialWingUpgradeCost('westWing', curLvl);
           if (nextCost === null) return;
-          cost = nextCost;
-          nextExp = { ...exp, westWingLevel: curLvl + 1 };
+          costMrx = nextCost;
+          costRx = getSpatialWingUpgradeRxCost('westWing', curLvl);
+          const baseDur = getSpatialWingDurationSec('westWing', curLvl, 1);
+          const actualDur = getSpatialWingDurationSec('westWing', curLvl, rd.buildTimeMultiplier);
+          nextExp = enqueueJob(
+            'wing',
+            'westWing',
+            curLvl + 1,
+            `Levo krilo T${curLvl + 1}`,
+            `West Wing T${curLvl + 1}`,
+            baseDur
+          );
+          isConstructionStart = true;
+          toastTone = 'amber';
           toastTitle =
             lang === 'sl'
-              ? `Levo krilo: Energijski & R&D T${curLvl + 1}`
-              : `Left Wing: Energy & R&D T${curLvl + 1}`;
-          toastDetail =
-            lang === 'sl' ? '+35% HQ RX · +25% hitrost proizvodnje' : '+35% HQ RX · +25% crafting speed';
+              ? `Gradnja: Levo krilo T${curLvl + 1}`
+              : `Building: West Wing T${curLvl + 1}`;
+          toastDetail = `${formatLongDuration(actualDur)} · +18% HQ mRX · +18% proizvodnja`;
           break;
         }
         case 'upgrade_east_wing': {
+          if (!hasFreeCrew || isBuildingTarget('eastWing')) return;
           const curLvl = exp.eastWingLevel ?? 0;
           const nextCost = getSpatialWingUpgradeCost('eastWing', curLvl);
           if (nextCost === null) return;
-          cost = nextCost;
-          nextExp = { ...exp, eastWingLevel: curLvl + 1 };
+          costMrx = nextCost;
+          costRx = getSpatialWingUpgradeRxCost('eastWing', curLvl);
+          const baseDur = getSpatialWingDurationSec('eastWing', curLvl, 1);
+          const actualDur = getSpatialWingDurationSec('eastWing', curLvl, rd.buildTimeMultiplier);
+          nextExp = enqueueJob(
+            'wing',
+            'eastWing',
+            curLvl + 1,
+            `Desno krilo T${curLvl + 1}`,
+            `East Wing T${curLvl + 1}`,
+            baseDur
+          );
+          isConstructionStart = true;
+          toastTone = 'amber';
           toastTitle =
             lang === 'sl'
-              ? `Desno krilo: Logistika & Ladja T${curLvl + 1}`
-              : `Right Wing: Logistics & Shuttle T${curLvl + 1}`;
-          toastDetail =
-            lang === 'sl' ? '+60 skladišče · +25% prodajna cena' : '+60 storage · +25% sales price';
-          setShuttleLaunchSeq((s) => s + 1);
+              ? `Gradnja: Desno krilo T${curLvl + 1}`
+              : `Building: East Wing T${curLvl + 1}`;
+          toastDetail = `${formatLongDuration(actualDur)} · +40 skladišče · +16% prodaja`;
           break;
         }
         case 'upgrade_sky_deck': {
+          if (!hasFreeCrew || isBuildingTarget('skyDeck')) return;
           const curLvl = exp.skyDeckLevel ?? 0;
           const nextCost = getSpatialWingUpgradeCost('skyDeck', curLvl);
           if (nextCost === null) return;
-          cost = nextCost;
-          nextExp = { ...exp, skyDeckLevel: curLvl + 1 };
+          costMrx = nextCost;
+          costRx = getSpatialWingUpgradeRxCost('skyDeck', curLvl);
+          const baseDur = getSpatialWingDurationSec('skyDeck', curLvl, 1);
+          const actualDur = getSpatialWingDurationSec('skyDeck', curLvl, rd.buildTimeMultiplier);
+          nextExp = enqueueJob(
+            'wing',
+            'skyDeck',
+            curLvl + 1,
+            `Sky-Deck ${curLvl + 1}. nadstropje`,
+            `Sky-Deck Floor ${curLvl + 1}`,
+            baseDur
+          );
+          isConstructionStart = true;
+          toastTone = 'amber';
           toastTitle =
             lang === 'sl'
-              ? `Sky-Deck ${curLvl + 1}. nadstropje zgrajeno!`
-              : `Sky-Deck Floor ${curLvl + 1} Built!`;
-          toastDetail =
-            lang === 'sl' ? '+30% HQ RX · +15% proizvodnja' : '+30% HQ RX · +15% crafting speed';
-          toastTone = 'amber';
+              ? `Gradnja: Sky-Deck ${curLvl + 1}F`
+              : `Building: Sky-Deck Floor ${curLvl + 1}`;
+          toastDetail = `${formatLongDuration(actualDur)} · +20% HQ mRX · +12% proizvodnja`;
           break;
         }
       }
 
-      if (!nextExp || curCoins < cost) return;
+      if (!nextExp || curCoins < costMrx || curRx < costRx) return;
       if (isConstructionStart) {
-        soundEngine.playUpgrade();
+        soundEngine.playBuildStart();
       } else {
         soundEngine.playUnlock();
       }
+      if (consumeProd) {
+        const toConsume = consumeProd;
+        setProductionState((prev) => {
+          const next: ProductionMarketState = {
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [toConsume.id]: Math.max(
+                0,
+                Math.floor(prev.inventory[toConsume.id] ?? 0) - toConsume.qty
+              ),
+            },
+          };
+          saveProductionMarketState(next);
+          return next;
+        });
+      }
       setExpansion(nextExp);
       setPlayer((prev) => {
-        const updated = { ...prev, coins: Math.max(0, prev.coins - cost) };
+        const updated = {
+          ...prev,
+          coins: Math.max(0, prev.coins - costMrx),
+          rxCoins: Math.max(0, Number((prev.rxCoins - costRx).toFixed(2))),
+        };
         pushWalletToSupabase(updated);
         return updated;
       });
@@ -2318,60 +3052,246 @@ export default function App() {
       appendLocalLog({
         agentId: 'creator',
         title: toastTitle,
-        details: `${toastDetail} (-${formatCompact(cost, 1)} RX)`,
+        details: `${toastDetail} (-${formatCompact(costMrx, 0)} mRX${costRx > 0 ? ` -${costRx} RX` : ''})`,
       });
       persistNow();
     },
     [appendLocalLog, lang, persistNow, pushToast, pushWalletToSupabase]
   );
 
-  const handleSpeedUpConstruction = useCallback(
-    (zone: ConstructionZoneKey, currency: 'diamonds' | 'energy') => {
+  const handleSpeedUpJob = useCallback(
+    (jobId: string, currency: 'diamonds' | 'energy') => {
       const exp = latestStateRef.current.expansion;
-      if (!exp.activeConstructions?.[zone]) return;
-      const cfg = CONSTRUCTION_CONFIGS[zone];
+      const targetJob = (exp.constructionQueue ?? []).find((j) => j.id === jobId);
+      if (!targetJob) return;
 
       if (currency === 'diamonds') {
-        if (latestStateRef.current.player.gems < cfg.diamondCost) return;
+        if (latestStateRef.current.player.gems < CONSTRUCTION_SPEEDUP_DIAMOND_COST) return;
         setPlayer((prev) => {
-          const updated = { ...prev, gems: Math.max(0, prev.gems - cfg.diamondCost) };
+          const updated = {
+            ...prev,
+            gems: Math.max(0, prev.gems - CONSTRUCTION_SPEEDUP_DIAMOND_COST),
+          };
           pushWalletToSupabase(updated);
           return updated;
         });
       } else {
-        const ok = getRaxdevBridge().spendEnergy(cfg.energyCost);
+        const ok = getRaxdevBridge().spendEnergy(CONSTRUCTION_SPEEDUP_ENERGY_COST);
         if (!ok) return;
       }
 
-      soundEngine.playCrate();
+      soundEngine.playUpgrade();
+      const reduceMs = CONSTRUCTION_SPEEDUP_SECONDS * 1000;
       setExpansion((prev) => {
+        const nextQueue = (prev.constructionQueue ?? []).map((j) =>
+          j.id === jobId ? { ...j, endsAt: Math.max(Date.now(), j.endsAt - reduceMs) } : j
+        );
         const nextActive = { ...(prev.activeConstructions ?? {}) };
-        delete nextActive[zone];
+        if (targetJob.targetType === 'zone') {
+          const zk = targetJob.targetKey as ConstructionZoneKey;
+          if (nextActive[zk]) {
+            nextActive[zk] = {
+              ...nextActive[zk]!,
+              endsAt: Math.max(Date.now(), nextActive[zk]!.endsAt - reduceMs),
+            };
+          }
+        }
         return {
           ...prev,
-          skyscraperUnlocked: zone === 'skyscraper' ? true : prev.skyscraperUnlocked,
-          factoryUnlocked: zone === 'factory' ? true : prev.factoryUnlocked,
-          campusUnlocked: zone === 'campus' ? true : prev.campusUnlocked,
-          miniRobotsBuilt:
-            zone === 'factory' ? Math.max(1, prev.miniRobotsBuilt) : prev.miniRobotsBuilt,
+          constructionQueue: nextQueue,
           activeConstructions: nextActive,
         };
       });
 
-      const title = lang === 'sl' ? 'Gradnja pospešena!' : 'Construction Completed!';
-      const detail =
-        lang === 'sl'
-          ? `${cfg.labelSl} je odprta (-${currency === 'diamonds' ? `${cfg.diamondCost} 💎` : `${cfg.energyCost} ⚡`})`
-          : `${cfg.labelEn} is now online (-${currency === 'diamonds' ? `${cfg.diamondCost} 💎` : `${cfg.energyCost} ⚡`})`;
-      pushToast(title, detail, 'emerald');
-      appendLocalLog({
-        agentId: 'creator',
-        title,
-        details: detail,
-      });
+      pushToast(
+        lang === 'sl' ? 'Gradnja pospešena (-15 min)!' : 'Build Boosted (-15 min)!',
+        `${lang === 'sl' ? targetJob.labelSl : targetJob.labelEn} (-${
+          currency === 'diamonds'
+            ? `${CONSTRUCTION_SPEEDUP_DIAMOND_COST} 💎`
+            : `${CONSTRUCTION_SPEEDUP_ENERGY_COST} ⚡`
+        })`,
+        'amber'
+      );
       persistNow();
     },
-    [appendLocalLog, lang, persistNow, pushToast, pushWalletToSupabase]
+    [lang, persistNow, pushToast, pushWalletToSupabase]
+  );
+
+  const handleSpeedUpConstruction = useCallback(
+    (zone: ConstructionZoneKey, currency: 'diamonds' | 'energy') => {
+      const exp = latestStateRef.current.expansion;
+      const matchingJob = (exp.constructionQueue ?? []).find(
+        (j) => j.targetType === 'zone' && j.targetKey === zone
+      );
+      if (matchingJob) {
+        handleSpeedUpJob(matchingJob.id, currency);
+        return;
+      }
+      if (!exp.activeConstructions?.[zone]) return;
+      const cfg = CONSTRUCTION_CONFIGS[zone];
+
+      if (currency === 'diamonds') {
+        if (latestStateRef.current.player.gems < CONSTRUCTION_SPEEDUP_DIAMOND_COST) return;
+        setPlayer((prev) => {
+          const updated = {
+            ...prev,
+            gems: Math.max(0, prev.gems - CONSTRUCTION_SPEEDUP_DIAMOND_COST),
+          };
+          pushWalletToSupabase(updated);
+          return updated;
+        });
+      } else {
+        const ok = getRaxdevBridge().spendEnergy(CONSTRUCTION_SPEEDUP_ENERGY_COST);
+        if (!ok) return;
+      }
+
+      soundEngine.playUpgrade();
+      const reduceMs = CONSTRUCTION_SPEEDUP_SECONDS * 1000;
+      setExpansion((prev) => {
+        const cur = prev.activeConstructions?.[zone];
+        if (!cur) return prev;
+        return {
+          ...prev,
+          activeConstructions: {
+            ...(prev.activeConstructions ?? {}),
+            [zone]: {
+              ...cur,
+              endsAt: Math.max(Date.now(), cur.endsAt - reduceMs),
+            },
+          },
+        };
+      });
+
+      pushToast(
+        lang === 'sl' ? 'Gradnja pospešena (-15 min)!' : 'Build Boosted (-15 min)!',
+        lang === 'sl' ? cfg.labelSl : cfg.labelEn,
+        'amber'
+      );
+      persistNow();
+    },
+    [handleSpeedUpJob, lang, persistNow, pushToast, pushWalletToSupabase]
+  );
+
+  const handleOrderRawBatch = useCallback(
+    (rawId: RawMaterialId) => {
+      const def = RAW_MATERIAL_DEFS[rawId];
+      const snap = latestStateRef.current;
+      const cap = getMaxRawCapacity(snap.productionState.warehouseLevel, snap.expansion);
+      const curQty = Math.floor(snap.productionState.rawInventory[rawId] ?? 0);
+      if (curQty >= cap || snap.player.coins < def.batchOrderCostMrx) return;
+
+      const added = Math.min(def.batchOrderQty, cap - curQty);
+      soundEngine.playCoin();
+      setPlayer((prev) => {
+        const updated = { ...prev, coins: Math.max(0, prev.coins - def.batchOrderCostMrx) };
+        pushWalletToSupabase(updated);
+        return updated;
+      });
+      setProductionState((prev) => {
+        const next: ProductionMarketState = {
+          ...prev,
+          rawInventory: {
+            ...prev.rawInventory,
+            [rawId]: curQty + added,
+          },
+        };
+        saveProductionMarketState(next);
+        return next;
+      });
+      pushToast(
+        lang === 'sl'
+          ? `Dostavljeno +${added} ${getRawMaterialLabel(rawId, lang)}`
+          : `Delivered +${added} ${getRawMaterialLabel(rawId, lang)}`,
+        `-${def.batchOrderCostMrx} mRX`,
+        'emerald'
+      );
+      persistNow();
+    },
+    [lang, persistNow, pushToast, pushWalletToSupabase]
+  );
+
+  const handleBuyFleetVehicle = useCallback(
+    (type: FleetVehicleType) => {
+      const snap = latestStateRef.current;
+      const cfg = FLEET_VEHICLE_CONFIGS[type];
+      const maxSlots = getMaxFleetSlots(snap.expansion);
+      const rd = getResearchBonuses(snap.expansion.research.completed);
+      if (snap.productionState.fleet.length >= maxSlots) return;
+      if (cfg.requiresResearch && !rd.cargoDronesUnlocked) return;
+      if (snap.player.coins < cfg.costMrx || snap.player.rxCoins < cfg.costRx) return;
+
+      soundEngine.playUnlock();
+      setPlayer((prev) => {
+        const updated = {
+          ...prev,
+          coins: Math.max(0, prev.coins - cfg.costMrx),
+          rxCoins: Math.max(0, Number((prev.rxCoins - cfg.costRx).toFixed(2))),
+        };
+        pushWalletToSupabase(updated);
+        return updated;
+      });
+      setProductionState((prev) => {
+        const next: ProductionMarketState = {
+          ...prev,
+          fleet: [...prev.fleet, { id: `veh-${type}-${Date.now()}`, type }],
+        };
+        saveProductionMarketState(next);
+        return next;
+      });
+      pushToast(
+        lang === 'sl' ? `Novo vozilo: ${cfg.nameSl}` : `New Vehicle: ${cfg.nameEn}`,
+        `${cfg.capacity} ${lang === 'sl' ? 'kosov' : 'units'} · ${cfg.tripSeconds}s`,
+        'amber'
+      );
+      persistNow();
+    },
+    [lang, persistNow, pushToast, pushWalletToSupabase]
+  );
+
+  const handleStartResearch = useCallback(
+    (nodeId: ResearchNodeId) => {
+      const snap = latestStateRef.current;
+      const node = RESEARCH_NODES.find((n) => n.id === nodeId);
+      if (!node) return;
+      const research = snap.expansion.research;
+      if (research.active || research.completed.includes(nodeId)) return;
+      if (node.requires && !research.completed.includes(node.requires)) return;
+      if (snap.player.coins < node.costMrx || snap.player.rxCoins < node.costRx) return;
+
+      const plotMult = getCityPlotBonusSummary(snap.expansion).rdTimeMultiplier;
+      const dur = Math.max(60, Math.round(node.durationSec * plotMult));
+      const now = Date.now();
+
+      soundEngine.playUpgrade();
+      setPlayer((prev) => {
+        const updated = {
+          ...prev,
+          coins: Math.max(0, prev.coins - node.costMrx),
+          rxCoins: Math.max(0, Number((prev.rxCoins - node.costRx).toFixed(2))),
+        };
+        pushWalletToSupabase(updated);
+        return updated;
+      });
+      setExpansion((prev) => ({
+        ...prev,
+        research: {
+          ...prev.research,
+          active: {
+            nodeId,
+            startedAt: now,
+            endsAt: now + dur * 1000,
+            durationSec: dur,
+          },
+        },
+      }));
+      pushToast(
+        lang === 'sl' ? `R&D začeto: ${node.titleSl}` : `R&D Started: ${node.titleEn}`,
+        formatLongDuration(dur),
+        'emerald'
+      );
+      persistNow();
+    },
+    [lang, persistNow, pushToast, pushWalletToSupabase]
   );
 
   const handlePrestigeReset = useCallback(() => {
@@ -2437,6 +3357,7 @@ export default function App() {
       const curLp = latestStateRef.current.player.leaguePoints;
       if (exp.claimedSeasonMilestones.includes(claimKey) || curLp < milestone.rxpRequired) return;
 
+      const bonusScarceRx = milestone.scarceRx ?? 0;
       soundEngine.playCrate();
       setExpansion((prev) => ({
         ...prev,
@@ -2446,6 +3367,8 @@ export default function App() {
         const updated = {
           ...prev,
           coins: prev.coins + milestone.rx,
+          rxCoins: Number((prev.rxCoins + bonusScarceRx).toFixed(2)),
+          totalRxMinted: (prev.totalRxMinted ?? 0) + bonusScarceRx,
           gems: prev.gems + milestone.diamonds,
         };
         pushWalletToSupabase(updated);
@@ -2453,7 +3376,7 @@ export default function App() {
       });
       pushToast(
         lang === 'sl' ? milestone.titleSl : milestone.titleEn,
-        `+${milestone.diamonds} 💎 · +${formatCompact(milestone.rx, 0)} RX`,
+        `+${milestone.diamonds} 💎 · +${formatCompact(milestone.rx, 0)} mRX${bonusScarceRx > 0 ? ` · +${bonusScarceRx} RX` : ''}`,
         'amber'
       );
       persistNow();
@@ -2497,7 +3420,7 @@ export default function App() {
     });
     pushToast(
       lang === 'sl' ? 'Dnevni plan potrjen!' : 'Daily standup plan confirmed!',
-      `+${formatCompact(bonusRx, 0)} RX · +10 ⚡`,
+      `+${formatCompact(bonusRx, 0)} mRX · +10 ⚡`,
       'amber'
     );
     appendLocalLog({
@@ -2540,7 +3463,6 @@ export default function App() {
       saveQuestState(next);
 
       getRaxdevBridge().addDelta({
-        rxCoins: quest.rewardRx,
         raxDiamonds: quest.rewardDiamonds,
         seasonalRxp: quest.rewardRxp,
       });
@@ -2557,7 +3479,7 @@ export default function App() {
         return updated;
       });
       const copy = getQuestText(quest, lang);
-      const parts = [`+${formatCompact(quest.rewardRx, 0)} RX`];
+      const parts = [`+${formatCompact(quest.rewardRx, 0)} mRX`];
       if (quest.rewardDiamonds > 0) parts.push(`+${quest.rewardDiamonds} 💎`);
       parts.push(`+${quest.rewardRxp} RXP`);
       pushToast(copy.title, parts.join(' · '), 'emerald');
@@ -2578,8 +3500,8 @@ export default function App() {
     setQuestState(next);
     saveQuestState(next);
 
+    const scarceBonus = DAILY_MASTER_BONUS.scarceRx ?? 0;
     getRaxdevBridge().addDelta({
-      rxCoins: DAILY_MASTER_BONUS.rewardRx,
       raxDiamonds: DAILY_MASTER_BONUS.rewardDiamonds,
       seasonalRxp: DAILY_MASTER_BONUS.rewardRxp,
     });
@@ -2588,6 +3510,8 @@ export default function App() {
       const updated: PlayerState = {
         ...prev,
         coins: prev.coins + DAILY_MASTER_BONUS.rewardRx,
+        rxCoins: Number((prev.rxCoins + scarceBonus).toFixed(2)),
+        totalRxMinted: (prev.totalRxMinted ?? 0) + scarceBonus,
         gems: prev.gems + DAILY_MASTER_BONUS.rewardDiamonds,
         leaguePoints: nextLp,
         leagueTier: getLeagueTierForLp(nextLp),
@@ -2597,7 +3521,7 @@ export default function App() {
     });
     pushToast(
       lang === 'sl' ? 'Dnevni mojstrski bonus!' : 'Daily Master Bonus!',
-      `+${formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} RX · +${DAILY_MASTER_BONUS.rewardDiamonds} 💎 · +${DAILY_MASTER_BONUS.rewardRxp} RXP`,
+      `+${formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} mRX${scarceBonus > 0 ? ` · +${scarceBonus} RX` : ''} · +${DAILY_MASTER_BONUS.rewardDiamonds} 💎`,
       'amber'
     );
     persistNow();
@@ -2618,7 +3542,6 @@ export default function App() {
       saveQuestState(next);
 
       getRaxdevBridge().addDelta({
-        rxCoins: ach.rewardRx,
         raxDiamonds: ach.rewardDiamonds,
         seasonalRxp: ach.rewardRxp,
       });
@@ -2637,7 +3560,7 @@ export default function App() {
       const copy = getQuestText(ach, lang);
       pushToast(
         copy.title,
-        `+${formatCompact(ach.rewardRx, 0)} RX · +${ach.rewardDiamonds} 💎 · +${ach.rewardRxp} RXP`,
+        `+${formatCompact(ach.rewardRx, 0)} mRX · +${ach.rewardDiamonds} 💎 · +${ach.rewardRxp} RXP`,
         'amber'
       );
       persistNow();
@@ -2645,7 +3568,7 @@ export default function App() {
     [agents, expansion, lang, persistNow, player, pushToast, pushWalletToSupabase, questState]
   );
 
-  // Korak 8B: Production, Warehouse & Active Customer Sales Market Handlers
+  // RXHQ 2.0: 3-Tier Production Chain, Warehouse & Fleet Delivery Market Handlers
   const handleManualCraft = useCallback(
     (productId: ProductId) => {
       if (!isProductUnlocked(productId, agents, expansion)) return;
@@ -2664,12 +3587,33 @@ export default function App() {
         return;
       }
 
+      if (!hasRawMaterialsForProduct(productionState.rawInventory, productId, 1)) {
+        soundEngine.playTap();
+        pushToast(
+          lang === 'sl' ? 'Premalo surovin!' : 'Not enough raw materials!',
+          lang === 'sl'
+            ? 'Naroči surovine ali nadgradi Vzhodno Rafinerijo.'
+            : 'Order raw batches or upgrade the East Refinery.',
+          'amber'
+        );
+        return;
+      }
+
       const def = PRODUCT_DEFS[productId];
-      const batch = Math.min(def.manualBatchSize, freeSpace);
+      let batch = 0;
+      let workingRaw = productionState.rawInventory;
+      const maxBatch = Math.min(def.manualBatchSize, freeSpace);
+      while (batch < maxBatch && hasRawMaterialsForProduct(workingRaw, productId, 1)) {
+        workingRaw = consumeRawMaterialsForProduct(workingRaw, productId, 1);
+        batch += 1;
+      }
+      if (batch <= 0) return;
+
       soundEngine.playTap();
       setProductionState((prev) => {
         const next: ProductionMarketState = {
           ...prev,
+          rawInventory: workingRaw,
           inventory: {
             ...prev.inventory,
             [productId]: (prev.inventory[productId] || 0) + batch,
@@ -2693,6 +3637,7 @@ export default function App() {
       expansion,
       lang,
       productionState.inventory,
+      productionState.rawInventory,
       productionState.warehouseLevel,
       pushToast,
       triggerPulse,
@@ -2700,18 +3645,19 @@ export default function App() {
   );
 
   const handleSellProduct = useCallback(
-    (productId: ProductId) => {
-      const qty = Math.floor(productionState.inventory[productId] || 0);
+    (productId: ProductId, requestedQty?: number) => {
+      const owned = Math.floor(productionState.inventory[productId] || 0);
+      const qty = requestedQty ? Math.min(owned, Math.max(1, Math.floor(requestedQty))) : owned;
       if (qty <= 0) return;
 
       const unitPrice = getProductUnitPrice(
         productId,
         rxPerSec,
-        productionState.marketMultipliers[productId] ?? 1,
+        productionState.marketMultipliers,
         expansion
       );
-      const totalRx = unitPrice * qty;
-      const bonusRxp = Math.max(5, Math.round(qty * 2));
+      const totalMrx = unitPrice * qty;
+      const bonusRxp = Math.max(4, Math.round(qty * 2));
       const label = getProductLabel(productId, lang);
 
       soundEngine.playCoin();
@@ -2723,9 +3669,9 @@ export default function App() {
           ...prev,
           inventory: {
             ...prev.inventory,
-            [productId]: 0,
+            [productId]: Math.max(0, Math.floor(prev.inventory[productId] || 0) - qty),
           },
-          totalSalesRx: prev.totalSalesRx + totalRx,
+          totalSalesRx: prev.totalSalesRx + totalMrx,
           totalUnitsSold: prev.totalUnitsSold + qty,
         };
         saveProductionMarketState(next);
@@ -2733,7 +3679,6 @@ export default function App() {
       });
 
       getRaxdevBridge().addDelta({
-        rxCoins: totalRx,
         seasonalRxp: bonusRxp,
       });
       setPlayer((prev) => {
@@ -2741,7 +3686,7 @@ export default function App() {
         const nextLp = prev.leaguePoints + bonusRxp;
         const updated: PlayerState = {
           ...prev,
-          coins: prev.coins + totalRx,
+          coins: prev.coins + totalMrx,
           xp: xpRes.xp,
           level: xpRes.level,
           gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
@@ -2754,10 +3699,10 @@ export default function App() {
 
       pushToast(
         lang === 'sl' ? `Prodano: ${qty}× ${label}` : `Sold: ${qty}× ${label}`,
-        `+${formatCompact(totalRx, 0)} RX · +${bonusRxp} RXP`,
+        `+${formatCompact(totalMrx, 0)} mRX · +${bonusRxp} RXP`,
         'emerald'
       );
-      triggerPulse('manager', `+${formatCompact(totalRx, 0)} RX`, '#4ADE80');
+      triggerPulse('manager', `+${formatCompact(totalMrx, 0)} mRX`, '#4ADE80');
       appendLocalLog({
         agentId: 'manager',
         title:
@@ -2766,9 +3711,9 @@ export default function App() {
             : `Spot Sale: ${qty}× ${label}`,
         details:
           lang === 'sl'
-            ? `Prodano po tečaju ${formatCompact(unitPrice, 0)} RX/kos.`
-            : `Sold at live spot rate ${formatCompact(unitPrice, 0)} RX/unit.`,
-        rxDelta: totalRx,
+            ? `Prodano po tečaju ${formatCompact(unitPrice, 0)} mRX/kos.`
+            : `Sold at live spot rate ${formatCompact(unitPrice, 0)} mRX/unit.`,
+        rxDelta: totalMrx,
       });
       persistNow();
     },
@@ -2787,7 +3732,7 @@ export default function App() {
   );
 
   const handleSellAllInventory = useCallback(() => {
-    let totalRx = 0;
+    let totalMrx = 0;
     let totalQty = 0;
     for (const id of PRODUCT_ORDER) {
       const qty = Math.floor(productionState.inventory[id] || 0);
@@ -2795,13 +3740,13 @@ export default function App() {
       const unitPrice = getProductUnitPrice(
         id,
         rxPerSec,
-        productionState.marketMultipliers[id] ?? 1,
+        productionState.marketMultipliers,
         expansion
       );
-      totalRx += unitPrice * qty;
+      totalMrx += unitPrice * qty;
       totalQty += qty;
     }
-    if (totalQty <= 0 || totalRx <= 0) return;
+    if (totalQty <= 0 || totalMrx <= 0) return;
 
     const bonusRxp = Math.max(8, Math.round(totalQty * 2));
     soundEngine.playCoin();
@@ -2818,7 +3763,7 @@ export default function App() {
           voxel_core: 0,
           quantum_unit: 0,
         },
-        totalSalesRx: prev.totalSalesRx + totalRx,
+        totalSalesRx: prev.totalSalesRx + totalMrx,
         totalUnitsSold: prev.totalUnitsSold + totalQty,
       };
       saveProductionMarketState(next);
@@ -2826,7 +3771,6 @@ export default function App() {
     });
 
     getRaxdevBridge().addDelta({
-      rxCoins: totalRx,
       seasonalRxp: bonusRxp,
     });
     setPlayer((prev) => {
@@ -2834,7 +3778,7 @@ export default function App() {
       const nextLp = prev.leaguePoints + bonusRxp;
       const updated: PlayerState = {
         ...prev,
-        coins: prev.coins + totalRx,
+        coins: prev.coins + totalMrx,
         xp: xpRes.xp,
         level: xpRes.level,
         gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
@@ -2849,10 +3793,10 @@ export default function App() {
       lang === 'sl'
         ? `Razprodano celotno skladišče (${totalQty} kos)`
         : `Sold Entire Warehouse (${totalQty} units)`,
-      `+${formatCompact(totalRx, 0)} RX · +${bonusRxp} RXP`,
+      `+${formatCompact(totalMrx, 0)} mRX · +${bonusRxp} RXP`,
       'emerald'
     );
-    triggerPulse('manager', `+${formatCompact(totalRx, 0)} RX`, '#4ADE80');
+    triggerPulse('manager', `+${formatCompact(totalMrx, 0)} mRX`, '#4ADE80');
     appendLocalLog({
       agentId: 'manager',
       title:
@@ -2863,7 +3807,7 @@ export default function App() {
         lang === 'sl'
           ? 'Celotna zaloga produktov je bila unovčena po trenutnih tržnih cenah.'
           : 'All stocked products were liquidated at live spot market prices.',
-      rxDelta: totalRx,
+      rxDelta: totalMrx,
     });
     persistNow();
   }, [
@@ -2883,18 +3827,63 @@ export default function App() {
     (order: CustomerOrder) => {
       if (!canFulfillOrder(order, productionState.inventory)) return;
 
-      const payoutRx = getOrderPayoutRx(
+      const busyVehicleIds = new Set(productionState.activeDeliveries.map((d) => d.vehicleId));
+      const idleVehicles = productionState.fleet.filter((v) => !busyVehicleIds.has(v.id));
+      if (idleVehicles.length === 0) {
+        pushToast(
+          lang === 'sl' ? 'Vsa vozila so na poti!' : 'All vehicles are en route!',
+          lang === 'sl'
+            ? 'Počakaj na zaključek dostave ali kupi dodatno vozilo v floti.'
+            : 'Wait for a delivery to finish or buy another fleet vehicle.',
+          'amber'
+        );
+        return;
+      }
+
+      const shippedUnits = order.items.reduce((sum, item) => sum + item.qty, 0);
+      // Pick the fastest idle vehicle with sufficient capacity, or the highest-capacity idle vehicle
+      const sortedIdle = [...idleVehicles].sort(
+        (a, b) => FLEET_VEHICLE_CONFIGS[b.type].payoutBonusPct - FLEET_VEHICLE_CONFIGS[a.type].payoutBonusPct
+      );
+      const chosenVehicle =
+        sortedIdle.find((v) => FLEET_VEHICLE_CONFIGS[v.type].capacity >= shippedUnits) ??
+        sortedIdle[0];
+      const vehCfg = FLEET_VEHICLE_CONFIGS[chosenVehicle.type];
+
+      const payoutMrx = getOrderPayoutRx(
         order,
         rxPerSec,
         productionState.marketMultipliers,
-        expansion
+        expansion,
+        vehCfg.payoutBonusPct
       );
-      const shippedUnits = order.items.reduce((sum, item) => sum + item.qty, 0);
+      const rd = getResearchBonuses(expansion.research.completed);
+      const tripSec = Math.max(12, Math.round(vehCfg.tripSeconds / rd.fleetSpeedMultiplier));
+      const now = Date.now();
+      const buyerName = lang === 'sl' ? order.buyerSl : order.buyerEn;
+      const scarceRxBonus =
+        (order.rewardScarceRx ?? 0) +
+        ((expansion.megaprojectStage ?? 0) >= 4 && shippedUnits >= 10 ? 1 : 0);
 
-      soundEngine.playCrate();
+      const delivery: ActiveDelivery = {
+        id: `del-${now}-${Math.random().toString(36).slice(2, 5)}`,
+        vehicleId: chosenVehicle.id,
+        vehicleType: chosenVehicle.type,
+        buyerLabel: buyerName,
+        startedAt: now,
+        endsAt: now + tripSec * 1000,
+        payoutMrx,
+        payoutScarceRx: scarceRxBonus,
+        rewardRxp: order.rewardRxp,
+        rewardDiamonds: order.rewardDiamonds,
+        unitCount: shippedUnits,
+      };
+
+      soundEngine.playDelivery();
       if ((expansion.eastWingLevel ?? 0) >= 1) {
         setShuttleLaunchSeq((s) => s + 1);
       }
+
       setProductionState((prev) => {
         const nextInv = { ...prev.inventory };
         for (const item of order.items) {
@@ -2906,8 +3895,7 @@ export default function App() {
         const replacement = generateCustomerOrder(
           agents,
           expansion,
-          prev.warehouseLevel,
-          prev.ordersShipped + 1
+          prev.ordersShipped + prev.activeDeliveries.length + 1
         );
         const nextOrders = prev.orders.map((existing) =>
           existing.id === order.id ? replacement : existing
@@ -2916,60 +3904,29 @@ export default function App() {
           ...prev,
           inventory: nextInv,
           orders: nextOrders,
-          totalSalesRx: prev.totalSalesRx + payoutRx,
-          totalUnitsSold: prev.totalUnitsSold + shippedUnits,
-          ordersShipped: prev.ordersShipped + 1,
+          activeDeliveries: [...prev.activeDeliveries, delivery],
         };
         saveProductionMarketState(next);
         return next;
       });
 
-      getRaxdevBridge().addDelta({
-        rxCoins: payoutRx,
-        raxDiamonds: order.rewardDiamonds,
-        seasonalRxp: order.rewardRxp,
-      });
-      setPlayer((prev) => {
-        const xpRes = applyXpGain(prev.xp, prev.level, 14);
-        const nextLp = prev.leaguePoints + order.rewardRxp;
-        const updated: PlayerState = {
-          ...prev,
-          coins: prev.coins + payoutRx,
-          gems: prev.gems + order.rewardDiamonds + (xpRes.leveledUp ? 2 : 0),
-          xp: xpRes.xp,
-          level: xpRes.level,
-          leaguePoints: nextLp,
-          leagueTier: getLeagueTierForLp(nextLp),
-        };
-        pushWalletToSupabase(updated);
-        return updated;
-      });
-
-      const buyerName = lang === 'sl' ? order.buyerSl : order.buyerEn;
-      const parts = [`+${formatCompact(payoutRx, 0)} RX`, `+${order.rewardRxp} RXP`];
-      if (order.rewardDiamonds > 0) parts.push(`+${order.rewardDiamonds} 💎`);
-
       pushToast(
-        lang === 'sl' ? `Pošiljka odposlana: ${buyerName}` : `Shipment Sent: ${buyerName}`,
-        parts.join(' · '),
-        'emerald'
+        lang === 'sl' ? `Dostava na poti: ${buyerName}` : `Shipment Dispatched: ${buyerName}`,
+        `${lang === 'sl' ? vehCfg.nameSl : vehCfg.nameEn} · ${tripSec}s → +${formatCompact(payoutMrx, 0)} mRX${scarceRxBonus > 0 ? ` +${scarceRxBonus} RX` : ''}`,
+        'amber'
       );
       triggerPulse(
         'closer',
-        `+${formatCompact(payoutRx, 0)} RX · ${lang === 'sl' ? 'Pošiljka!' : 'Shipped!'}`,
-        '#4ADE80'
+        `${tripSec}s · +${formatCompact(payoutMrx, 0)} mRX`,
+        '#F5B951'
       );
       appendLocalLog({
         agentId: 'closer',
         title:
           lang === 'sl'
-            ? `B2B pošiljka za ${buyerName}`
-            : `B2B Shipment to ${buyerName}`,
-        details:
-          lang === 'sl'
-            ? `${order.titleSl} (${shippedUnits} kosov, +${Math.round((order.bonusMultiplier - 1) * 100)}% marža)`
-            : `${order.titleEn} (${shippedUnits} units, +${Math.round((order.bonusMultiplier - 1) * 100)}% bonus)`,
-        rxDelta: payoutRx,
+            ? `B2B dostava: ${buyerName}`
+            : `B2B Dispatch: ${buyerName}`,
+        details: `${lang === 'sl' ? vehCfg.nameSl : vehCfg.nameEn} (${shippedUnits} kosov, ${tripSec}s)`,
       });
       bumpQuestMetric('standupOrApprovalToday', 1);
       persistNow();
@@ -2981,10 +3938,11 @@ export default function App() {
       expansion,
       lang,
       persistNow,
+      productionState.activeDeliveries,
+      productionState.fleet,
       productionState.inventory,
       productionState.marketMultipliers,
       pushToast,
-      pushWalletToSupabase,
       rxPerSec,
       triggerPulse,
     ]
@@ -2996,9 +3954,9 @@ export default function App() {
       const next: ProductionMarketState = {
         ...prev,
         orders: [
-          generateCustomerOrder(agents, expansion, prev.warehouseLevel, 1),
-          generateCustomerOrder(agents, expansion, prev.warehouseLevel, 2),
-          generateCustomerOrder(agents, expansion, prev.warehouseLevel, 3),
+          generateCustomerOrder(agents, expansion, 1),
+          generateCustomerOrder(agents, expansion, 2),
+          generateCustomerOrder(agents, expansion, 3),
         ],
       };
       saveProductionMarketState(next);
@@ -3015,7 +3973,7 @@ export default function App() {
 
   const handleUpgradeWarehouse = useCallback(() => {
     if (productionState.warehouseLevel >= 15) return;
-    const cost = getWarehouseUpgradeCost(productionState.warehouseLevel, rxPerSec);
+    const cost = getWarehouseUpgradeCost(productionState.warehouseLevel);
     if (player.coins < cost) return;
 
     const nextLevel = productionState.warehouseLevel + 1;
@@ -3044,8 +4002,8 @@ export default function App() {
         ? `Skladišče nadgrajeno na Lv.${nextLevel}`
         : `Warehouse Upgraded to Lv.${nextLevel}`,
       lang === 'sl'
-        ? `Nova kapaciteta: ${nextCap} kosov (+45 mest)`
-        : `New capacity: ${nextCap} units (+45 slots)`,
+        ? `Nova kapaciteta: ${nextCap} kosov (+35 mest)`
+        : `New capacity: ${nextCap} units (+35 slots)`,
       'amber'
     );
     triggerPulse('sparky', `Lv.${nextLevel} · ${nextCap} 📦`, '#FBBF24');
@@ -3060,9 +4018,35 @@ export default function App() {
     productionState.warehouseLevel,
     pushToast,
     pushWalletToSupabase,
-    rxPerSec,
     triggerPulse,
   ]);
+
+  const handleClaimOnboardingStep = useCallback(
+    (reward: OnboardingStepReward) => {
+      setPlayer((prev) => {
+        const updated: PlayerState = {
+          ...prev,
+          coins: prev.coins + reward.rewardMrx,
+          rxCoins: (prev.rxCoins ?? 0) + reward.rewardRx,
+          gems: prev.gems + reward.rewardGems,
+        };
+        pushWalletToSupabase(updated);
+        return updated;
+      });
+      const parts: string[] = [];
+      if (reward.rewardMrx > 0) parts.push(`+${reward.rewardMrx} mRX`);
+      if (reward.rewardRx > 0) parts.push(`+${reward.rewardRx} RX`);
+      if (reward.rewardGems > 0) parts.push(`+${reward.rewardGems} 💎`);
+      pushToast(
+        lang === 'sl' ? 'Vodnik · Korak zaključen!' : 'Guide · Step Completed!',
+        `${lang === 'sl' ? reward.titleSl : reward.titleEn} · ${parts.join(' ')}`,
+        'emerald'
+      );
+      triggerPulse('scout', parts.join(' '), '#4ADE80');
+      persistNow();
+    },
+    [lang, persistNow, pushToast, pushWalletToSupabase, triggerPulse]
+  );
 
   const handleSelectTab = (tab: Exclude<DrawerTab, null>) => {
     soundEngine.playTap();
@@ -3092,21 +4076,56 @@ export default function App() {
           energy={bridgeState.energy}
           maxEnergy={bridgeState.maxEnergy}
           rxPerSec={rxPerSec}
+          powerGrid={powerGrid}
+          activeBuildCount={activeBuildJobs.length}
+          maxBuildCrews={maxBuildCrews}
+          nextBuildRemainingSec={nextBuildRemainingSec}
           isLiveMode={isLiveMode}
           authUser={authUser}
           activeTheme={bridgeState.activePortalTheme}
           equippedBadge={bridgeState.equippedBadge}
           muted={muted}
           musicEnabled={musicEnabled}
+          googlePortalOpen={showGooglePortal}
           onToggleLang={handleToggleLang}
           onToggleMute={handleToggleMute}
           onToggleMusic={handleToggleMusic}
+          onOpenExchange={() => {
+            soundEngine.playTap();
+            setActiveTab(null);
+            setSelectedAgentId(null);
+            setShowExchangeModal(true);
+          }}
+          onOpenExpansion={() => {
+            soundEngine.playTap();
+            setSelectedAgentId(null);
+            setActiveTab('expansion');
+          }}
+          onOpenShop={() => {
+            soundEngine.playTap();
+            setSelectedAgentId(null);
+            setActiveTab('shop');
+          }}
+          onOpenLeague={() => {
+            soundEngine.playTap();
+            setSelectedAgentId(null);
+            setActiveTab('league');
+          }}
           onOpenPocketOs={() => {
             soundEngine.playTap();
             setActiveTab(null);
             setSelectedAgentId(null);
             setShowStage2Modal(false);
+            setShowGooglePortal(false);
             setShowPocketOs(true);
+          }}
+          onOpenGooglePortal={() => {
+            soundEngine.playTap();
+            setActiveTab(null);
+            setSelectedAgentId(null);
+            setShowStage2Modal(false);
+            setShowPocketOs(false);
+            setShowGooglePortal(true);
           }}
           onOpenRobotStudio={() => {
             soundEngine.playTap();
@@ -3133,98 +4152,127 @@ export default function App() {
       )}
 
       {/* Main Full-Viewport 60 FPS Multi-Room 3D RXHQ Headquarters (unmounted when 3D Studio or Welcome 3D Stage is open to keep 1 WebGL context) */}
-      <main className="w-full h-full">
-        {!showRobotStudio && !showWelcomePage && (
-          <Suspense
-            fallback={
-              <div className="w-full h-full flex items-center justify-center bg-[#06090e] text-emerald-400 text-xs font-mono tracking-wider">
-                {lang === 'sl' ? 'Nalagam 3D pisarno RXHQ …' : 'Loading RXHQ 3D Office …'}
-              </div>
-            }
-          >
-            <RxHqOffice3D
-              agents={agents}
-              agentLabels={{
-                scout: t.agents.scout.name,
-                oracle: t.agents.oracle.name,
-                manager: t.agents.manager.name,
-                closer: t.agents.closer.name,
-                sparky: t.agents.sparky.name,
-                creator: t.agents.creator.name,
-              }}
-              lang={lang}
-              coins={player.coins}
-              rxPerSec={rxPerSec}
-              expansion={expansion}
-              nowMs={nowMs}
-              miniRobotsCount={expansion.miniRobotsBuilt}
-              prestigeCount={expansion.prestigeCount}
-              selectedAgentId={selectedAgentId}
-              pendingApprovalsCount={pendingApprovalsCount}
-              isOverdriveActive={isOverdriveActive}
-              goldenCrate={goldenCrate}
-              goldenDroneActive={goldenDroneActive}
-              vipContract={vipContract}
-              cinemaMode={cinemaMode}
-              pulseEvent={pulseEvent}
-              resetViewLabel={t.canvasHints.resetView}
-              unlockLabel={t.canvasHints.unlockAt}
-              goldenCrateLabel={t.canvasHints.goldenCrate}
-              innerCoreMode={innerCoreMode}
-              equippedRxdev1Skin={bridgeState.equippedRxdev1Skin}
-              dailyMeetingClaimed={dailyMeetingClaimed}
-              warehouseFillRatio={warehouseFillRatio}
-              shuttleLaunchSeq={shuttleLaunchSeq}
-              onClaimDailyMeetingBonus={handleClaimDailyMeetingBonus}
-              onChangeInnerCoreMode={handleChangeInnerCoreMode}
-              onOpenRobotStudio={() => {
-                setActiveTab(null);
-                setSelectedAgentId(null);
-                setShowStage2Modal(false);
-                setShowRobotStudio(true);
-              }}
-              onOpenExpansion={(zone) => {
-                setSelectedAgentId(null);
-                setFocusedExpansionZone(zone ?? null);
-                setActiveTab('expansion');
-              }}
-              onClaimGoldenDrone={handleClaimGoldenDrone}
-              onCompleteVipContract={handleCompleteVipContract}
-              onToggleCinemaMode={() => {
-                setCinemaMode((prev) => {
-                  const next = !prev;
-                  if (next) {
-                    setActiveTab(null);
-                    setSelectedAgentId(null);
-                  }
-                  return next;
-                });
-              }}
-              onSelectAgent={(id) => {
-                setSelectedAgentId(id);
-                if (id) setActiveTab(null);
-              }}
-              onTapAgent={handleTapAgent}
-              onCollectCrate={handleCollectCrate}
-            />
-          </Suspense>
+      <Suspense fallback={null}>
+        <main className="w-full h-full">
+          {!showRobotStudio && !showWelcomePage && (
+          <RxHqOffice3D
+            agents={agents}
+            agentLabels={{
+              scout: t.agents.scout.name,
+              oracle: t.agents.oracle.name,
+              manager: t.agents.manager.name,
+              closer: t.agents.closer.name,
+              sparky: t.agents.sparky.name,
+              creator: t.agents.creator.name,
+            }}
+            lang={lang}
+            coins={player.coins}
+            rxPerSec={rxPerSec}
+            expansion={expansion}
+            nowMs={nowMs}
+            miniRobotsCount={expansion.miniRobotsBuilt}
+            prestigeCount={expansion.prestigeCount}
+            selectedAgentId={selectedAgentId}
+            pendingApprovalsCount={pendingApprovalsCount}
+            isOverdriveActive={isOverdriveActive}
+            goldenCrate={goldenCrate}
+            goldenDroneActive={goldenDroneActive}
+            vipContract={vipContract}
+            cinemaMode={cinemaMode}
+            pulseEvent={pulseEvent}
+            resetViewLabel={t.canvasHints.resetView}
+            unlockLabel={t.canvasHints.unlockAt}
+            goldenCrateLabel={t.canvasHints.goldenCrate}
+            innerCoreMode={innerCoreMode}
+            equippedRxdev1Skin={bridgeState.equippedRxdev1Skin}
+            dailyMeetingClaimed={dailyMeetingClaimed}
+            warehouseFillRatio={warehouseFillRatio}
+            shuttleLaunchSeq={shuttleLaunchSeq}
+            activeDeliveriesCount={activeDeliveriesCount}
+            activeDroneDeliveriesCount={activeDroneDeliveriesCount}
+            onClaimDailyMeetingBonus={handleClaimDailyMeetingBonus}
+            onChangeInnerCoreMode={handleChangeInnerCoreMode}
+            onOpenRobotStudio={() => {
+              setActiveTab(null);
+              setSelectedAgentId(null);
+              setShowStage2Modal(false);
+              setShowRobotStudio(true);
+            }}
+            onOpenExpansion={(zone) => {
+              setSelectedAgentId(null);
+              setFocusedExpansionZone(zone ?? null);
+              setActiveTab('expansion');
+            }}
+            onClaimGoldenDrone={handleClaimGoldenDrone}
+            onCompleteVipContract={handleCompleteVipContract}
+            onToggleCinemaMode={() => {
+              setCinemaMode((prev) => {
+                const next = !prev;
+                if (next) {
+                  setActiveTab(null);
+                  setSelectedAgentId(null);
+                }
+                return next;
+              });
+            }}
+            onSelectAgent={(id) => {
+              setSelectedAgentId(id);
+              if (id) setActiveTab(null);
+            }}
+            onTapAgent={handleTapAgent}
+            onCollectCrate={handleCollectCrate}
+          />
         )}
       </main>
 
-      {/* Quiet bottom-left rate & hint when stage is unobstructed */}
-      {!cinemaMode && !selectedAgentId && !activeTab && (
-        <div className="fixed bottom-[70px] left-3 sm:left-5 z-20 pointer-events-none flex items-center gap-2 text-[11px] text-neutral-400">
-          <span className="font-mono tabular-nums text-emerald-400">
-            +{formatRate(rxPerSec)} RX
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums text-violet-300">
-            +{formatRate(lpPerSec)} RXP
-          </span>
-          <span className="hidden sm:inline" aria-hidden="true">·</span>
-          <span className="hidden sm:inline">{t.canvasHints.tapBot}</span>
-        </div>
-      )}
+      {/* Persistent Live In-Game RXDEV1 Guide Robot Assistant */}
+      {!cinemaMode &&
+        !showWelcomePage &&
+        !showRobotStudio &&
+        !showPocketOs &&
+        !showGooglePortal &&
+        !showStage2Modal &&
+        !showExchangeModal &&
+        !showFounderMigration &&
+        !selectedAgentId &&
+        !activeTab && (
+          <RxGuideAssistant
+            lang={lang}
+            t={t}
+            player={player}
+            agents={agents}
+            expansion={expansion}
+            bridgeState={bridgeState}
+            productionState={productionState}
+            powerGrid={powerGrid}
+            innerCoreMode={innerCoreMode}
+            rxPerSec={rxPerSec}
+            lpPerSec={lpPerSec}
+            isOverdriveActive={isOverdriveActive}
+            pendingApprovalsCount={pendingApprovalsCount}
+            readyOrdersCount={readyOrdersCount}
+            claimableQuestsCount={claimableQuestsCount}
+            canClaimStreak={canClaimStreak}
+            goldenCrate={goldenCrate}
+            goldenDroneActive={goldenDroneActive}
+            vipContract={vipContract}
+            onSelectTab={handleSelectTab}
+            onSelectAgent={(id) => {
+              setActiveTab(null);
+              setSelectedAgentId(id);
+            }}
+            onTriggerOverdrive={handleTriggerOverdrive}
+            onOpenPocketOs={() => {
+              soundEngine.playTap();
+              setShowPocketOs(true);
+            }}
+            onOpenExchange={() => {
+              soundEngine.playTap();
+              setShowExchangeModal(true);
+            }}
+            onClaimOnboardingStep={handleClaimOnboardingStep}
+          />
+        )}
 
       {/* Selected Workstation Inspector */}
       {!cinemaMode && selectedAgentId && !activeTab && (
@@ -3236,6 +4284,7 @@ export default function App() {
           coins={player.coins}
           managerMultiplier={managerMultiplier}
           isOverdriveActive={isOverdriveActive}
+          innerCoreMode={innerCoreMode}
           t={t}
           onUpgrade={handleUpgradeAgent}
           onUnlock={handleUnlockAgent}
@@ -3254,81 +4303,115 @@ export default function App() {
 
       {/* Slide-Up Command Drawer */}
       {activeTab && (
-        <Suspense fallback={null}>
-          <CommandDrawer
-            tab={activeTab}
-            lang={lang}
-            t={t}
-            player={player}
-            playerUsername={authUser?.username || 'RAX_Commander'}
-            agents={agents}
-            expansion={expansion}
-            bridgeState={bridgeState}
-            canClaimStreak={canClaimStreak}
-            saveSlots={saveSlots}
-            managerMultiplier={managerMultiplier}
-            isOverdriveActive={isOverdriveActive}
-            isLiveMode={isLiveMode}
-            syncMode={syncMode}
-            weeklyPool={weeklyPool}
-            approvals={activeApprovals}
-            logs={combinedLogs}
-            isRefreshing={isRefreshing}
-            onClose={() => setActiveTab(null)}
-            onOpenStage2={() => {
-              soundEngine.playTap();
-              setActiveTab(null);
-              setShowStage2Modal(true);
-            }}
-            onSelectAgent={(id) => setSelectedAgentId(id)}
-            onUpgradeAgent={handleUpgradeAgent}
-            onUnlockAgent={handleUnlockAgent}
-            onClaimVault={handleClaimVault}
-            onApproveItem={handleApproveItem}
-            onRejectItem={handleRejectItem}
-            onRefreshApprovals={handleRefreshApprovals}
-            onGenerateSimProposal={handleGenerateSimProposal}
-            onClaimDailyStreak={handleClaimDailyStreak}
-            onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
-            onSaveToSlot={handleSaveToSlot}
-            onLoadFromSlot={handleLoadFromSlot}
-            onExpansionAction={handleExpansionAction}
-            onSpeedUpConstruction={handleSpeedUpConstruction}
-            onPrestigeReset={handlePrestigeReset}
-            onClaimSeasonMilestone={handleClaimSeasonMilestone}
-            nowMs={nowMs}
-            focusedExpansionZone={focusedExpansionZone}
-            questState={questState}
-            onClaimDailyQuest={handleClaimDailyQuest}
-            onClaimDailyMaster={handleClaimDailyMaster}
-            onClaimAchievement={handleClaimAchievement}
-            rxPerSec={rxPerSec}
-            productionState={productionState}
-            readyOrdersCount={readyOrdersCount}
-            onManualCraft={handleManualCraft}
-            onSellProduct={handleSellProduct}
-            onSellAllInventory={handleSellAllInventory}
-            onShipOrder={handleShipOrder}
-            onRefreshOrders={handleRefreshOrders}
-            onUpgradeWarehouse={handleUpgradeWarehouse}
-            onSwitchTab={(nextTab) => {
-              soundEngine.playTap();
-              setActiveTab(nextTab);
-            }}
-            onLaunchShuttle={() => {
-              soundEngine.playCrate();
-              setShuttleLaunchSeq((s) => s + 1);
-              setActiveTab(null);
-              pushToast(
-                lang === 'sl' ? 'Tovorna ladja vzleta!' : 'Cargo Shuttle Launching!',
-                lang === 'sl'
-                  ? 'Poglej na desni logistični terminal.'
-                  : 'Watch the East Logistics Terminal pad.',
-                'amber'
-              );
-            }}
-          />
-        </Suspense>
+        <CommandDrawer
+          tab={activeTab}
+          lang={lang}
+          t={t}
+          player={player}
+          playerUsername={authUser?.username || 'RAX_Commander'}
+          agents={agents}
+          expansion={expansion}
+          bridgeState={bridgeState}
+          powerGrid={powerGrid}
+          activeTheme={bridgeState.activePortalTheme}
+          innerCoreMode={innerCoreMode}
+          canClaimStreak={canClaimStreak}
+          saveSlots={saveSlots}
+          managerMultiplier={managerMultiplier}
+          isOverdriveActive={isOverdriveActive}
+          isLiveMode={isLiveMode}
+          syncMode={syncMode}
+          weeklyPool={weeklyPool}
+          approvals={activeApprovals}
+          logs={combinedLogs}
+          isRefreshing={isRefreshing}
+          onClose={() => setActiveTab(null)}
+          onOpenExchange={() => {
+            soundEngine.playTap();
+            setActiveTab(null);
+            setShowExchangeModal(true);
+          }}
+          onOpenStage2={() => {
+            soundEngine.playTap();
+            setActiveTab(null);
+            setShowStage2Modal(true);
+          }}
+          onSelectAgent={(id) => setSelectedAgentId(id)}
+          onUpgradeAgent={handleUpgradeAgent}
+          onUnlockAgent={handleUnlockAgent}
+          onClaimVault={handleClaimVault}
+          onApproveItem={handleApproveItem}
+          onRejectItem={handleRejectItem}
+          onRefreshApprovals={handleRefreshApprovals}
+          onGenerateSimProposal={handleGenerateSimProposal}
+          onClaimDailyStreak={handleClaimDailyStreak}
+          onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
+          onSaveToSlot={handleSaveToSlot}
+          onLoadFromSlot={handleLoadFromSlot}
+          onExpansionAction={handleExpansionAction}
+          onSpeedUpConstruction={handleSpeedUpConstruction}
+          onSpeedUpJob={handleSpeedUpJob}
+          onPrestigeReset={handlePrestigeReset}
+          onClaimSeasonMilestone={handleClaimSeasonMilestone}
+          nowMs={nowMs}
+          focusedExpansionZone={focusedExpansionZone}
+          questState={questState}
+          onClaimDailyQuest={handleClaimDailyQuest}
+          onClaimDailyMaster={handleClaimDailyMaster}
+          onClaimAchievement={handleClaimAchievement}
+          rxPerSec={rxPerSec}
+          productionState={productionState}
+          readyOrdersCount={readyOrdersCount}
+          onManualCraft={handleManualCraft}
+          onSellProduct={handleSellProduct}
+          onSellAllInventory={handleSellAllInventory}
+          onShipOrder={handleShipOrder}
+          onRefreshOrders={handleRefreshOrders}
+          onUpgradeWarehouse={handleUpgradeWarehouse}
+          onOrderRawBatch={handleOrderRawBatch}
+          onBuyFleetVehicle={handleBuyFleetVehicle}
+          onStartResearch={handleStartResearch}
+          onSwitchTab={(nextTab) => {
+            soundEngine.playTap();
+            setActiveTab(nextTab);
+          }}
+          onLaunchShuttle={() => {
+            soundEngine.playCrate();
+            setShuttleLaunchSeq((s) => s + 1);
+            setActiveTab(null);
+            pushToast(
+              lang === 'sl' ? 'Tovorna ladja vzleta!' : 'Cargo Shuttle Launching!',
+              lang === 'sl'
+                ? 'Poglej na desni logistični terminal.'
+                : 'Watch the East Logistics Terminal pad.',
+              'amber'
+            );
+          }}
+        />
+      )}
+
+      {/* RXHQ 3.0: RX Menjalnica Modal (1,000 mRX = 1 RX & 10 RX = 1 💎 RAX Diamond) */}
+      {showExchangeModal && (
+        <RxExchangeModal
+          lang={lang}
+          mRxCoins={player.coins}
+          rxCoins={player.rxCoins}
+          gems={player.gems}
+          totalRxMinted={player.totalRxMinted ?? 0}
+          history={player.exchangeHistory ?? []}
+          onConvertMrxToRx={handleConvertMrxToRx}
+          onConvertRxToDiamonds={handleConvertRxToDiamonds}
+          onClose={() => setShowExchangeModal(false)}
+        />
+      )}
+
+      {/* RXHQ 2.0: 1-Time Founder 1.0 Save Migration Celebration Modal */}
+      {showFounderMigration && !showWelcomePage && (
+        <FounderMigrationModal
+          lang={lang}
+          preservedDiamonds={player.gems}
+          onDismiss={() => setShowFounderMigration(false)}
+        />
       )}
 
       {/* Stage 2 Supabase Anti-Cheat SQL & GitHub Pages Export Modal */}
@@ -3346,33 +4429,92 @@ export default function App() {
 
       {/* Korak 1 & 3: Unified Google Pocket OS + Shop + Offline RXDEV1 Modal */}
       {showPocketOs && (
-        <Suspense fallback={null}>
-          <PocketOsModal
-            lang={lang}
-            authUser={authUser}
-            coins={player.coins}
-            gems={player.gems}
-            seasonalRxp={player.leaguePoints}
-            canClaimStreak={canClaimStreak}
-            onSignIn={handleSignIn}
-            onSignOut={handleSignOut}
-            onRedeemReward={(reward) => {
-              setPlayer((prev) => ({
+        <PocketOsModal
+          lang={lang}
+          authUser={authUser}
+          coins={player.coins}
+          rxCoins={player.rxCoins}
+          gems={player.gems}
+          seasonalRxp={player.leaguePoints}
+          canClaimStreak={canClaimStreak}
+          onSignIn={handleSignIn}
+          onSignOut={handleSignOut}
+          onRedeemReward={(reward) => {
+            setPlayer((prev) => {
+              const updated = {
                 ...prev,
-                coins: prev.coins + (reward.rx ?? 0),
+                coins: prev.coins + (reward.mRx ?? 0),
+                rxCoins: Number((prev.rxCoins + (reward.rx ?? 0)).toFixed(2)),
                 gems: prev.gems + (reward.diamonds ?? 0),
-              }));
-              const parts: string[] = [];
-              if (reward.rx) parts.push(`+${reward.rx} RX`);
-              if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
-              if (reward.energy) parts.push(`+${reward.energy} ⚡`);
-              pushToast(`Koda ${reward.code}`, parts.join(' · '), 'emerald');
-            }}
-            onClaimDailyStreak={handleClaimDailyStreak}
-            onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
-            onClose={() => setShowPocketOs(false)}
-          />
-        </Suspense>
+              };
+              pushWalletToSupabase(updated);
+              return updated;
+            });
+            const parts: string[] = [];
+            if (reward.mRx) parts.push(`+${reward.mRx} mRX`);
+            if (reward.rx) parts.push(`+${reward.rx} RX`);
+            if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
+            if (reward.energy) parts.push(`+${reward.energy} ⚡`);
+            pushToast(`Koda ${reward.code}`, parts.join(' · '), 'emerald');
+          }}
+          onClaimDailyStreak={handleClaimDailyStreak}
+          onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
+          onOpenExchange={() => {
+            soundEngine.playTap();
+            setShowPocketOs(false);
+            setShowExchangeModal(true);
+          }}
+          onClose={() => setShowPocketOs(false)}
+        />
+      )}
+
+      {/* Signature RAXDEV "G" Google Account + Dual Wallet + 1-Click RX Portal + Embedded Pocket OS Window */}
+      {showGooglePortal && (
+        <GooglePortalModal
+          lang={lang}
+          authUser={authUser}
+          mRxCoins={player.coins}
+          rxCoins={player.rxCoins}
+          gems={player.gems}
+          seasonalRxp={player.leaguePoints}
+          onSignIn={handleSignIn}
+          onSignOut={handleSignOut}
+          onOpenExchange={() => {
+            soundEngine.playTap();
+            setShowWelcomePage(false);
+            setShowExchangeModal(true);
+          }}
+          onOpenFullPocketOs={() => {
+            soundEngine.playTap();
+            setShowWelcomePage(false);
+            setShowPocketOs(true);
+          }}
+          onOpenShop={() => {
+            soundEngine.playTap();
+            setShowWelcomePage(false);
+            setSelectedAgentId(null);
+            setActiveTab('shop');
+          }}
+          onRedeemReward={(reward) => {
+            setPlayer((prev) => {
+              const updated = {
+                ...prev,
+                coins: prev.coins + (reward.mRx ?? 0),
+                rxCoins: Number((prev.rxCoins + (reward.rx ?? 0)).toFixed(2)),
+                gems: prev.gems + (reward.diamonds ?? 0),
+              };
+              pushWalletToSupabase(updated);
+              return updated;
+            });
+            const parts: string[] = [];
+            if (reward.mRx) parts.push(`+${reward.mRx} mRX`);
+            if (reward.rx) parts.push(`+${reward.rx} RX`);
+            if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
+            if (reward.energy) parts.push(`+${reward.energy} ⚡`);
+            pushToast(`Koda ${reward.code}`, parts.join(' · '), 'emerald');
+          }}
+          onClose={() => setShowGooglePortal(false)}
+        />
       )}
 
       {/* Korak 1: Interactive 360° 3D RX Voxel Hero Robot Studio */}
@@ -3394,44 +4536,43 @@ export default function App() {
           />
         </Suspense>
       )}
+      </Suspense>
 
       {/* Korak 8A: RXHQ Welcome Showcase Landing View */}
       {showWelcomePage && (
-        <Suspense
-          fallback={
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#06090e] text-emerald-400 text-xs font-mono tracking-wider">
-              RXHQ …
-            </div>
-          }
-        >
-          <WelcomeLandingView
-            lang={lang}
-            t={t}
-            player={player}
-            agents={agents}
-            rxPerSec={rxPerSec}
-            miniRobotsCount={expansion.miniRobotsBuilt}
-            innerCoreMode={innerCoreMode}
-            skipOnNextVisit={skipWelcomeOnNextVisit}
-            onToggleSkipOnNextVisit={(skip) => {
-              setSkipWelcomeOnNextVisit(skip);
-              try {
-                localStorage.setItem('rxhq_welcome_skip_v1', skip ? '1' : '0');
-              } catch {
-                // ignore storage errors
-              }
-            }}
-            onToggleLang={handleToggleLang}
-            onEnterHq={(focusAgentId) => {
-              soundEngine.playTap();
-              setShowWelcomePage(false);
-              if (focusAgentId) {
-                setActiveTab(null);
-                setSelectedAgentId(focusAgentId);
-              }
-            }}
-          />
-        </Suspense>
+        <WelcomeLandingView
+          lang={lang}
+          t={t}
+          player={player}
+          agents={agents}
+          authUser={authUser}
+          rxPerSec={rxPerSec}
+          miniRobotsCount={expansion.miniRobotsBuilt}
+          innerCoreMode={innerCoreMode}
+          skipOnNextVisit={skipWelcomeOnNextVisit}
+          onToggleSkipOnNextVisit={(skip) => {
+            setSkipWelcomeOnNextVisit(skip);
+            try {
+              localStorage.setItem('rxhq_welcome_skip_v1', skip ? '1' : '0');
+            } catch {
+              // ignore storage errors
+            }
+          }}
+          onToggleLang={handleToggleLang}
+          googlePortalOpen={showGooglePortal}
+          onOpenGooglePortal={() => {
+            soundEngine.playTap();
+            setShowGooglePortal(true);
+          }}
+          onEnterHq={(focusAgentId) => {
+            soundEngine.playTap();
+            setShowWelcomePage(false);
+            if (focusAgentId) {
+              setActiveTab(null);
+              setSelectedAgentId(focusAgentId);
+            }
+          }}
+        />
       )}
 
       {/* Korak 7: Welcome Back Offline Earnings Vault Modal */}
@@ -3460,6 +4601,7 @@ export default function App() {
           t={t}
           lang={lang}
           activeTab={activeTab}
+          activeTheme={bridgeState.activePortalTheme}
           pendingApprovalsCount={pendingApprovalsCount}
           readyOrdersCount={readyOrdersCount}
           claimableQuestsCount={claimableQuestsCount}

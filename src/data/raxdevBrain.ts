@@ -18,6 +18,7 @@ export interface RaxdevAppCatalogItem {
 
 export interface SecretCodeReward {
   code: string;
+  mRx?: number;
   rx?: number;
   diamonds?: number;
   energy?: number;
@@ -56,8 +57,8 @@ export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
   {
     id: 'bothq',
     name: 'RXHQ',
-    shortDescSl: '3D pisarna RAXDEV s 6 AI robotki, proizvodnjo RX in ligo',
-    shortDescEn: '3D RAXDEV office with 6 AI robots, RX production & league',
+    shortDescSl: '3D pisarna RAXDEV s 6 AI robotki, proizvodnjo mRX/RX in ligo',
+    shortDescEn: '3D RAXDEV office with 6 AI robots, mRX/RX production & league',
     url: `${PORTAL_ORIGIN}/rxhq/`,
     badge: '3D HQ',
     accent: '#4ade80',
@@ -419,47 +420,48 @@ export function fetchLiveRaxdevCatalog(): Promise<RaxdevAppCatalogItem[]> {
 export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
   RAXDEV: {
     code: 'RAXDEV',
-    rx: 100,
-    replySl: 'Uradna koda RAXDEV potrjena! Na tvoj račun sem dodal +100 RX kovancev.',
-    replyEn: 'Official RAXDEV code verified! Added +100 RX coins to your wallet.',
+    mRx: 250,
+    rx: 1,
+    replySl: 'Uradna koda RAXDEV potrjena! Dodal sem +250 mRX in +1 redki RX na tvoj račun.',
+    replyEn: 'Official RAXDEV code verified! Added +250 mRX and +1 scarce RX to your wallet.',
   },
   ASTRO: {
     code: 'ASTRO',
-    rx: 80,
-    replySl: 'RX Astro je navdušen! Odklenil si skriti bonus +80 RX.',
-    replyEn: 'RX Astro approves! Unlocked hidden bonus +80 RX.',
+    mRx: 200,
+    replySl: 'RX Astro je navdušen! Odklenil si skriti bonus +200 mRX.',
+    replyEn: 'RX Astro approves! Unlocked hidden bonus +200 mRX.',
   },
   KAVA: {
     code: 'KAVA',
     energy: 35,
-    rx: 40,
-    replySl: 'Sveža skodelica espressa! +35 ⚡ Energije in +40 RX za tvoje pisarne.',
-    replyEn: 'Fresh espresso cup! +35 ⚡ Energy and +40 RX for your offices.',
+    mRx: 150,
+    replySl: 'Sveža skodelica espressa! +35 ⚡ Energije in +150 mRX za tvoje pisarne.',
+    replyEn: 'Fresh espresso cup! +35 ⚡ Energy and +150 mRX for your offices.',
   },
   '3AM': {
     code: '3AM',
-    rx: 120,
-    replySl: 'Nočna izmena ob 3:00! Ponoči sem našel še +120 RX v skritem predalu.',
-    replyEn: '3:00 AM night shift! Found +120 RX during my nightly scout patrol.',
+    mRx: 300,
+    replySl: 'Nočna izmena ob 3:00! Ponoči sem našel še +300 mRX v skritem predalu.',
+    replyEn: '3:00 AM night shift! Found +300 mRX during my nightly scout patrol.',
   },
   VRTINEC: {
     code: 'VRTINEC',
-    rx: 75,
-    replySl: 'Vrtinec kock aktiviran! Užival sem v vrtenju — evo +75 RX!',
-    replyEn: 'Cube vortex engaged! That spin felt awesome — here is +75 RX!',
+    mRx: 180,
+    replySl: 'Vrtinec kock aktiviran! Užival sem v vrtenju — evo +180 mRX!',
+    replyEn: 'Cube vortex engaged! That spin felt awesome — here is +180 mRX!',
   },
   BOTHQ: {
     code: 'BOTHQ',
-    rx: 100,
+    mRx: 250,
     energy: 20,
-    replySl: 'Dobrodošel v strojnici RXHQ! +100 RX in +20 ⚡ Energije.',
-    replyEn: 'Welcome to the RXHQ engine room! +100 RX and +20 ⚡ Energy.',
+    replySl: 'Dobrodošel v strojnici RXHQ! +250 mRX in +20 ⚡ Energije.',
+    replyEn: 'Welcome to the RXHQ engine room! +250 mRX and +20 ⚡ Energy.',
   },
   ZELENI: {
     code: 'ZELENI',
-    rx: 65,
-    replySl: 'Zelena je edina prava barva za pomočnika! +65 RX zate.',
-    replyEn: 'Emerald green is the best bot color! +65 RX for you.',
+    mRx: 160,
+    replySl: 'Zelena je edina prava barva za pomočnika! +160 mRX zate.',
+    replyEn: 'Emerald green is the best bot color! +160 mRX for you.',
   },
   DIAMANT: {
     code: 'DIAMANT',
@@ -469,17 +471,18 @@ export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
   },
   POCKETOS: {
     code: 'POCKETOS',
-    rx: 90,
+    mRx: 220,
     energy: 25,
-    replySl: 'Pocket OS sinhroniziran! Prejel si +90 RX in +25 ⚡ Energije.',
-    replyEn: 'Pocket OS synced! You received +90 RX and +25 ⚡ Energy.',
+    replySl: 'Pocket OS sinhroniziran! Prejel si +220 mRX in +25 ⚡ Energije.',
+    replyEn: 'Pocket OS synced! You received +220 mRX and +25 ⚡ Energy.',
   },
   SLOVENIJA: {
     code: 'SLOVENIJA',
-    rx: 150,
+    mRx: 400,
+    rx: 1,
     diamonds: 1,
-    replySl: 'Pozdrav domači ekipi! Skriti paket +150 RX in +1 💎 RAX Diamant je tvoj!',
-    replyEn: 'Cheers to the home crew! Secret bundle +150 RX and +1 💎 RAX Diamond unlocked!',
+    replySl: 'Pozdrav domači ekipi! Skriti paket +400 mRX, +1 redki RX in +1 💎 je tvoj!',
+    replyEn: 'Cheers to the home crew! Secret bundle +400 mRX, +1 scarce RX & +1 💎 unlocked!',
   },
 };
 
@@ -583,6 +586,7 @@ export function askRaxdevBrain(
   lang: BrainLang,
   context: {
     appId: string;
+    mRxCoins?: number;
     rxCoins: number;
     diamonds: number;
     energy: number;
@@ -650,17 +654,21 @@ export function askRaxdevBrain(
       text:
         lang === 'sl'
           ? 'Vsako noč ob 03:00 opravim avtomatski pohod po RAXDEV ekosistemu in prinesem svež dnevni izziv, popravke ter ideje za Arhitekta v RXHQ — popolnoma brez stroškov!'
-          : 'Every night at 03:00 I patrol the RAXDEV ecosystem and bring back a fresh daily challenge, bugfix ideas, and prompts for the Architect in RXHQ — at 0 € cost!',
+          : 'Every night at 03:00 I patrol the RAXDEV ecosystem and bring back a fresh daily challenge, bugfix ideas, and prompts for the Architect in RXHQ — completely free!',
     };
   }
 
-  // 6. Currencies & Wallet summary
-  if (lower.includes('valut') || lower.includes('diamant') || lower.includes('currenc') || lower.includes('wallet') || lower.includes('rx kovanc')) {
+  // 6. Currencies & Wallet summary (Economy 2.0: mRX + scarce RX)
+  if (lower.includes('valut') || lower.includes('rx kovanc') || lower.includes('mrx') || lower.includes('diamant') || lower.includes('denar') || lower.includes('currenc') || lower.includes('wallet')) {
+    const mrxPart =
+      typeof context.mRxCoins === 'number'
+        ? `${Math.floor(context.mRxCoins).toLocaleString('en-US')} mRX · `
+        : '';
     return {
       text:
         lang === 'sl'
-          ? `Tvoje stanje: ${Math.floor(context.rxCoins)} RX · ${context.diamonds} 💎 · ${context.energy} ⚡ · ${Math.floor(context.seasonalRxp)} RXP. RX in 💎 sta trajna, RXP pa se vsakega 1. v mesecu ponastavi za pošteno sezonsko lestvico!`
-          : `Your wallet: ${Math.floor(context.rxCoins)} RX · ${context.diamonds} 💎 · ${context.energy} ⚡ · ${Math.floor(context.seasonalRxp)} RXP. RX & 💎 stay forever while RXP resets every 1st of the month!`,
+          ? `Tvoje stanje: ${mrxPart}${Number(context.rxCoins).toLocaleString('en-US', { maximumFractionDigits: 1 })} redkih RX · ${context.diamonds} 💎 · ${context.energy} ⚡. Delovne mRX pretvarjaš v redke RX po fiksnem tečaju 1.000 mRX = 1 RX; v Trgovini veljajo samo redki RX in 💎!`
+          : `Your wallet: ${mrxPart}${Number(context.rxCoins).toLocaleString('en-US', { maximumFractionDigits: 1 })} scarce RX · ${context.diamonds} 💎 · ${context.energy} ⚡. Convert working mRX into scarce RX at 1,000 mRX = 1 RX; Shop items require scarce RX or 💎!`,
       openPocketTab: true,
     };
   }
@@ -743,7 +751,6 @@ export function askRaxdevBrain(
           ? 'RXHQ je 3D strojnica RAXDEV ekosistema: v njej 6 živih robotkov dela v pisarnah, pije kavo in proizvaja RX kovance za celoten portal. Odpreš ga lahko v zavihku Aplikacije!'
           : 'RXHQ is the 3D engine room of RAXDEV: 6 living robots work in offices, grab espresso, and generate RX coins for the entire portal. Launch it from the Apps tab!',
       openPocketTab: true,
-      generic: true,
     };
   }
 

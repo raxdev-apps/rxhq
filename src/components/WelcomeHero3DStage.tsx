@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Sparkles, RotateCw, Coffee, Cpu, Zap } from 'lucide-react';
+import { Sparkles, RotateCw, Coffee, Cpu, Zap, Play } from 'lucide-react';
 import { AGENT_ORDER } from '../data/agents';
 import { createInitialExpansionState, type ExpansionState } from '../data/expansionPhases';
 import type { TranslationPack } from '../i18n/translations';
@@ -11,17 +11,21 @@ import {
   createRxVoxelRobot,
   createVoxelGeometryCache,
   disposeRxRobot,
+  getSavedRobotAppearance,
   ROLE_STYLE_CONFIGS,
+  setRobotStudioAppearance,
+  subscribeRobotAppearances,
   triggerRobotTap,
   updateRxRobot,
   type InnerCoreColorMode,
   type RobotPose,
   type RxVoxelRobotRig,
 } from '../three/rxVoxelRobot';
+import { seedRobotPortraits } from '../three/robotPortraitCache';
 import { soundEngine } from '../services/sound';
 import { getSavedEcoMode } from '../utils/ecoMode';
 
-export type WelcomeStageMode = 'meeting' | 'squad' | 'office' | 'campus' | 'spotlight';
+export type WelcomeStageMode = 'entrance' | 'meeting' | 'squad' | 'office' | 'campus' | 'spotlight';
 
 export interface CapturedHqSnapshots {
   officeUrl: string;
@@ -37,9 +41,11 @@ interface WelcomeHero3DStageProps {
   spotlightAgent: AgentId;
   innerCoreMode: InnerCoreColorMode;
   waveTriggerNonce: number;
+  entranceReplayNonce?: number;
   onChangeMode: (mode: WelcomeStageMode) => void;
   onSelectSpotlightAgent: (id: AgentId) => void;
   onTriggerWave: () => void;
+  onReplayEntrance?: () => void;
   onSnapshotsCaptured?: (snaps: CapturedHqSnapshots) => void;
 }
 
@@ -347,9 +353,11 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
   spotlightAgent,
   innerCoreMode,
   waveTriggerNonce,
+  entranceReplayNonce = 0,
   onChangeMode,
   onSelectSpotlightAgent,
   onTriggerWave,
+  onReplayEntrance,
   onSnapshotsCaptured,
 }) => {
   const isSl = lang === 'sl';
@@ -363,6 +371,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
 
   const triggerSingleBotRef = useRef<((id: AgentId) => void) | null>(null);
   const triggerWaveRef = useRef<(() => void) | null>(null);
+  const replayEntranceRef = useRef<(() => void) | null>(null);
   const onSnapshotsCapturedRef = useRef(onSnapshotsCaptured);
   const onSelectSpotlightAgentRef = useRef(onSelectSpotlightAgent);
 
@@ -379,7 +388,15 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
   }, [waveTriggerNonce]);
 
   useEffect(() => {
-    if (mode === 'spotlight') {
+    if (entranceReplayNonce > 0) {
+      replayEntranceRef.current?.();
+    }
+  }, [entranceReplayNonce]);
+
+  useEffect(() => {
+    if (mode === 'entrance') {
+      replayEntranceRef.current?.();
+    } else if (mode === 'spotlight') {
       triggerSingleBotRef.current?.(spotlightAgent);
     }
   }, [mode, spotlightAgent]);
@@ -414,7 +431,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;
-    const livePixelRatio = isSoftwareGl || isEco ? 1 : Math.min(window.devicePixelRatio, 1.75);
+    const livePixelRatio = isSoftwareGl || isEco ? 1 : Math.min(window.devicePixelRatio, 1.5);
     renderer.setPixelRatio(livePixelRatio);
     renderer.setSize(width, height);
     renderer.setClearColor(0x181410, 1);
@@ -437,8 +454,13 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     }
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 140);
-    camera.position.set(0, 2.75, 7.65);
-    camera.lookAt(0, 1.02, -0.35);
+    if (modeRef.current === 'entrance') {
+      camera.position.set(0.45, 1.62, -1.65);
+      camera.lookAt(0, 1.04, -5.05);
+    } else {
+      camera.position.set(0, 2.75, 7.65);
+      camera.lookAt(0, 1.02, -0.35);
+    }
 
     const geometries: THREE.BufferGeometry[] = [];
     const materials: THREE.Material[] = [];
@@ -454,7 +476,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
 
     const geomCache = createVoxelGeometryCache();
 
-    // Bright, warm architectural studio lighting (single shadow light for locked 60 FPS)
+    // Bright, warm architectural studio lighting (single 512x512 shadow map for fast load & locked 60 FPS)
     const hemiLight = new THREE.HemisphereLight(0xfff4e2, 0x2c221a, 1.24);
     scene.add(hemiLight);
 
@@ -462,7 +484,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     sunLight.position.set(10, 16, 11);
     if (!isSoftwareGl) {
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.set(1024, 1024);
+      sunLight.shadow.mapSize.set(512, 512);
       sunLight.shadow.camera.near = 2;
       sunLight.shadow.camera.far = 48;
       sunLight.shadow.camera.left = -14;
@@ -581,6 +603,574 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       paneGroup.add(topBar);
       squadStageDecor.add(paneGroup);
     }
+
+    // -------------------------------------------------------------------------
+    // DECOR A0: TRUE HEXAGONAL 3D STUDIO ROOM + 6 SPACED PC WORKSTATIONS
+    // 6-sided glass & walnut architectural studio room; RXDEV1 walks around its
+    // desk and sits down at its computer just like the other 5 robots!
+    // -------------------------------------------------------------------------
+    const entranceStageDecor = new THREE.Group();
+    entranceStageDecor.visible = modeRef.current === 'entrance';
+    squadGroup.add(entranceStageDecor);
+
+    const hexCenterZ = -0.15;
+    const hexFloorR = 5.42;
+
+    // Wide Architectural Hexagonal Studio Platform (flat edges at North & South)
+    const entHexPlinth = new THREE.Mesh(
+      trackG(new THREE.CylinderGeometry(5.68, 5.94, 0.4, 6)),
+      trackM(new THREE.MeshStandardMaterial({ color: 0x1e1813, roughness: 0.72, metalness: 0.16 }))
+    );
+    entHexPlinth.rotation.y = Math.PI / 6;
+    entHexPlinth.position.set(0, -0.21, hexCenterZ);
+    entHexPlinth.receiveShadow = true;
+    entranceStageDecor.add(entHexPlinth);
+
+    const entHexOak = new THREE.Mesh(
+      trackG(new THREE.CylinderGeometry(hexFloorR, hexFloorR, 0.06, 6)),
+      trackM(new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.54, metalness: 0.05 }))
+    );
+    entHexOak.rotation.y = Math.PI / 6;
+    entHexOak.position.set(0, 0.01, hexCenterZ);
+    entHexOak.receiveShadow = true;
+    entranceStageDecor.add(entHexOak);
+
+    // Brushed-Brass Hexagonal Perimeter Rim (RingGeometry with rotation.x = -PI/2 already has flat North/South edges matching entHexOak)
+    const entHexBrassRim = new THREE.Mesh(
+      trackG(new THREE.RingGeometry(5.32, 5.44, 6)),
+      trackM(
+        new THREE.MeshStandardMaterial({
+          color: 0xe6b85c,
+          roughness: 0.28,
+          metalness: 0.82,
+          side: THREE.DoubleSide,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        })
+      )
+    );
+    entHexBrassRim.rotation.x = -Math.PI / 2;
+    entHexBrassRim.position.set(0, 0.046, hexCenterZ);
+    entranceStageDecor.add(entHexBrassRim);
+
+    // Glowing Inner Emerald Hexagonal Inlay Ring connecting all 6 workstations (concentric with oak hex)
+    const hexFloorRingMat = trackM(
+      new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.2,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
+    const hexFloorRing = new THREE.Mesh(trackG(new THREE.RingGeometry(1.94, 2.04, 6)), hexFloorRingMat);
+    hexFloorRing.rotation.x = -Math.PI / 2;
+    hexFloorRing.position.set(0, 0.049, hexCenterZ);
+    entranceStageDecor.add(hexFloorRing);
+
+    // Dark obsidian recessed entrance runway leading from the North hex portal to the hex center
+    const portalZ = -4.78;
+    const runwayBed = new THREE.Mesh(
+      trackG(new THREE.BoxGeometry(1.82, 0.024, 5.15)),
+      trackM(new THREE.MeshStandardMaterial({ color: 0x15110d, roughness: 0.45, metalness: 0.35 }))
+    );
+    runwayBed.position.set(0, 0.045, -2.52);
+    entranceStageDecor.add(runwayBed);
+
+    for (const side of [-1, 1]) {
+      const runwayRail = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.05, 0.03, 5.18)), brassAccentMat);
+      runwayRail.position.set(side * 0.91, 0.049, -2.52);
+      entranceStageDecor.add(runwayRail);
+    }
+
+    // 5 sequential illuminated emerald floor chevrons that sweep forward beneath RXDEV1's footsteps
+    const runwayStrips: THREE.MeshBasicMaterial[] = [];
+    for (let i = 0; i < 5; i++) {
+      const stripMat = trackM(
+        new THREE.MeshBasicMaterial({
+          color: 0x4ade80,
+          transparent: true,
+          opacity: 0.12,
+        })
+      );
+      runwayStrips.push(stripMat);
+      const strip = new THREE.Mesh(trackG(new THREE.BoxGeometry(1.34, 0.018, 0.13)), stripMat);
+      strip.position.set(0, 0.062, -4.42 + i * 1.0);
+      entranceStageDecor.add(strip);
+    }
+
+    // Glowing Hexagonal Center Core Pad where RXDEV1 pauses to trigger the team welcome wave
+    const centerWelcomeRingMat = trackM(
+      new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.2,
+        side: THREE.DoubleSide,
+      })
+    );
+    const centerWelcomeRing = new THREE.Mesh(trackG(new THREE.RingGeometry(0.68, 0.84, 6)), centerWelcomeRingMat);
+    centerWelcomeRing.rotation.x = -Math.PI / 2;
+    centerWelcomeRing.position.set(0, 0.052, 0.02);
+    entranceStageDecor.add(centerWelcomeRing);
+
+    // =========================================================================
+    // TRUE 6-SIDED HEXAGONAL STUDIO ROOM WALLS (3 FULL REAR WALLS + 2 LOW CUTAWAY RAILS)
+    // Exact hex vertices at R = 5.36 centered at (0, -0.15):
+    //   North edge: (-2.68, -4.78) <-> (+2.68, -4.78) [Portal Wall]
+    //   NW edge:    (-5.36, -0.15) <-> (-2.68, -4.78) [Angled +60° Glass/Walnut Wall]
+    //   NE edge:    (+2.68, -4.78) <-> (+5.36, -0.15) [Angled -60° Glass/Walnut Wall]
+    //   SW/SE edges: low sleek cutaway glass-brass rails so camera sightlines stay 100% open!
+    // =========================================================================
+    const hexRoomWallH = 2.95;
+    const hexCornerPositions: Array<[number, number, boolean]> = [
+      [-5.34, hexCenterZ, true],
+      [-2.67, portalZ, true],
+      [2.67, portalZ, true],
+      [5.34, hexCenterZ, true],
+      [-2.67, hexCenterZ + 4.62, false],
+      [2.67, hexCenterZ + 4.62, false],
+    ];
+    const tallHexPillarGeom = trackG(new THREE.BoxGeometry(0.24, hexRoomWallH + 0.16, 0.24));
+    const tallHexPillarBrassGeom = trackG(new THREE.BoxGeometry(0.27, 0.08, 0.27));
+    const lowHexPostGeom = trackG(new THREE.BoxGeometry(0.16, 0.56, 0.16));
+
+    hexCornerPositions.forEach(([px, pz, isTall]) => {
+      if (isTall) {
+        const col = new THREE.Mesh(tallHexPillarGeom, frameMat);
+        col.position.set(px, (hexRoomWallH + 0.16) / 2, pz);
+        col.castShadow = true;
+        entranceStageDecor.add(col);
+        const cap = new THREE.Mesh(tallHexPillarBrassGeom, brassAccentMat);
+        cap.position.set(px, hexRoomWallH + 0.06, pz);
+        entranceStageDecor.add(cap);
+      } else {
+        const post = new THREE.Mesh(lowHexPostGeom, frameMat);
+        post.position.set(px, 0.3, pz);
+        entranceStageDecor.add(post);
+      }
+    });
+
+    // Angled North-West (+60°) & North-East (-60°) Panoramic Hexagonal Glass & Walnut Walls
+    const hexCoveMat = trackM(
+      new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.42,
+      })
+    );
+    for (const side of [-1, 1]) {
+      const angledWall = new THREE.Group();
+      angledWall.position.set(side * 4.005, 0, (hexCenterZ + portalZ) / 2);
+      angledWall.rotation.y = -side * (Math.PI / 3);
+
+      const wallLen = 5.34;
+      // Lower walnut wainscoting + brushed-brass dado rail
+      const wainscot = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen, 0.64, 0.15)), darkWalnutMat);
+      wainscot.position.y = 0.34;
+      wainscot.receiveShadow = true;
+      angledWall.add(wainscot);
+
+      const dadoBrass = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen, 0.045, 0.18)), brassAccentMat);
+      dadoBrass.position.y = 0.67;
+      angledWall.add(dadoBrass);
+
+      // Panoramic studio glass window
+      const pane = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen - 0.1, hexRoomWallH - 0.72, 0.06)), glassMat);
+      pane.position.y = 0.68 + (hexRoomWallH - 0.72) / 2;
+      angledWall.add(pane);
+
+      // Vertical architectural mullions splitting each angled hex wall into 3 crisp bays
+      for (const mx of [-0.9, 0.9]) {
+        const mullion = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.08, hexRoomWallH, 0.12)), frameMat);
+        mullion.position.set(mx, hexRoomWallH / 2, 0);
+        angledWall.add(mullion);
+      }
+
+      // Upper studio fascia beam + glowing emerald cove strip + brass crown trim
+      const topFascia = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen + 0.06, 0.22, 0.18)), frameMat);
+      topFascia.position.y = hexRoomWallH;
+      angledWall.add(topFascia);
+
+      const topBrass = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen, 0.042, 0.2)), brassAccentMat);
+      topBrass.position.y = hexRoomWallH - 0.12;
+      angledWall.add(topBrass);
+
+      const coveStrip = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen - 0.3, 0.036, 0.05)), hexCoveMat);
+      coveStrip.position.set(0, hexRoomWallH - 0.04, 0.1);
+      angledWall.add(coveStrip);
+
+      entranceStageDecor.add(angledWall);
+
+      // Low cutaway glass & brass architectural railing on SW & SE hex edges (keeps camera sightlines 100% clear!)
+      const frontSideRail = new THREE.Group();
+      frontSideRail.position.set(side * 4.005, 0, hexCenterZ + 2.31);
+      frontSideRail.rotation.y = side * (Math.PI / 3);
+
+      const lowGlass = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen - 0.14, 0.44, 0.05)), glassMat);
+      lowGlass.position.y = 0.26;
+      frontSideRail.add(lowGlass);
+
+      const lowTopBar = new THREE.Mesh(trackG(new THREE.BoxGeometry(wallLen - 0.08, 0.045, 0.09)), brassAccentMat);
+      lowTopBar.position.y = 0.5;
+      frontSideRail.add(lowTopBar);
+
+      entranceStageDecor.add(frontSideRail);
+    }
+
+    // North Hexagonal Portal Wall at z = -4.78 with twin sliding glass & brass doors
+    for (const side of [-1, 1]) {
+      // Flanking glass & walnut wall segments connecting portal frame (±1.42) to hex corners (±2.67)
+      const flankW = 1.24;
+      const flankX = side * 2.04;
+      const sideWallGlass = new THREE.Mesh(trackG(new THREE.BoxGeometry(flankW, hexRoomWallH - 0.72, 0.06)), glassMat);
+      sideWallGlass.position.set(flankX, 0.68 + (hexRoomWallH - 0.72) / 2, portalZ);
+      entranceStageDecor.add(sideWallGlass);
+
+      const sideWallBase = new THREE.Mesh(trackG(new THREE.BoxGeometry(flankW, 0.64, 0.15)), darkWalnutMat);
+      sideWallBase.position.set(flankX, 0.34, portalZ);
+      entranceStageDecor.add(sideWallBase);
+
+      const sideDado = new THREE.Mesh(trackG(new THREE.BoxGeometry(flankW, 0.045, 0.18)), brassAccentMat);
+      sideDado.position.set(flankX, 0.67, portalZ);
+      entranceStageDecor.add(sideDado);
+
+      const sideTopBeam = new THREE.Mesh(trackG(new THREE.BoxGeometry(flankW + 0.08, 0.22, 0.18)), frameMat);
+      sideTopBeam.position.set(flankX, hexRoomWallH, portalZ);
+      entranceStageDecor.add(sideTopBeam);
+
+      // Portal Frame Pillar flanking the 2.68m doorway
+      const pillar = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.22, hexRoomWallH + 0.14, 0.26)), frameMat);
+      pillar.position.set(side * 1.42, (hexRoomWallH + 0.14) / 2, portalZ);
+      pillar.castShadow = true;
+      entranceStageDecor.add(pillar);
+
+      const pillarBrass = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.048, hexRoomWallH, 0.28)), brassAccentMat);
+      pillarBrass.position.set(side * 1.31, hexRoomWallH / 2, portalZ);
+      entranceStageDecor.add(pillarBrass);
+    }
+
+    const portalHeader = new THREE.Mesh(trackG(new THREE.BoxGeometry(3.12, 0.34, 0.3)), frameMat);
+    portalHeader.position.set(0, hexRoomWallH, portalZ);
+    entranceStageDecor.add(portalHeader);
+
+    const portalHeaderBrass = new THREE.Mesh(trackG(new THREE.BoxGeometry(3.02, 0.052, 0.32)), brassAccentMat);
+    portalHeaderBrass.position.set(0, hexRoomWallH - 0.17, portalZ);
+    entranceStageDecor.add(portalHeaderBrass);
+
+    const portalBeaconMat = trackM(
+      new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.45,
+      })
+    );
+    const portalBeacon = new THREE.Mesh(trackG(new THREE.BoxGeometry(2.44, 0.058, 0.08)), portalBeaconMat);
+    portalBeacon.position.set(0, hexRoomWallH - 0.04, portalZ + 0.15);
+    entranceStageDecor.add(portalBeacon);
+
+    const alcoveBackdrop = new THREE.Mesh(
+      trackG(new THREE.BoxGeometry(3.0, 3.05, 0.12)),
+      trackM(new THREE.MeshStandardMaterial({ color: 0x16120e, roughness: 0.8, metalness: 0.15 }))
+    );
+    alcoveBackdrop.position.set(0, 1.52, portalZ - 1.38);
+    entranceStageDecor.add(alcoveBackdrop);
+
+    const alcoveHaloMat = trackM(
+      new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.22,
+      })
+    );
+    const alcoveHalo = new THREE.Mesh(trackG(new THREE.PlaneGeometry(2.15, 2.3)), alcoveHaloMat);
+    alcoveHalo.position.set(0, 1.38, portalZ - 1.29);
+    entranceStageDecor.add(alcoveHalo);
+
+    // Twin Animated Sliding Frosted-Glass & Brass Studio Doors
+    const doorGlassMat = trackM(
+      new THREE.MeshPhysicalMaterial({
+        color: 0xdff7ec,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.18,
+        metalness: 0.1,
+        depthWrite: false,
+      })
+    );
+    const buildSlidingDoor = (side: -1 | 1) => {
+      const door = new THREE.Group();
+      door.position.set(side * 0.65, 1.4, portalZ + 0.02);
+      const pane = new THREE.Mesh(trackG(new THREE.BoxGeometry(1.28, 2.66, 0.05)), doorGlassMat);
+      door.add(pane);
+      const topRail = new THREE.Mesh(trackG(new THREE.BoxGeometry(1.3, 0.085, 0.08)), frameMat);
+      topRail.position.y = 1.31;
+      door.add(topRail);
+      const botRail = new THREE.Mesh(trackG(new THREE.BoxGeometry(1.3, 0.11, 0.08)), frameMat);
+      botRail.position.y = -1.3;
+      door.add(botRail);
+      const midBrass = new THREE.Mesh(trackG(new THREE.BoxGeometry(1.28, 0.045, 0.07)), brassAccentMat);
+      midBrass.position.y = -0.1;
+      door.add(midBrass);
+      const edgeGlow = new THREE.Mesh(
+        trackG(new THREE.BoxGeometry(0.036, 2.58, 0.075)),
+        portalBeaconMat
+      );
+      edgeGlow.position.x = -side * 0.63;
+      door.add(edgeGlow);
+      return door;
+    };
+    const entranceDoorL = buildSlidingDoor(-1);
+    const entranceDoorR = buildSlidingDoor(1);
+    entranceStageDecor.add(entranceDoorL);
+    entranceStageDecor.add(entranceDoorR);
+
+    // =========================================================================
+    // 6 SPACED INDIVIDUAL HEXAGONAL COMPUTER WORKSTATIONS (100% VISIBLE!)
+    // Every robot sits cleanly behind its own desktop PC monitor & keyboard!
+    // =========================================================================
+    const makeHexSlot = (
+      rx: number,
+      rz: number,
+      dx: number,
+      dz: number,
+      watchPortalRotY: number
+    ) => {
+      const workRotY = Math.atan2(dx - rx, dz - rz);
+      return {
+        robotPos: new THREE.Vector3(rx, 0.02, rz),
+        deskPos: [dx, dz] as [number, number],
+        deskRotY: workRotY,
+        watchPortalRotY,
+        workRotY,
+      };
+    };
+
+    const ENTRANCE_HEX_SLOTS: Record<
+      AgentId,
+      {
+        robotPos: THREE.Vector3;
+        deskPos: [number, number];
+        deskRotY: number;
+        watchPortalRotY: number;
+        workRotY: number;
+      }
+    > = {
+      creator: makeHexSlot(-1.62, -2.18, -1.32, -1.42, 0.98),
+      manager: makeHexSlot(1.62, -2.18, 1.32, -1.42, -0.98),
+      oracle: makeHexSlot(-3.65, -0.18, -2.82, -0.15, 1.05),
+      closer: makeHexSlot(3.65, -0.18, 2.82, -0.15, -1.05),
+      sparky: makeHexSlot(-2.48, 1.72, -1.68, 1.42, 0.72),
+      scout: makeHexSlot(2.48, 1.72, 1.68, 1.42, 0),
+    };
+    const ENTRANCE_GREET_ORDER: Array<Exclude<AgentId, 'scout'>> = [
+      'creator',
+      'manager',
+      'closer',
+      'sparky',
+      'oracle',
+    ];
+
+    // Shared geometries for all 6 sleek walnut & brushed-brass desktop PC stations + swivel chairs
+    const hexDeskTopGeom = trackG(new THREE.BoxGeometry(1.22, 0.065, 0.58));
+    const hexDeskBrassGeom = trackG(new THREE.BoxGeometry(1.26, 0.024, 0.62));
+    const hexDeskLegGeom = trackG(new THREE.BoxGeometry(0.08, 0.54, 0.44));
+    const hexPcMatGeom = trackG(new THREE.BoxGeometry(0.76, 0.012, 0.28));
+    const hexKeyboardGeom = trackG(new THREE.BoxGeometry(0.42, 0.022, 0.14));
+    const hexMouseGeom = trackG(new THREE.BoxGeometry(0.07, 0.02, 0.1));
+    const hexMonStandGeom = trackG(new THREE.BoxGeometry(0.07, 0.18, 0.05));
+    const hexMonBaseGeom = trackG(new THREE.BoxGeometry(0.24, 0.018, 0.16));
+    const hexMonFrameGeom = trackG(new THREE.BoxGeometry(0.62, 0.34, 0.036));
+    const hexMonScreenGeom = trackG(new THREE.PlaneGeometry(0.56, 0.28));
+    const hexChairSeatGeom = trackG(new THREE.BoxGeometry(0.5, 0.075, 0.48));
+    const hexChairBackGeom = trackG(new THREE.BoxGeometry(0.48, 0.56, 0.075));
+    const hexChairStemGeom = trackG(new THREE.CylinderGeometry(0.04, 0.05, 0.34, 10));
+    const hexChairBaseGeom = trackG(new THREE.CylinderGeometry(0.29, 0.32, 0.04, 12));
+
+    const hexDeskGlowMats: Partial<Record<AgentId, THREE.MeshBasicMaterial>> = {};
+
+    AGENT_ORDER.forEach((id) => {
+      const slot = ENTRANCE_HEX_SLOTS[id];
+      const roleHex = ROLE_STYLE_CONFIGS[id].gColor;
+
+      // Desk local -Z points directly toward the robot; local +Z points away toward hex center
+      const deskGroup = new THREE.Group();
+      deskGroup.position.set(slot.deskPos[0], 0.04, slot.deskPos[1]);
+      deskGroup.rotation.y = slot.deskRotY;
+
+      const top = new THREE.Mesh(hexDeskTopGeom, darkWalnutMat);
+      top.position.y = 0.56;
+      top.castShadow = true;
+      top.receiveShadow = true;
+      deskGroup.add(top);
+
+      const trim = new THREE.Mesh(hexDeskBrassGeom, brassAccentMat);
+      trim.position.y = 0.535;
+      deskGroup.add(trim);
+
+      for (const lx of [-0.5, 0.5]) {
+        const leg = new THREE.Mesh(hexDeskLegGeom, chairChromeMat);
+        leg.position.set(lx, 0.27, 0);
+        deskGroup.add(leg);
+      }
+
+      // Desk mat, keyboard & mouse positioned cleanly on the robot's side (-Z)
+      const deskMatMesh = new THREE.Mesh(hexPcMatGeom, chairLeatherMat);
+      deskMatMesh.position.set(0, 0.598, -0.11);
+      deskGroup.add(deskMatMesh);
+
+      const keyboard = new THREE.Mesh(hexKeyboardGeom, frameMat);
+      keyboard.position.set(-0.07, 0.614, -0.14);
+      deskGroup.add(keyboard);
+
+      const mouse = new THREE.Mesh(hexMouseGeom, frameMat);
+      mouse.position.set(0.24, 0.612, -0.14);
+      deskGroup.add(mouse);
+
+      // Sleek Desktop Computer Monitor facing the robot (-Z face glows with screen!)
+      const monBase = new THREE.Mesh(hexMonBaseGeom, chairChromeMat);
+      monBase.position.set(0, 0.602, 0.13);
+      deskGroup.add(monBase);
+
+      const monStand = new THREE.Mesh(hexMonStandGeom, chairChromeMat);
+      monStand.position.set(0, 0.69, 0.14);
+      deskGroup.add(monStand);
+
+      const monFrame = new THREE.Mesh(hexMonFrameGeom, frameMat);
+      monFrame.position.set(0, 0.85, 0.11);
+      monFrame.rotation.x = 0.08;
+      deskGroup.add(monFrame);
+
+      const glowMat = trackM(
+        new THREE.MeshBasicMaterial({
+          color: roleHex,
+          transparent: true,
+          opacity: id === 'scout' ? 0.32 : 0.85,
+        })
+      );
+      hexDeskGlowMats[id] = glowMat;
+
+      // Glowing monitor display facing the seated robot (-Z side)
+      const monScreen = new THREE.Mesh(hexMonScreenGeom, glowMat);
+      monScreen.position.set(0, 0.85, 0.09);
+      monScreen.rotation.y = Math.PI;
+      monScreen.rotation.x = -0.08;
+      deskGroup.add(monScreen);
+
+      // Subtle glowing role accent bar on the rear (+Z) of the monitor & desk edge
+      const rearAccent = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.36, 0.026, 0.015)), glowMat);
+      rearAccent.position.set(0, 0.86, 0.132);
+      deskGroup.add(rearAccent);
+
+      const frontGlowStrip = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.96, 0.022, 0.022)), glowMat);
+      frontGlowStrip.position.set(0, 0.56, 0.305);
+      deskGroup.add(frontGlowStrip);
+
+      entranceStageDecor.add(deskGroup);
+
+      // Executive Swivel Chair positioned behind the robot, aligned with its desk!
+      const chair = new THREE.Group();
+      chair.position.set(slot.robotPos.x, 0.04, slot.robotPos.z);
+      chair.rotation.y = slot.workRotY;
+      const seat = new THREE.Mesh(hexChairSeatGeom, chairLeatherMat);
+      seat.position.y = 0.35;
+      chair.add(seat);
+      const back = new THREE.Mesh(hexChairBackGeom, chairLeatherMat);
+      back.position.set(0, 0.64, -0.24);
+      back.rotation.x = -0.1;
+      chair.add(back);
+      const backBrass = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.46, 0.032, 0.082)), brassAccentMat);
+      backBrass.position.set(0, 0.92, -0.27);
+      chair.add(backBrass);
+      const stem = new THREE.Mesh(hexChairStemGeom, chairChromeMat);
+      stem.position.y = 0.18;
+      chair.add(stem);
+      const base = new THREE.Mesh(hexChairBaseGeom, brassAccentMat);
+      base.position.y = 0.02;
+      chair.add(base);
+      entranceStageDecor.add(chair);
+    });
+
+    // Subtle pulsing emerald arrival beacon at RXDEV1's 6th hexagonal PC workstation
+    const scoutDeskBeaconMat = trackM(
+      new THREE.MeshBasicMaterial({
+        color: 0x4ade80,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      })
+    );
+    const scoutDeskBeacon = new THREE.Mesh(trackG(new THREE.RingGeometry(0.58, 0.72, 24)), scoutDeskBeaconMat);
+    scoutDeskBeacon.rotation.x = -Math.PI / 2;
+    scoutDeskBeacon.position.set(
+      ENTRANCE_HEX_SLOTS.scout.robotPos.x,
+      0.052,
+      ENTRANCE_HEX_SLOTS.scout.robotPos.z
+    );
+    entranceStageDecor.add(scoutDeskBeacon);
+
+    // Cozy Front-Left Side Play Corner (Kotiček za male robotke) — safely off to the side!
+    const playCornerCenter = new THREE.Vector3(-1.92, 0.04, 3.38);
+    const playMatMesh = new THREE.Mesh(
+      trackG(new THREE.CylinderGeometry(0.92, 0.96, 0.024, 24)),
+      trackM(new THREE.MeshStandardMaterial({ color: 0x26201a, roughness: 0.88, metalness: 0.04 }))
+    );
+    playMatMesh.position.set(playCornerCenter.x, 0.052, playCornerCenter.z);
+    playMatMesh.receiveShadow = true;
+    entranceStageDecor.add(playMatMesh);
+
+    const playMatRim = new THREE.Mesh(
+      trackG(new THREE.RingGeometry(0.88, 0.95, 24)),
+      trackM(new THREE.MeshStandardMaterial({ color: 0xe6b85c, roughness: 0.3, metalness: 0.8, side: THREE.DoubleSide }))
+    );
+    playMatRim.rotation.x = -Math.PI / 2;
+    playMatRim.position.set(playCornerCenter.x, 0.066, playCornerCenter.z);
+    entranceStageDecor.add(playMatRim);
+
+    // Mini colorful voxel building blocks resting calmly in the center of the play mat
+    const toyBlockGeom = trackG(new THREE.BoxGeometry(0.13, 0.13, 0.13));
+    const toyColors = [0x4ade80, 0xfbbf24, 0x38bdf8];
+    const toyStaticOffsets: Array<[number, number, number, number]> = [
+      [-0.1, 0.13, 0.05, 0.25],
+      [0.09, 0.13, 0.07, -0.35],
+      [0.0, 0.26, 0.06, 0.5],
+    ];
+    toyStaticOffsets.forEach(([ox, oy, oz, ry], idx) => {
+      const blk = new THREE.Mesh(
+        toyBlockGeom,
+        trackM(
+          new THREE.MeshStandardMaterial({
+            color: toyColors[idx],
+            emissive: toyColors[idx],
+            emissiveIntensity: 0.22,
+            roughness: 0.35,
+            metalness: 0.2,
+          })
+        )
+      );
+      blk.position.set(playCornerCenter.x + ox, oy, playCornerCenter.z + oz);
+      blk.rotation.y = ry;
+      blk.castShadow = true;
+      entranceStageDecor.add(blk);
+    });
+
+    // Floating holographic toy cube that the 3 mini robots gently toss back and forth in their side corner
+    const playToyOrb = new THREE.Mesh(
+      trackG(new THREE.BoxGeometry(0.14, 0.14, 0.14)),
+      trackM(
+        new THREE.MeshStandardMaterial({
+          color: 0x4ade80,
+          emissive: 0x4ade80,
+          emissiveIntensity: 0.65,
+          roughness: 0.2,
+          metalness: 0.35,
+        })
+      )
+    );
+    playToyOrb.position.set(playCornerCenter.x, 0.44, playCornerCenter.z);
+    entranceStageDecor.add(playToyOrb);
 
     // -------------------------------------------------------------------------
     // DECOR A2: EXECUTIVE GLASS CONFERENCE ROOM (ALL 6 ROBOTS AT A LIVE MEETING!)
@@ -996,11 +1586,13 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     const babyRoles: AgentId[] = ['scout', 'sparky', 'manager'];
     const babyBots = babyRoles.map((roleId, i) => {
       const holder = new THREE.Group();
-      holder.scale.setScalar(0.45);
-      const phase = i * ((Math.PI * 2) / 3);
-      const initX = Math.sin(phase) * 3.85;
-      const initZ = Math.cos(phase) * 0.72 + 2.25;
-      holder.position.set(initX, 0.04, initZ);
+      holder.scale.setScalar(0.43);
+      const phase = i * ((Math.PI * 2) / 3) + 0.35;
+      const initX = playCornerCenter.x + Math.cos(phase) * 0.54;
+      const initZ = playCornerCenter.z + Math.sin(phase) * 0.54;
+      const initYaw = Math.atan2(playCornerCenter.x - initX, playCornerCenter.z - initZ);
+      holder.position.set(initX, 0.064, initZ);
+      holder.rotation.y = initYaw;
       const rig = createRxVoxelRobot(roleId, geomCache, 3.1 + i * 1.4, {
         disableBuiltInDesk: true,
         innerCoreMode,
@@ -1014,7 +1606,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       hitBoxes.push(babyHit);
 
       squadGroup.add(holder);
-      return { holder, rig, phase, curX: initX, curZ: initZ, curYaw: 0 };
+      return { holder, rig, phase, curX: initX, curZ: initZ, curYaw: initYaw };
     });
 
     const moteCount = 65;
@@ -1195,8 +1787,9 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     officeGroup.add(officeBotRight.root);
 
     const officeBabyHolder = new THREE.Group();
-    officeBabyHolder.scale.setScalar(0.46);
-    officeBabyHolder.position.set(0, 0.08, -2.1);
+    officeBabyHolder.scale.setScalar(0.44);
+    officeBabyHolder.position.set(-3.75, 0.08, 1.05);
+    officeBabyHolder.rotation.y = 0.58;
     const officeBabyBot = createRxVoxelRobot('manager', geomCache, 2.2, {
       disableBuiltInDesk: true,
       innerCoreMode,
@@ -1205,7 +1798,8 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     officeGroup.add(officeBabyHolder);
 
     // =========================================================================
-    // GROUP C: REAL 3D RXHQ EXPANSION CAMPUS, FACTORY & GOLDEN DRONE
+    // GROUP C: LAZY-BUILT 3D RXHQ EXPANSION CAMPUS, FACTORY & GOLDEN DRONE
+    // Built on demand (campus tab or background snapshot) so initial load is instant!
     // =========================================================================
     const campusWrapper = new THREE.Group();
     campusWrapper.visible = false;
@@ -1232,22 +1826,78 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       warmBulbMat: trackM(new THREE.MeshBasicMaterial({ color: 0xfde68a })),
     };
 
-    const expansionDeck: ExpansionDeckHandle = buildHqExpansionDeck(
-      22.6,
-      15.8,
-      deckMats,
-      trackG,
-      trackM,
-      geomCache,
-      innerCoreMode
-    );
-    expansionDeck.group.position.set(0, 0, 15.2);
-    campusWrapper.add(expansionDeck.group);
+    let expansionDeck: ExpansionDeckHandle | null = null;
+    const ensureExpansionDeck = (): ExpansionDeckHandle => {
+      if (!expansionDeck) {
+        expansionDeck = buildHqExpansionDeck(
+          22.6,
+          15.8,
+          deckMats,
+          trackG,
+          trackM,
+          geomCache,
+          innerCoreMode
+        );
+        expansionDeck.group.position.set(0, 0, 15.2);
+        campusWrapper.add(expansionDeck.group);
+      }
+      return expansionDeck;
+    };
 
     // =========================================================================
-    // INTERACTIVE HANDLERS (Vortex on Click + Domino Wave + Mouse Parallax)
+    // INTERACTIVE HANDLERS (Vortex on Click + Domino Wave + Entrance Replay)
     // =========================================================================
+    let disposed = false;
+    const goalCamPos = new THREE.Vector3(
+      modeRef.current === 'entrance' ? 0.45 : 0,
+      modeRef.current === 'entrance' ? 1.62 : 2.75,
+      modeRef.current === 'entrance' ? -1.65 : 7.65
+    );
+    const goalLookAt = new THREE.Vector3(
+      0,
+      1.04,
+      modeRef.current === 'entrance' ? -5.05 : -0.35
+    );
+    const currentLookAt = goalLookAt.clone();
+    const entranceCenterPos = new THREE.Vector3(0, 0.04, 0.02);
+
     const waveTimers: number[] = [];
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let entranceElapsed = prefersReducedMotion ? 6.2 : 0;
+    let entranceHeroBurstDone = prefersReducedMotion;
+    let entranceTeamWaveDone = prefersReducedMotion;
+
+    const resetEntranceSequence = () => {
+      entranceElapsed = prefersReducedMotion ? 6.2 : 0;
+      entranceHeroBurstDone = prefersReducedMotion;
+      entranceTeamWaveDone = prefersReducedMotion;
+      const scout = squadRigs.scout;
+      if (scout) {
+        if (prefersReducedMotion) {
+          scout.holder.position.copy(ENTRANCE_HEX_SLOTS.scout.robotPos);
+          scout.holder.rotation.y = ENTRANCE_HEX_SLOTS.scout.workRotY;
+        } else {
+          scout.holder.position.set(0, 0.04, -5.28);
+          scout.holder.rotation.y = 0;
+        }
+      }
+      ENTRANCE_GREET_ORDER.forEach((id) => {
+        const slot = ENTRANCE_HEX_SLOTS[id];
+        const entry = squadRigs[id];
+        if (entry && slot) {
+          entry.holder.position.copy(slot.robotPos);
+          entry.holder.rotation.y = prefersReducedMotion ? slot.workRotY : slot.watchPortalRotY;
+        }
+      });
+      if (!prefersReducedMotion) {
+        camera.position.set(0.45, 1.62, -1.65);
+        currentLookAt.set(0, 1.04, -5.05);
+      }
+    };
+
+    replayEntranceRef.current = resetEntranceSequence;
 
     triggerSingleBotRef.current = (id: AgentId) => {
       const entry = squadRigs[id];
@@ -1276,10 +1926,12 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       });
     };
 
-    const introTid = window.setTimeout(() => {
-      triggerWaveRef.current?.();
-    }, 550);
-    waveTimers.push(introTid);
+    if (modeRef.current !== 'entrance') {
+      const introTid = window.setTimeout(() => {
+        triggerWaveRef.current?.();
+      }, 550);
+      waveTimers.push(introTid);
+    }
 
     const pointerNdc = new THREE.Vector2(0, 0);
     const targetParallax = new THREE.Vector2(0, 0);
@@ -1349,158 +2001,99 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
     // =========================================================================
-    // RAZOR-SHARP 1:1 ASPECT-MATCHED SNAPSHOT CAPTURE (ZERO STRETCHING!)
-    // - 3 showcase cards captured at exact 1280x800 (16:10) with bright crisp lighting
-    // - 6 individual agent portraits captured at exact 360x360 (1:1)
+    // NON-BLOCKING STAGGERED SNAPSHOT CAPTURE (ZERO INITIAL LOAD FREEZE!)
+    // Captures 1 lightweight card or robot portrait per staggered tick while
+    // restoring live scene immediately so the 60 FPS entrance never stutters.
     // =========================================================================
-    const captureRealSnapshots = () => {
-      if (!onSnapshotsCapturedRef.current) return;
+    const snapTimers: number[] = [];
+    const snapCam = new THREE.PerspectiveCamera(34, 800 / 500, 0.1, 140);
+    const portraitCam = new THREE.PerspectiveCamera(31, 260 / 320, 0.1, 40);
+    portraitCam.position.set(0.48, 0.96, 3.68);
+    portraitCam.lookAt(0, 0.82, 0);
 
-      const prevBg = (scene.background as THREE.Color).clone();
+    const capturedState: CapturedHqSnapshots = {
+      officeUrl: '',
+      campusUrl: '',
+      robotsCloseUrl: '',
+      agentPortraits: {},
+    };
+
+    const emitSnapshots = () => {
+      if (!onSnapshotsCapturedRef.current) return;
+      onSnapshotsCapturedRef.current({
+        officeUrl: capturedState.officeUrl,
+        campusUrl: capturedState.campusUrl,
+        robotsCloseUrl: capturedState.robotsCloseUrl,
+        agentPortraits: { ...capturedState.agentPortraits },
+      });
+    };
+
+    const runIsolatedSnapshot = (fn: () => void) => {
+      if (disposed) return;
+
+      const prevBg = scene.background instanceof THREE.Color ? scene.background.clone() : scene.background;
+      const prevFog = scene.fog;
       const prevHemiInt = hemiLight.intensity;
       const prevSunInt = sunLight.intensity;
       const prevExposure = renderer.toneMappingExposure;
 
-      // Pose all robots cleanly for photo capture
-      AGENT_ORDER.forEach((id, i) => {
-        updateRxRobot(squadRigs[id].rig, 2.2 + i * 0.4, 0.016, i % 2 === 0 ? 'work' : 'idle');
-      });
-      babyBots.forEach((b, i) => {
-        const ang = -0.62 + i * 0.62;
-        b.holder.position.set(Math.sin(ang) * 3.15, 0.04, Math.cos(ang) * 2.4);
-        b.holder.rotation.y = ang * 0.35;
-        updateRxRobot(b.rig, 1.5 + i, 0.016, 'walk');
-      });
-      updateRxRobot(officeBotLeft, 2.4, 0.016, 'work');
-      updateRxRobot(officeBotRight, 1.2, 0.016, 'coffee');
-      updateRxRobot(officeBabyBot, 1.8, 0.016, 'walk');
+      const prevSquadVis = squadGroup.visible;
+      const prevEntranceVis = entranceStageDecor.visible;
+      const prevMeetingVis = meetingStageDecor.visible;
+      const prevLineupVis = squadStageDecor.visible;
+      const prevOfficeVis = officeGroup.visible;
+      const prevCampusVis = campusWrapper.visible;
+      const prevMotesVis = motes.visible;
 
-      // 1) Exact 1280x800 (16:10) captures matching aspect-[16/10] 1:1 with zero stretch
-      renderer.setPixelRatio(1);
-      renderer.setSize(1280, 800, false);
-      const snapCam = new THREE.PerspectiveCamera(34, 1280 / 800, 0.1, 140);
+      const savedAgents = AGENT_ORDER.map((id) => {
+        const e = squadRigs[id];
+        return {
+          id,
+          vis: e.holder.visible,
+          discVis: e.disc.visible,
+          px: e.holder.position.x,
+          py: e.holder.position.y,
+          pz: e.holder.position.z,
+          ry: e.holder.rotation.y,
+        };
+      });
+      const savedBabies = babyBots.map((b) => ({
+        vis: b.holder.visible,
+        px: b.holder.position.x,
+        py: b.holder.position.y,
+        pz: b.holder.position.z,
+        ry: b.holder.rotation.y,
+      }));
 
-      // Snapshot A: Bright Real RXHQ Twin Glass Offices + Sliding Doorway + Baby Bot
-      squadGroup.visible = false;
-      campusWrapper.visible = false;
-      officeGroup.visible = true;
-      (scene.background as THREE.Color).setHex(0x1b1713);
-      hemiLight.intensity = 1.55;
-      sunLight.intensity = 2.35;
-      renderer.toneMappingExposure = 1.28;
-      snapCam.position.set(0.6, 5.4, 8.6);
-      snapCam.lookAt(0, 0.65, -0.6);
-      renderer.render(scene, snapCam);
-      let officeUrl = '';
       try {
-        officeUrl = renderer.domElement.toDataURL('image/jpeg', 0.9);
+        fn();
       } catch {
-        officeUrl = '';
+        // ignore WebGL readback failures on restricted browsers
       }
 
-      // Snapshot B: Bright High-Contrast Real Northern Campus, Conveyor Factory & Golden Drone
-      officeGroup.visible = false;
-      campusWrapper.visible = true;
-      (scene.background as THREE.Color).setHex(0x1a2230);
-      hemiLight.intensity = 1.85;
-      sunLight.intensity = 2.65;
-      renderer.toneMappingExposure = 1.35;
-      expansionDeck.update(campusExpansion, 3.8, 0.016, false, Date.now(), true);
-      snapCam.position.set(13.8, 10.6, 17.8);
-      snapCam.lookAt(0.2, 1.6, -0.4);
-      renderer.render(scene, snapCam);
-      let campusUrl = '';
-      try {
-        campusUrl = renderer.domElement.toDataURL('image/jpeg', 0.9);
-      } catch {
-        campusUrl = '';
-      }
-
-      // Snapshot C: Crisp 16:10 Capture of ALL 6 REAL RXHQ ROBOTS Aligned in ONE Straight Row!
-      campusWrapper.visible = false;
-      squadGroup.visible = true;
-      meetingStageDecor.visible = false;
-      squadStageDecor.visible = true;
-      AGENT_ORDER.forEach((id) => {
-        const entry = squadRigs[id];
-        entry.holder.visible = true;
-        entry.disc.visible = true;
-        entry.holder.position.copy(entry.lineupPos);
-        entry.holder.rotation.y = entry.lineupRotY;
+      // Restore exact live state immediately and re-render live frame so zero flicker ever occurs
+      savedAgents.forEach((s) => {
+        const e = squadRigs[s.id];
+        e.holder.visible = s.vis;
+        e.disc.visible = s.discVis;
+        e.holder.position.set(s.px, s.py, s.pz);
+        e.holder.rotation.y = s.ry;
       });
-      babyBots.forEach((b, i) => {
-        b.holder.visible = true;
-        b.holder.position.set((i - 1) * 2.1, 0.04, 1.95);
-        b.holder.rotation.y = (1 - i) * 0.25;
-      });
-      (scene.background as THREE.Color).setHex(0x1b1611);
-      hemiLight.intensity = 1.48;
-      sunLight.intensity = 2.28;
-      renderer.toneMappingExposure = 1.24;
-      snapCam.position.set(0, 2.25, 9.15);
-      snapCam.lookAt(0, 0.94, 0.05);
-      renderer.render(scene, snapCam);
-      let robotsCloseUrl = '';
-      try {
-        robotsCloseUrl = renderer.domElement.toDataURL('image/jpeg', 0.9);
-      } catch {
-        robotsCloseUrl = '';
-      }
-
-      // 2) Full-Body Transparent-Background PNG Cutouts of ALL 6 REAL RX ROBOTS (boots to antenna!)
-      const prevFog = scene.fog;
-      scene.background = null;
-      scene.fog = null;
-      renderer.setClearColor(0x000000, 0);
-      squadStageDecor.visible = false;
-      meetingStageDecor.visible = false;
-      motes.visible = false;
-      babyBots.forEach((b) => {
-        b.holder.visible = false;
-      });
-      AGENT_ORDER.forEach((id) => {
-        squadRigs[id].disc.visible = false;
+      savedBabies.forEach((s, i) => {
+        const b = babyBots[i];
+        b.holder.visible = s.vis;
+        b.holder.position.set(s.px, s.py, s.pz);
+        b.holder.rotation.y = s.ry;
       });
 
-      renderer.setSize(360, 440, false);
-      const portraitCam = new THREE.PerspectiveCamera(31, 360 / 440, 0.1, 40);
-      portraitCam.position.set(0.48, 0.96, 3.68);
-      portraitCam.lookAt(0, 0.82, 0);
-
-      const agentPortraits: Partial<Record<AgentId, string>> = {};
-      AGENT_ORDER.forEach((targetId) => {
-        AGENT_ORDER.forEach((id) => {
-          const entry = squadRigs[id];
-          entry.holder.visible = id === targetId;
-          if (id === targetId) {
-            entry.holder.position.set(0, 0.04, 0);
-            entry.holder.rotation.y = 0.24;
-          }
-        });
-        renderer.render(scene, portraitCam);
-        try {
-          agentPortraits[targetId] = renderer.domElement.toDataURL('image/png');
-        } catch {
-          // ignore
-        }
-      });
-
-      // Restore positions, visibility, lighting, background, and exact live canvas dimensions
-      const isInitialMeeting = modeRef.current === 'meeting';
-      AGENT_ORDER.forEach((id) => {
-        const entry = squadRigs[id];
-        entry.holder.visible = true;
-        entry.disc.visible = !isInitialMeeting;
-        entry.holder.position.copy(isInitialMeeting ? entry.meetingPos : entry.lineupPos);
-        entry.holder.rotation.y = isInitialMeeting ? entry.meetingRotY : entry.lineupRotY;
-      });
-      meetingStageDecor.visible = isInitialMeeting;
-      squadStageDecor.visible = !isInitialMeeting;
-      motes.visible = true;
-      babyBots.forEach((b) => {
-        b.holder.visible = true;
-      });
-      scene.background = prevBg.clone();
+      squadGroup.visible = prevSquadVis;
+      entranceStageDecor.visible = prevEntranceVis;
+      meetingStageDecor.visible = prevMeetingVis;
+      squadStageDecor.visible = prevLineupVis;
+      officeGroup.visible = prevOfficeVis;
+      campusWrapper.visible = prevCampusVis;
+      motes.visible = prevMotesVis;
+      scene.background = prevBg;
       scene.fog = prevFog;
       renderer.setClearColor(0x181410, 1);
       hemiLight.intensity = prevHemiInt;
@@ -1513,16 +2106,140 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       renderer.setSize(curW, curH, false);
       camera.aspect = curW / curH;
       camera.updateProjectionMatrix();
-
-      onSnapshotsCapturedRef.current({
-        officeUrl,
-        campusUrl,
-        robotsCloseUrl,
-        agentPortraits,
-      });
+      renderer.render(scene, camera);
     };
 
-    captureRealSnapshots();
+    const scheduleStaggeredSnapshots = () => {
+      if (!onSnapshotsCapturedRef.current) return;
+
+      const tasks: Array<() => void> = [
+        // 1) Glass Offices 16:10 snapshot (800x500 — 2.5x faster than 1280x800, crisp on cards)
+        () => {
+          runIsolatedSnapshot(() => {
+            updateRxRobot(officeBotLeft, 2.4, 0.016, 'work');
+            updateRxRobot(officeBotRight, 1.2, 0.016, 'coffee');
+            updateRxRobot(officeBabyBot, 1.8, 0.016, 'idle');
+            renderer.setPixelRatio(1);
+            renderer.setSize(800, 500, false);
+            squadGroup.visible = false;
+            campusWrapper.visible = false;
+            officeGroup.visible = true;
+            scene.background = new THREE.Color(0x1b1713);
+            hemiLight.intensity = 1.55;
+            sunLight.intensity = 2.35;
+            renderer.toneMappingExposure = 1.28;
+            snapCam.position.set(0.6, 5.4, 8.6);
+            snapCam.lookAt(0, 0.65, -0.6);
+            renderer.render(scene, snapCam);
+            capturedState.officeUrl = renderer.domElement.toDataURL('image/jpeg', 0.86);
+          });
+          emitSnapshots();
+        },
+        // 2) Single-Row 6 Robots 16:10 snapshot
+        () => {
+          runIsolatedSnapshot(() => {
+            renderer.setPixelRatio(1);
+            renderer.setSize(800, 500, false);
+            officeGroup.visible = false;
+            campusWrapper.visible = false;
+            squadGroup.visible = true;
+            entranceStageDecor.visible = false;
+            meetingStageDecor.visible = false;
+            squadStageDecor.visible = true;
+            AGENT_ORDER.forEach((id) => {
+              const entry = squadRigs[id];
+              entry.holder.visible = true;
+              entry.disc.visible = true;
+              entry.holder.position.copy(entry.lineupPos);
+              entry.holder.rotation.y = entry.lineupRotY;
+            });
+            babyBots.forEach((b, i) => {
+              b.holder.visible = true;
+              const a = i * ((Math.PI * 2) / 3) + 0.4;
+              const bx = 3.95 + Math.cos(a) * 0.44;
+              const bz = 2.05 + Math.sin(a) * 0.44;
+              b.holder.position.set(bx, 0.04, bz);
+              b.holder.rotation.y = Math.atan2(3.95 - bx, 2.05 - bz);
+            });
+            scene.background = new THREE.Color(0x1b1611);
+            hemiLight.intensity = 1.48;
+            sunLight.intensity = 2.28;
+            renderer.toneMappingExposure = 1.24;
+            snapCam.position.set(0, 2.25, 9.15);
+            snapCam.lookAt(0, 0.94, 0.05);
+            renderer.render(scene, snapCam);
+            capturedState.robotsCloseUrl = renderer.domElement.toDataURL('image/jpeg', 0.86);
+          });
+          emitSnapshots();
+        },
+        // 3..8) 6 Individual Transparent Full-Body Robot Portraits (1 per tick!)
+        ...AGENT_ORDER.map((targetId, idx) => () => {
+          runIsolatedSnapshot(() => {
+            scene.background = null;
+            scene.fog = null;
+            renderer.setClearColor(0x000000, 0);
+            renderer.setPixelRatio(1);
+            renderer.setSize(260, 320, false);
+            officeGroup.visible = false;
+            campusWrapper.visible = false;
+            squadGroup.visible = true;
+            entranceStageDecor.visible = false;
+            squadStageDecor.visible = false;
+            meetingStageDecor.visible = false;
+            motes.visible = false;
+            babyBots.forEach((b) => {
+              b.holder.visible = false;
+            });
+            AGENT_ORDER.forEach((id) => {
+              const entry = squadRigs[id];
+              entry.disc.visible = false;
+              entry.holder.visible = id === targetId;
+              if (id === targetId) {
+                entry.holder.position.set(0, 0.04, 0);
+                entry.holder.rotation.y = 0.24;
+                updateRxRobot(entry.rig, 2.2 + idx * 0.4, 0.016, idx % 2 === 0 ? 'work' : 'idle');
+              }
+            });
+            hemiLight.intensity = 1.48;
+            sunLight.intensity = 2.28;
+            renderer.toneMappingExposure = 1.24;
+            renderer.render(scene, portraitCam);
+            capturedState.agentPortraits[targetId] = renderer.domElement.toDataURL('image/png');
+          });
+          if (idx === AGENT_ORDER.length - 1) {
+            seedRobotPortraits(innerCoreMode, capturedState.agentPortraits);
+          }
+          emitSnapshots();
+        }),
+        // 9) Lazy-built Northern Campus & Golden Drone snapshot (built only after entrance is underway!)
+        () => {
+          runIsolatedSnapshot(() => {
+            const deck = ensureExpansionDeck();
+            renderer.setPixelRatio(1);
+            renderer.setSize(800, 500, false);
+            squadGroup.visible = false;
+            officeGroup.visible = false;
+            campusWrapper.visible = true;
+            scene.background = new THREE.Color(0x1a2230);
+            hemiLight.intensity = 1.85;
+            sunLight.intensity = 2.65;
+            renderer.toneMappingExposure = 1.35;
+            deck.update(campusExpansion, 3.8, 0.016, false, Date.now(), true);
+            snapCam.position.set(13.8, 10.6, 17.8);
+            snapCam.lookAt(0.2, 1.6, -0.4);
+            renderer.render(scene, snapCam);
+            capturedState.campusUrl = renderer.domElement.toDataURL('image/jpeg', 0.86);
+          });
+          emitSnapshots();
+        },
+      ];
+
+      tasks.forEach((task, index) => {
+        const delay = index === tasks.length - 1 ? 1850 : 380 + index * 135;
+        const tid = window.setTimeout(task, delay);
+        snapTimers.push(tid);
+      });
+    };
 
     // =========================================================================
     // RESIZE OBSERVER & ZERO-ALLOCATION 60 FPS ANIMATION LOOP
@@ -1545,16 +2262,21 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     resizeObserver.observe(container);
 
     const smoothParallax = new THREE.Vector2(0, 0);
-    const goalCamPos = new THREE.Vector3(0, 2.75, 7.65);
-    const goalLookAt = new THREE.Vector3(0, 1.02, -0.35);
-    const currentLookAt = new THREE.Vector3(0, 1.02, -0.35);
+
+    if (modeRef.current === 'entrance') {
+      resetEntranceSequence();
+    }
 
     let rafId = 0;
-    let disposed = false;
     let lastTime = performance.now();
     let elapsed = 0;
 
     let lastRenderAt = 0;
+    const easeOutCubic = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+    const easeInOutCubic = (x: number) => {
+      const tNorm = Math.min(1, Math.max(0, x));
+      return tNorm < 0.5 ? 4 * tNorm * tNorm * tNorm : 1 - Math.pow(-2 * tNorm + 2, 3) / 2;
+    };
 
     const animate = (now: number) => {
       if (disposed) return;
@@ -1579,19 +2301,238 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       smoothParallax.x += (targetParallax.x - smoothParallax.x) * k;
       smoothParallax.y += (targetParallax.y - smoothParallax.y) * k;
 
-      squadGroup.visible = curMode === 'meeting' || curMode === 'squad' || curMode === 'spotlight';
+      squadGroup.visible =
+        curMode === 'entrance' || curMode === 'meeting' || curMode === 'squad' || curMode === 'spotlight';
+      entranceStageDecor.visible = curMode === 'entrance';
       meetingStageDecor.visible = curMode === 'meeting';
       squadStageDecor.visible = curMode === 'squad' || curMode === 'spotlight';
       officeGroup.visible = curMode === 'office';
       campusWrapper.visible = curMode === 'campus';
 
-      // Smoothly balance studio lighting across scenes
-      const targetHemi =
-        curMode === 'campus' ? 1.75 : curMode === 'office' ? 1.48 : curMode === 'meeting' ? 1.32 : 1.2;
-      const targetSun =
-        curMode === 'campus' ? 2.55 : curMode === 'office' ? 2.25 : curMode === 'meeting' ? 2.08 : 1.98;
-      hemiLight.intensity += (targetHemi - hemiLight.intensity) * k;
-      sunLight.intensity += (targetSun - sunLight.intensity) * k;
+      if (curMode === 'entrance') {
+        entranceElapsed += dt;
+        const et = entranceElapsed;
+
+        const lerpAngleShort = (cur: number, target: number, factor: number) => {
+          let diff = target - cur;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          return cur + diff * factor;
+        };
+
+        // 1) Sliding Glass & Brass Portal Doors glide smoothly open (0.2s -> 1.3s)
+        const doorOpen = easeInOutCubic((et - 0.2) / 1.1);
+        const doorOffset = 0.65 + doorOpen * 1.18;
+        entranceDoorL.position.x = -doorOffset;
+        entranceDoorR.position.x = doorOffset;
+
+        // Studio lighting warms dramatically from intimate portal spotlight to full warm gold studio
+        const revealWarmth = easeOutCubic((et - 1.0) / 2.1);
+        const targetHemiEnt = 0.88 + revealWarmth * 0.54;
+        const targetSunEnt = 1.38 + revealWarmth * 0.88;
+        hemiLight.intensity += (targetHemiEnt - hemiLight.intensity) * k;
+        sunLight.intensity += (targetSunEnt - sunLight.intensity) * k;
+
+        portalBeaconMat.opacity = 0.35 + doorOpen * 0.55 + Math.sin(elapsed * 3.2) * 0.08;
+        alcoveHaloMat.opacity = 0.26 - revealWarmth * 0.12 + Math.sin(elapsed * 2.4) * 0.04;
+        hexFloorRingMat.opacity = et > 2.6 ? 0.36 + Math.sin(elapsed * 2.4) * 0.1 : 0.14 + revealWarmth * 0.14;
+
+        // 2) Solo Hero Robot (RXDEV1 / scout):
+        //    0.70s -> 2.65s: strides through portal down runway straight to the hexagonal center core
+        //    2.65s -> 3.65s: greets all 5 teammates with 360° Voxel Vortex
+        //    3.65s -> 5.65s: walks cleanly AROUND the front & outer side of its desk (ZERO desk clipping!)
+        //    > 5.65s: sits down in its swivel chair facing its computer monitor just like the other 5!
+        const scout = squadRigs.scout;
+        const scoutSlot = ENTRANCE_HEX_SLOTS.scout;
+        scout.holder.visible = true;
+        scout.disc.visible = false;
+
+        const walkInProgress = easeInOutCubic((et - 0.7) / 1.95);
+        const heroRunwayZ = -5.28 + walkInProgress * (entranceCenterPos.z - -5.28);
+        let scoutPose: RobotPose = 'work';
+
+        if (et < 2.65) {
+          scout.holder.position.set(0, 0.04, heroRunwayZ);
+          scout.holder.rotation.y = et > 0.7 && et < 2.55 ? Math.sin(et * 4.8) * 0.04 : 0;
+          scoutPose = et < 0.7 ? 'idle' : 'walk';
+        } else if (et < 3.65) {
+          scout.holder.position.lerp(entranceCenterPos, k);
+          const greetYaw = Math.sin((et - 2.65) * 3.2) * 0.22;
+          scout.holder.rotation.y = lerpAngleShort(scout.holder.rotation.y, greetYaw, k);
+          scoutPose = 'overdrive';
+        } else if (et < 5.75) {
+          // Smooth cubic Bezier path AROUND the front-outer perimeter of RXDEV1's desk (1.0m+ clearance!)
+          const u = easeInOutCubic((et - 3.65) / 2.0);
+          const om = 1 - u;
+          const p0x = 0.0;
+          const p0z = 0.02;
+          const p1x = 0.42;
+          const p1z = 2.95;
+          const p2x = 3.45;
+          const p2z = 2.95;
+          const p3x = scoutSlot.robotPos.x;
+          const p3z = scoutSlot.robotPos.z;
+
+          const sx =
+            om * om * om * p0x +
+            3 * om * om * u * p1x +
+            3 * om * u * u * p2x +
+            u * u * u * p3x;
+          const sz =
+            om * om * om * p0z +
+            3 * om * om * u * p1z +
+            3 * om * u * u * p2z +
+            u * u * u * p3z;
+
+          // Analytic Bezier tangent so RXDEV1 always faces along its walking curve
+          const tx =
+            3 * om * om * (p1x - p0x) +
+            6 * om * u * (p2x - p1x) +
+            3 * u * u * (p3x - p2x);
+          const tz =
+            3 * om * om * (p1z - p0z) +
+            6 * om * u * (p2z - p1z) +
+            3 * u * u * (p3z - p2z);
+          const walkYaw = Math.atan2(tx, tz);
+
+          const seatDrop = easeInOutCubic((u - 0.84) / 0.16);
+          scout.holder.position.set(sx, 0.04 - seatDrop * 0.02, sz);
+          const desiredYaw = u > 0.82 ? scoutSlot.workRotY : walkYaw;
+          scout.holder.rotation.y = lerpAngleShort(scout.holder.rotation.y, desiredYaw, Math.min(1, dt * 8.5));
+          scoutPose = u < 0.9 ? 'walk' : 'work';
+        } else {
+          scout.holder.position.lerp(scoutSlot.robotPos, k);
+          const seatedYaw = scoutSlot.workRotY + smoothParallax.x * 0.08;
+          scout.holder.rotation.y = lerpAngleShort(scout.holder.rotation.y, seatedYaw, k);
+          scoutPose = 'work';
+        }
+        updateRxRobot(scout.rig, elapsed, dt, scoutPose);
+
+        // Pulse RXDEV1's 6th PC monitor while waiting, then power up fully once RXDEV1 sits down!
+        const scoutDeskMat = hexDeskGlowMats.scout;
+        if (scoutDeskMat) {
+          scoutDeskMat.opacity = et > 5.45 ? 0.9 : 0.28 + Math.sin(elapsed * 4.2) * 0.15;
+        }
+        scoutDeskBeaconMat.opacity = et > 5.55 ? 0.12 : 0.38 + Math.sin(elapsed * 4.6) * 0.22;
+
+        // Sequential emerald runway strips sweep forward underneath RXDEV1's footsteps
+        for (let i = 0; i < runwayStrips.length; i++) {
+          const stripZ = -4.42 + i * 1.0;
+          const dist = Math.abs(heroRunwayZ - stripZ);
+          const passed = heroRunwayZ >= stripZ - 0.25;
+          const peak = et < 3.0 ? Math.max(0, 1 - dist / 1.15) : 0;
+          const baseGlow = et > 2.8 ? 0.24 + Math.sin(elapsed * 2.5 - i * 0.55) * 0.08 : passed ? 0.32 : 0.08;
+          runwayStrips[i].opacity = Math.min(0.95, baseGlow + peak * 0.65);
+        }
+        centerWelcomeRingMat.opacity =
+          et > 2.5 && et < 3.85
+            ? 0.62 + Math.sin(elapsed * 4.5) * 0.18
+            : 0.22 + Math.sin(elapsed * 2.2) * 0.06;
+
+        // 3) Trigger WAU Hero Voxel Vortex + Clockwise Hexagonal Team Welcome Wave!
+        if (!entranceHeroBurstDone && et >= 2.65) {
+          entranceHeroBurstDone = true;
+          triggerRobotTap(scout.rig, 'vortex');
+        }
+        if (!entranceTeamWaveDone && et >= 2.9) {
+          entranceTeamWaveDone = true;
+          ENTRANCE_GREET_ORDER.forEach((id, idx) => {
+            const tid = window.setTimeout(() => {
+              if (!disposed && modeRef.current === 'entrance') {
+                triggerRobotTap(squadRigs[id].rig, 'vortex');
+              }
+            }, idx * 120);
+            waveTimers.push(tid);
+          });
+        }
+
+        // 4) All 5 teammates seated at their hexagonal computers — 100% visible at all times!
+        const workTurn = easeInOutCubic((et - 2.3) / 1.2);
+        ENTRANCE_GREET_ORDER.forEach((id, idx) => {
+          const slot = ENTRANCE_HEX_SLOTS[id];
+          const entry = squadRigs[id];
+          entry.holder.visible = true;
+          entry.disc.visible = false;
+          entry.holder.position.lerp(slot.robotPos, k);
+          const baseYaw = lerpAngleShort(slot.watchPortalRotY, slot.workRotY, workTurn);
+          entry.holder.rotation.y = lerpAngleShort(
+            entry.holder.rotation.y,
+            baseYaw + smoothParallax.x * 0.08,
+            k
+          );
+          const teammatePose: RobotPose =
+            et >= 2.85 && et <= 4.15 ? 'overdrive' : idx % 3 === 0 ? 'coffee' : 'work';
+          updateRxRobot(entry.rig, elapsed + idx * 0.35, dt, teammatePose);
+        });
+
+        // 5) Mini voxel robots play calmly together in their cozy front-left side corner (never roaming across the studio!)
+        const tossPhase = (elapsed * 0.48) % 3;
+        const fromIdx = Math.floor(tossPhase) % 3;
+        const toIdx = (fromIdx + 1) % 3;
+        const tossU = tossPhase - Math.floor(tossPhase);
+        const tossSmooth = easeInOutCubic(tossU);
+
+        babyBots.forEach((b, i) => {
+          b.holder.visible = true;
+          const seatAngle = b.phase + Math.sin(elapsed * 0.55 + i * 2.1) * 0.08;
+          const tx = playCornerCenter.x + Math.cos(seatAngle) * 0.56;
+          const tz = playCornerCenter.z + Math.sin(seatAngle) * 0.56;
+          b.curX += (tx - b.curX) * k;
+          b.curZ += (tz - b.curZ) * k;
+
+          // Face gently inward toward their shared toy cube & teammates in the side corner
+          const lookInYaw =
+            Math.atan2(playCornerCenter.x - b.curX, playCornerCenter.z - b.curZ) +
+            Math.sin(elapsed * 1.15 + i * 1.9) * 0.16;
+          b.curYaw = lerpAngleShort(b.curYaw, lookInYaw, Math.min(1, dt * 6));
+
+          b.holder.position.set(b.curX, 0.064, b.curZ);
+          b.holder.rotation.y = b.curYaw;
+          const babyPose: RobotPose =
+            et >= 2.95 && et <= 4.1
+              ? 'overdrive'
+              : i === fromIdx || i === toIdx
+                ? 'work'
+                : 'idle';
+          updateRxRobot(b.rig, elapsed * 0.85 + i * 1.1, dt, babyPose);
+        });
+
+        // Gently arc the mini glowing voxel toy cube between the 3 mini robots inside their play mat
+        const fromBot = babyBots[fromIdx];
+        const toBot = babyBots[toIdx];
+        if (fromBot && toBot) {
+          const ox = fromBot.curX + (toBot.curX - fromBot.curX) * tossSmooth;
+          const oz = fromBot.curZ + (toBot.curZ - fromBot.curZ) * tossSmooth;
+          const arcY = 0.44 + Math.sin(tossU * Math.PI) * 0.24;
+          playToyOrb.position.set(
+            playCornerCenter.x + (ox - playCornerCenter.x) * 0.58,
+            arcY,
+            playCornerCenter.z + (oz - playCornerCenter.z) * 0.58
+          );
+          playToyOrb.rotation.y = elapsed * 1.8;
+          playToyOrb.rotation.x = elapsed * 1.2;
+        }
+
+        // 6) Elevated Architectural Hero Camera Sweep (portal close-up -> full hexagonal studio room reveal!)
+        const camPull = easeInOutCubic((et - 0.6) / 2.6);
+        const cx = 0.45 * (1 - camPull) + Math.sin(camPull * Math.PI) * 0.72 + smoothParallax.x * (0.2 + camPull * 0.95);
+        const cy = 1.62 + camPull * (4.55 - 1.62) - smoothParallax.y * (0.12 + camPull * 0.32);
+        const cz = -1.65 + camPull * (10.75 - -1.65) + Math.abs(smoothParallax.x) * 0.25 * camPull;
+        goalCamPos.set(cx, cy, cz);
+
+        const lx = smoothParallax.x * (0.1 + camPull * 0.24);
+        const ly = 1.04 + camPull * (0.72 - 1.04);
+        const lz = -5.05 + camPull * (-0.22 - -5.05);
+        goalLookAt.set(lx, ly, lz);
+      } else {
+        // Smoothly balance studio lighting across non-entrance scenes
+        const targetHemi =
+          curMode === 'campus' ? 1.75 : curMode === 'office' ? 1.48 : curMode === 'meeting' ? 1.32 : 1.2;
+        const targetSun =
+          curMode === 'campus' ? 2.55 : curMode === 'office' ? 2.25 : curMode === 'meeting' ? 2.08 : 1.98;
+        hemiLight.intensity += (targetHemi - hemiLight.intensity) * k;
+        sunLight.intensity += (targetSun - sunLight.intensity) * k;
+      }
 
       if (curMode === 'meeting') {
         goalCamPos.set(
@@ -1631,32 +2572,26 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
         holoRingA.rotation.z = elapsed * 0.72;
         holoRingB.rotation.z = -elapsed * 0.54;
 
-        // One nimble Baby Voxel Robot glides smoothly along the open front aisle (zero clipping with table/chairs!)
+        // Mini voxel robots play quietly together in the front-left corner of the boardroom (off to the side!)
+        const meetCornerX = -4.65;
+        const meetCornerZ = 2.35;
         babyBots.forEach((b, i) => {
-          if (i !== 0) {
-            b.holder.visible = false;
-            return;
-          }
           b.holder.visible = true;
-          const sweep = Math.sin(elapsed * 0.42);
-          const tx = sweep * 3.2;
-          const tz = 2.15 + Math.cos(elapsed * 0.84) * 0.18;
-          const prevX = b.curX;
-          const prevZ = b.curZ;
+          const seatAng = b.phase + Math.sin(elapsed * 0.5 + i * 2.0) * 0.08;
+          const tx = meetCornerX + Math.cos(seatAng) * 0.48;
+          const tz = meetCornerZ + Math.sin(seatAng) * 0.48;
           b.curX += (tx - b.curX) * k;
           b.curZ += (tz - b.curZ) * k;
-          const mvX = b.curX - prevX;
-          const mvZ = b.curZ - prevZ;
-          if (mvX * mvX + mvZ * mvZ > 0.00001) {
-            const targetYaw = Math.atan2(mvX, mvZ);
-            let diff = targetYaw - b.curYaw;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            b.curYaw += diff * Math.min(1, dt * 8);
-          }
+          const targetYaw =
+            Math.atan2(meetCornerX - b.curX, meetCornerZ - b.curZ) +
+            Math.sin(elapsed * 1.1 + i * 1.7) * 0.15;
+          let diff = targetYaw - b.curYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          b.curYaw += diff * Math.min(1, dt * 6);
           b.holder.position.set(b.curX, 0.065, b.curZ);
           b.holder.rotation.y = b.curYaw;
-          updateRxRobot(b.rig, elapsed, dt, 'walk');
+          updateRxRobot(b.rig, elapsed * 0.85 + i, dt, i === 0 ? 'work' : 'idle');
         });
       } else if (curMode === 'squad') {
         goalCamPos.set(
@@ -1677,61 +2612,26 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
           updateRxRobot(entry.rig, elapsed, dt, pose);
         });
 
-        // Animate 3 adorable real Baby Voxel Robots patrolling strictly in front with solid hardware collision avoidance!
-        const BIG_ROBOT_MIN_DIST = 1.38;
-        const BABY_MIN_DIST = 0.72;
+        // Mini voxel robots play calmly together in a side corner on the front-right of the gallery stage
+        const squadCornerX = 3.95;
+        const squadCornerZ = 2.15;
         babyBots.forEach((b, i) => {
           b.holder.visible = true;
-          const ang = elapsed * 0.42 + b.phase;
-          let tx = Math.sin(ang) * 4.1;
-          let tz = Math.cos(ang) * 0.65 + 2.25;
-
-          // Keep strictly clear of all 6 big solid-hardware RX robots
-          for (let j = 0; j < AGENT_ORDER.length; j++) {
-            const bigPos = squadRigs[AGENT_ORDER[j]].holder.position;
-            const dx = tx - bigPos.x;
-            const dz = tz - bigPos.z;
-            const distSq = dx * dx + dz * dz;
-            if (distSq < BIG_ROBOT_MIN_DIST * BIG_ROBOT_MIN_DIST) {
-              const dist = Math.sqrt(distSq) || 0.001;
-              const push = BIG_ROBOT_MIN_DIST - dist;
-              tx += (dx / dist) * push;
-              tz += (dz / dist) * push;
-            }
-          }
-
-          // Keep baby robots separated from each other
-          for (let j = 0; j < babyBots.length; j++) {
-            if (j === i) continue;
-            const other = babyBots[j];
-            const dx = tx - other.curX;
-            const dz = tz - other.curZ;
-            const distSq = dx * dx + dz * dz;
-            if (distSq < BABY_MIN_DIST * BABY_MIN_DIST) {
-              const dist = Math.sqrt(distSq) || 0.001;
-              const push = (BABY_MIN_DIST - dist) * 0.5;
-              tx += (dx / dist) * push;
-              tz += (dz / dist) * push;
-            }
-          }
-
-          const prevX = b.curX;
-          const prevZ = b.curZ;
+          const seatAng = b.phase + Math.sin(elapsed * 0.55 + i * 2.1) * 0.08;
+          const tx = squadCornerX + Math.cos(seatAng) * 0.48;
+          const tz = squadCornerZ + Math.sin(seatAng) * 0.48;
           b.curX += (tx - b.curX) * k;
           b.curZ += (tz - b.curZ) * k;
-          const mvX = b.curX - prevX;
-          const mvZ = b.curZ - prevZ;
-          if (mvX * mvX + mvZ * mvZ > 0.00001) {
-            const targetYaw = Math.atan2(mvX, mvZ);
-            let diff = targetYaw - b.curYaw;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            b.curYaw += diff * Math.min(1, dt * 8);
-          }
-
+          const targetYaw =
+            Math.atan2(squadCornerX - b.curX, squadCornerZ - b.curZ) +
+            Math.sin(elapsed * 1.1 + i * 1.8) * 0.16;
+          let diff = targetYaw - b.curYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          b.curYaw += diff * Math.min(1, dt * 6);
           b.holder.position.set(b.curX, 0.04, b.curZ);
           b.holder.rotation.y = b.curYaw;
-          updateRxRobot(b.rig, elapsed + i, dt, 'walk');
+          updateRxRobot(b.rig, elapsed * 0.85 + i, dt, i === 1 ? 'work' : 'idle');
         });
       } else if (curMode === 'office') {
         goalCamPos.set(
@@ -1744,12 +2644,10 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
         updateRxRobot(officeBotLeft, elapsed, dt, 'work');
         updateRxRobot(officeBotRight, elapsed + 1.2, dt, 'coffee');
 
-        // Baby voxel robot patrols back & forth through the open North sliding glass doorway!
-        const walkT = Math.sin(elapsed * 0.65);
-        const zPos = -2.3 + walkT * 1.65;
-        officeBabyHolder.position.set(0, 0.08, zPos);
-        officeBabyHolder.rotation.y = Math.cos(elapsed * 0.65) >= 0 ? 0 : Math.PI;
-        updateRxRobot(officeBabyBot, elapsed, dt, 'walk');
+        // Baby voxel robot plays calmly in the front-left sofa lounge corner instead of roaming the hallway
+        officeBabyHolder.position.set(-3.75, 0.08, 1.05);
+        officeBabyHolder.rotation.y = 0.58 + Math.sin(elapsed * 0.9) * 0.22;
+        updateRxRobot(officeBabyBot, elapsed * 0.85, dt, 'idle');
       } else if (curMode === 'spotlight') {
         goalCamPos.set(smoothParallax.x * 0.85, 1.72 - smoothParallax.y * 0.25, 3.55);
         goalLookAt.set(0, 0.92, 0);
@@ -1770,7 +2668,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
         babyBots.forEach((b) => {
           b.holder.visible = false;
         });
-      } else {
+      } else if (curMode === 'campus') {
         const orbitAngle = Math.sin(elapsed * 0.16) * 0.34 + smoothParallax.x * 0.22;
         goalCamPos.set(
           Math.sin(orbitAngle) * 23.5,
@@ -1778,7 +2676,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
           Math.cos(orbitAngle) * 20.5
         );
         goalLookAt.set(0, 1.8, -0.6);
-        expansionDeck.update(campusExpansion, elapsed, dt, false, now, true);
+        ensureExpansionDeck().update(campusExpansion, elapsed, dt, false, now, true);
       }
 
       camera.position.lerp(goalCamPos, k);
@@ -1792,13 +2690,31 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       rafId = window.requestAnimationFrame(animate);
     };
 
+    const syncWelcomeRobotAppearances = () => {
+      AGENT_ORDER.forEach((id) => {
+        setRobotStudioAppearance(squadRigs[id].rig, getSavedRobotAppearance(id));
+      });
+      babyBots.forEach((b) => {
+        setRobotStudioAppearance(b.rig, getSavedRobotAppearance(b.rig.agentId));
+      });
+      setRobotStudioAppearance(officeBotLeft, getSavedRobotAppearance(officeBotLeft.agentId));
+      setRobotStudioAppearance(officeBotRight, getSavedRobotAppearance(officeBotRight.agentId));
+      setRobotStudioAppearance(officeBabyBot, getSavedRobotAppearance(officeBabyBot.agentId));
+      expansionDeck?.refreshAppearances();
+    };
+    const unsubscribeWelcomeAppearances = subscribeRobotAppearances(syncWelcomeRobotAppearances);
+
+    // Start live 60 FPS entrance immediately, then stagger background card & portrait captures!
     rafId = window.requestAnimationFrame(animate);
+    scheduleStaggeredSnapshots();
 
     return () => {
       disposed = true;
+      unsubscribeWelcomeAppearances();
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(bannerTimerRef.current);
       waveTimers.forEach((tid) => window.clearTimeout(tid));
+      snapTimers.forEach((tid) => window.clearTimeout(tid));
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -1809,7 +2725,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
       disposeRxRobot(officeBotLeft);
       disposeRxRobot(officeBotRight);
       disposeRxRobot(officeBabyBot);
-      expansionDeck.dispose();
+      expansionDeck?.dispose();
       geomCache.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
@@ -1833,6 +2749,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
         <div className="flex items-center gap-1 p-1 rounded-lg bg-[#110E0B] border border-amber-100/10 overflow-x-auto no-scrollbar">
           {(
             [
+              { id: 'entrance', sl: 'Vstop v Studio', en: 'Studio Entrance' },
               { id: 'meeting', sl: 'Konferenčna soba', en: 'Boardroom Meeting' },
               { id: 'squad', sl: 'V isti vrsti', en: 'Single Row' },
               { id: 'office', sl: 'Steklene Pisarne', en: 'Glass Offices' },
@@ -1859,7 +2776,21 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {(mode === 'meeting' || mode === 'squad' || mode === 'spotlight') && (
+          {mode === 'entrance' && (
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                replayEntranceRef.current?.();
+                onReplayEntrance?.();
+              }}
+              className="min-h-[34px] px-3.5 py-1.5 rounded-lg border border-emerald-400/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+              <span>{isSl ? 'Ponovi uvod' : 'Replay Intro'}</span>
+            </button>
+          )}
+          {(mode === 'entrance' || mode === 'meeting' || mode === 'squad' || mode === 'spotlight') && (
             <button
               type="button"
               onClick={() => {
@@ -1888,36 +2819,41 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
           aria-hidden="true"
         />
 
-        {bannerAgentInfo && (mode === 'meeting' || mode === 'squad' || mode === 'spotlight') && (
-          <div className="pointer-events-none absolute top-4 left-4 right-4 sm:right-auto max-w-md rounded-xl bg-[#18130F]/95 border border-amber-200/20 px-4 py-2.5">
-            <div className="text-xs font-mono text-amber-300">
-              {isSl ? '360° Voxel Vortex aktiviran' : '360° Voxel Vortex triggered'}
+        {bannerAgentInfo &&
+          (mode === 'entrance' || mode === 'meeting' || mode === 'squad' || mode === 'spotlight') && (
+            <div className="pointer-events-none absolute top-4 left-4 right-4 sm:right-auto max-w-md rounded-xl bg-[#18130F]/95 border border-amber-200/20 px-4 py-2.5">
+              <div className="text-xs font-mono text-amber-300">
+                {isSl ? '360° Voxel Vortex aktiviran' : '360° Voxel Vortex triggered'}
+              </div>
+              <div className="text-sm font-semibold text-[#FAF6EF] mt-0.5">
+                {bannerAgentInfo.name} · <span className="text-stone-300 font-normal">{bannerAgentInfo.role}</span>
+              </div>
             </div>
-            <div className="text-sm font-semibold text-[#FAF6EF] mt-0.5">
-              {bannerAgentInfo.name} · <span className="text-stone-300 font-normal">{bannerAgentInfo.role}</span>
-            </div>
-          </div>
-        )}
+          )}
 
         <div className="absolute bottom-3.5 left-4 right-4 flex flex-wrap items-end justify-between gap-3">
           <p className="text-xs sm:text-sm text-stone-200 font-medium">
-            {mode === 'meeting'
+            {mode === 'entrance'
               ? isSl
-                ? 'Vseh 6 RX robotkov na strateškem sestanku v konferenčni sobi — klikni kateregakoli za 360° Voxel Vortex.'
-                : 'All 6 RX robots at a live boardroom strategy meeting — click any robot for a 360° Voxel Vortex.'
-              : mode === 'squad'
+                ? 'RXDEV1 vstopa v šestkotni 3D studio do svoje mize — vseh 6 robotkov je pregledno vidnih (klikni za 360° Voxel Vortex).'
+                : 'RXDEV1 enters the 6-desk hexagonal 3D studio to take its workstation — all 6 robots clearly visible (click for 360° Voxel Vortex).'
+              : mode === 'meeting'
                 ? isSl
-                  ? 'Vseh 6 RX robotkov poravnanih v isti vrsti (z baby robotki spredaj) — klikni za 360° Voxel Vortex.'
-                  : 'All 6 RX robots lined up side-by-side in a single row — click any robot for a 360° Voxel Vortex.'
-                : mode === 'office'
+                  ? 'Vseh 6 RX robotkov na strateškem sestanku v konferenčni sobi — klikni kateregakoli za 360° Voxel Vortex.'
+                  : 'All 6 RX robots at a live boardroom strategy meeting — click any robot for a 360° Voxel Vortex.'
+                : mode === 'squad'
                   ? isSl
-                    ? 'Resnični 3D pisarni z odprtimi drsnimi vrati, monitorji in baby robotkom na prehodu (klikni za Vortex).'
-                    : 'Real 3D glass offices with open sliding doors, live screens, and a patrolling baby robot (click for Vortex).'
-                  : mode === 'campus'
+                    ? 'Vseh 6 RX robotkov poravnanih v isti vrsti (z baby robotki spredaj) — klikni za 360° Voxel Vortex.'
+                    : 'All 6 RX robots lined up side-by-side in a single row — click any robot for a 360° Voxel Vortex.'
+                  : mode === 'office'
                     ? isSl
-                      ? 'Resnični 3D severni kampus: nebotičnik, tovarna z baby robotki, podatkovni center in Zlati dron.'
-                      : 'Real 3D Northern Campus: skyscraper, baby-robot factory, data park, and Golden Drone.'
-                    : `${t.agents[spotlightAgent].name} — ${t.agents[spotlightAgent].role}`}
+                      ? 'Resnični 3D pisarni z odprtimi drsnimi vrati, monitorji in baby robotkom na prehodu (klikni za Vortex).'
+                      : 'Real 3D glass offices with open sliding doors, live screens, and a patrolling baby robot (click for Vortex).'
+                    : mode === 'campus'
+                      ? isSl
+                        ? 'Resnični 3D severni kampus: nebotičnik, tovarna z baby robotki, podatkovni center in Zlati dron.'
+                        : 'Real 3D Northern Campus: skyscraper, baby-robot factory, data park, and Golden Drone.'
+                      : `${t.agents[spotlightAgent].name} — ${t.agents[spotlightAgent].role}`}
           </p>
 
           {mode === 'spotlight' && (

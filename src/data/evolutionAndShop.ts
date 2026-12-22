@@ -30,8 +30,8 @@ export const EVOLUTION_MILESTONES: EvolutionMilestone[] = [
     titleEn: 'Starter',
     badgeSl: 'OSNOVNI',
     badgeEn: 'STARTER',
-    perkSl: 'Osnovno delo v pisarni in zbiranje RX kovancev.',
-    perkEn: 'Standard office workflow and RX coin generation.',
+    perkSl: 'Osnovno delo v pisarni in majnanje mRX.',
+    perkEn: 'Standard office workflow and mRX mining.',
     visualSl: 'Standardna postaja',
     visualEn: 'Standard workstation',
     color: '#94A3B8',
@@ -39,13 +39,13 @@ export const EVOLUTION_MILESTONES: EvolutionMilestone[] = [
   {
     id: 'mk2',
     minLevel: 10,
-    multiplier: 1.5,
+    multiplier: 1.25,
     titleSl: 'Napredni',
     titleEn: 'Pro',
     badgeSl: 'NAPREDNI',
     badgeEn: 'PRO',
-    perkSl: '+50 % osnovne hitrosti, 2× več obdelanih idej in napredni predlogi.',
-    perkEn: '+50% base speed, 2× idea throughput and advanced proposals.',
+    perkSl: '+25 % osnovne hitrosti majnanja in napredni predlogi.',
+    perkEn: '+25% base mining speed and advanced proposals.',
     visualSl: 'Dodaten zaslon/holo na mizi & živahnejša animacija',
     visualEn: 'Extra holo screen on desk & livelier animation',
     color: '#38BDF8',
@@ -53,13 +53,13 @@ export const EVOLUTION_MILESTONES: EvolutionMilestone[] = [
   {
     id: 'mk3',
     minLevel: 25,
-    multiplier: 2,
+    multiplier: 1.6,
     titleSl: 'Mojster',
     titleEn: 'Master',
     badgeSl: 'MOJSTER',
     badgeEn: 'MASTER',
-    perkSl: '×2 trajna produktivnost + sinergija (+25 %) s sosednjim robotkom.',
-    perkEn: '×2 permanent output + neighbor robot synergy (+25%).',
+    perkSl: '+60 % produktivnost + sinergija (+25 %) s sosednjim robotkom.',
+    perkEn: '+60% permanent output + neighbor robot synergy (+25%).',
     visualSl: 'Svetleči energijski obroč & pametnejši dialogi',
     visualEn: 'Glowing energy halo & smarter dialogue',
     color: '#A855F7',
@@ -67,13 +67,13 @@ export const EVOLUTION_MILESTONES: EvolutionMilestone[] = [
   {
     id: 'mk4',
     minLevel: 50,
-    multiplier: 4,
+    multiplier: 2.2,
     titleSl: 'Elita',
     titleEn: 'Elite',
     badgeSl: 'ELITA',
     badgeEn: 'ELITE',
-    perkSl: '×4 produktivnost, avtomatizira rutino in prepolovi čas priprave predlogov.',
-    perkEn: '×4 productivity, automates routine tasks & halves proposal prep time.',
+    perkSl: '×2.2 produktivnost, avtomatizira rutino in pospeši predloge.',
+    perkEn: '×2.2 productivity, automates routine tasks & speeds proposals.',
     visualSl: 'Premium kovinski/neonski detajli na 3D modelu',
     visualEn: 'Premium metallic & neon accents on 3D model',
     color: '#F97316',
@@ -81,13 +81,13 @@ export const EVOLUTION_MILESTONES: EvolutionMilestone[] = [
   {
     id: 'apex',
     minLevel: 100,
-    multiplier: 10,
+    multiplier: 3.2,
     titleSl: 'Legenda',
     titleEn: 'Legend',
     badgeSl: 'LEGENDA',
     badgeEn: 'LEGEND',
-    perkSl: '×10 produktivnost + globalni +15 % bonus celotni tovarni.',
-    perkEn: '×10 productivity + global +15% bonus to the entire factory.',
+    perkSl: '×3.2 produktivnost + globalni +15 % bonus celotni tovarni.',
+    perkEn: '×3.2 productivity + global +15% bonus to the entire factory.',
     visualSl: 'Zlato-diamantni sijaj pisarne & ekskluzivna aura',
     visualEn: 'Gold-diamond office shimmer & exclusive Legend aura',
     color: '#FBBF24',
@@ -178,7 +178,10 @@ export function getNeighborSynergyBonus(
 
 export interface StreakDayReward {
   day: number; // 1..7
+  /** Scarce RXcoin reward */
   rx: number;
+  /** Working mRX reward inside RXHQ */
+  mRx: number;
   diamonds: number;
   energy: number;
   labelSl: string;
@@ -186,17 +189,17 @@ export interface StreakDayReward {
 }
 
 export const SEVEN_DAY_STREAK_REWARDS: StreakDayReward[] = [
-  { day: 1, rx: 150, diamonds: 0, energy: 15, labelSl: '+150 RX · +15 ⚡', labelEn: '+150 RX · +15 ⚡' },
-  { day: 2, rx: 300, diamonds: 0, energy: 25, labelSl: '+300 RX · +25 ⚡', labelEn: '+300 RX · +25 ⚡' },
-  { day: 3, rx: 500, diamonds: 1, energy: 25, labelSl: '+500 RX · +1 💎', labelEn: '+500 RX · +1 💎' },
-  { day: 4, rx: 800, diamonds: 1, energy: 35, labelSl: '+800 RX · +1 💎 · +35 ⚡', labelEn: '+800 RX · +1 💎 · +35 ⚡' },
-  { day: 5, rx: 1200, diamonds: 2, energy: 35, labelSl: '+1.2K RX · +2 💎', labelEn: '+1.2K RX · +2 💎' },
-  { day: 6, rx: 1800, diamonds: 3, energy: 50, labelSl: '+1.8K RX · +3 💎 · +50 ⚡', labelEn: '+1.8K RX · +3 💎 · +50 ⚡' },
-  { day: 7, rx: 3000, diamonds: 15, energy: 100, labelSl: '+3K RX · +15 💎 · 100 ⚡', labelEn: '+3K RX · +15 💎 · 100 ⚡' },
+  { day: 1, rx: 0, mRx: 180, diamonds: 0, energy: 15, labelSl: '+180 mRX · +15 ⚡', labelEn: '+180 mRX · +15 ⚡' },
+  { day: 2, rx: 0, mRx: 320, diamonds: 0, energy: 25, labelSl: '+320 mRX · +25 ⚡', labelEn: '+320 mRX · +25 ⚡' },
+  { day: 3, rx: 1, mRx: 450, diamonds: 1, energy: 25, labelSl: '+450 mRX · +1 RX · +1 💎', labelEn: '+450 mRX · +1 RX · +1 💎' },
+  { day: 4, rx: 1, mRx: 650, diamonds: 1, energy: 35, labelSl: '+650 mRX · +1 RX · +35 ⚡', labelEn: '+650 mRX · +1 RX · +35 ⚡' },
+  { day: 5, rx: 1, mRx: 950, diamonds: 2, energy: 35, labelSl: '+950 mRX · +1 RX · +2 💎', labelEn: '+950 mRX · +1 RX · +2 💎' },
+  { day: 6, rx: 2, mRx: 1400, diamonds: 3, energy: 50, labelSl: '+1.4K mRX · +2 RX · +3 💎', labelEn: '+1.4K mRX · +2 RX · +3 💎' },
+  { day: 7, rx: 3, mRx: 2500, diamonds: 8, energy: 100, labelSl: '+2.5K mRX · +3 RX · +8 💎', labelEn: '+2.5K mRX · +3 RX · +8 💎' },
 ];
 
 // ---------------------------------------------------------------------------
-// UNIFIED RAXDEV SHOP (Cosmetic + Practical Rewards shared with Pocket OS)
+// UNIFIED RAXDEV SHOP (Cosmetic + Practical Rewards priced in scarce RX & 💎)
 // ---------------------------------------------------------------------------
 
 export type PortalThemeId = 'obsidian' | 'oled_black' | 'emerald_matrix' | 'cyber_cobalt';
@@ -208,7 +211,13 @@ export type Rxdev1SkinId =
   | 'gold_founder'
   | 'diamond_apex';
 
-export type ProfileBadgeId = 'none' | 'hq_builder' | 'chain_master' | 'rax_visionary' | 'ceo_month';
+export type ProfileBadgeId =
+  | 'none'
+  | 'founder_v1'
+  | 'hq_builder'
+  | 'chain_master'
+  | 'rax_visionary'
+  | 'ceo_month';
 
 export type ShopCategory = 'themes' | 'skins' | 'badges' | 'practical' | 'boosters';
 
@@ -273,6 +282,7 @@ export const PROFILE_BADGE_META: Record<
   { icon: string; labelSl: string; labelEn: string; color: string }
 > = {
   none: { icon: '', labelSl: 'Brez značke', labelEn: 'No badge', color: '#94A3B8' },
+  founder_v1: { icon: '🏛️', labelSl: 'Ustanovitelj 1.0', labelEn: 'Founder 1.0', color: '#F5B951' },
   hq_builder: { icon: '🏗️', labelSl: 'Graditelj HQ', labelEn: 'HQ Builder', color: '#22C55E' },
   chain_master: { icon: '⚡', labelSl: 'Mojster Verige', labelEn: 'Chain Master', color: '#38BDF8' },
   rax_visionary: { icon: '💎', labelSl: 'RAX Vizionar', labelEn: 'RAX Visionary', color: '#A855F7' },
@@ -297,7 +307,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'theme_oled_black',
     category: 'themes',
     currency: 'rx',
-    price: 600,
+    price: 4,
     nameSl: 'Pure OLED Black',
     nameEn: 'Pure OLED Black',
     descSl: 'Popolna #000000 črna tema za OLED zaslone in maksimalen kontrast.',
@@ -309,7 +319,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'theme_emerald_matrix',
     category: 'themes',
     currency: 'rx',
-    price: 1200,
+    price: 8,
     nameSl: 'Emerald Matrix',
     nameEn: 'Emerald Matrix',
     descSl: 'Globoko smaragdno ozadje z močnejšim neonskim sijajem.',
@@ -321,7 +331,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'theme_cyber_cobalt',
     category: 'themes',
     currency: 'rx',
-    price: 1800,
+    price: 12,
     nameSl: 'Cyber Cobalt',
     nameEn: 'Cyber Cobalt',
     descSl: 'Hladna kobaltno-modra studijska tema za HQ in Pocket OS.',
@@ -347,7 +357,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'skin_cyber_neon',
     category: 'skins',
     currency: 'rx',
-    price: 1500,
+    price: 10,
     nameSl: 'RXDEV1 · Cyber Neon',
     nameEn: 'RXDEV1 · Cyber Neon',
     descSl: 'Mint ohišje z intenzivnim turkizno-neonskim sijajem v 3D pisarni.',
@@ -359,7 +369,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'skin_obsidian_stealth',
     category: 'skins',
     currency: 'rx',
-    price: 2400,
+    price: 16,
     nameSl: 'RXDEV1 · Obsidian Stealth',
     nameEn: 'RXDEV1 · Obsidian Stealth',
     descSl: 'Mat črno taktično ohišje s svetlečim smaragdnim jedrom.',
@@ -397,7 +407,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'badge_hq_builder',
     category: 'badges',
     currency: 'rx',
-    price: 400,
+    price: 3,
     nameSl: 'Značka: Graditelj HQ',
     nameEn: 'Badge: HQ Builder',
     descSl: 'Prikaže značko 🏗️ ob tvojem profilu v Pocket OS in na lestvici.',
@@ -409,7 +419,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'badge_chain_master',
     category: 'badges',
     currency: 'rx',
-    price: 1000,
+    price: 7,
     nameSl: 'Značka: Mojster Verige',
     nameEn: 'Badge: Chain Master',
     descSl: 'Značka ⚡ za igralce z aktivno verigo robotkov.',
@@ -447,7 +457,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'save_slot_2',
     category: 'practical',
     currency: 'rx',
-    price: 800,
+    price: 6,
     nameSl: 'Dodatni Save Slot #2',
     nameEn: 'Extra Save Slot #2',
     descSl: 'Shrani drugo različico svoje pisarne in preklapljaj kadar koli.',
@@ -459,7 +469,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'save_slot_3',
     category: 'practical',
     currency: 'rx',
-    price: 2000,
+    price: 15,
     nameSl: 'Dodatni Save Slot #3',
     nameEn: 'Extra Save Slot #3',
     descSl: 'Tretji varnostni slot za testiranje strategij nadgradenj.',
@@ -471,7 +481,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'prompts_dev_pack',
     category: 'practical',
     currency: 'rx',
-    price: 500,
+    price: 4,
     nameSl: 'Arhitekt Prompti: Koda & Hitrost',
     nameEn: 'Architect Prompts: Code & Speed',
     descSl: 'Odklene 4 pripravljene offline prompte za razvoj in optimizacijo pri Arhitektu.',
@@ -483,7 +493,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'prompts_growth_pack',
     category: 'practical',
     currency: 'rx',
-    price: 1200,
+    price: 9,
     nameSl: 'Arhitekt Prompti: Rast & Prodaja',
     nameEn: 'Architect Prompts: Growth & Sales',
     descSl: 'Odklene 4 napredne offline prompte za oglase, landing strani in SEO.',
@@ -495,7 +505,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'prompts_auto_pack',
     category: 'practical',
     currency: 'rx',
-    price: 2500,
+    price: 18,
     nameSl: 'Arhitekt Prompti: AI Avtomatizacija Pro',
     nameEn: 'Architect Prompts: AI Automation Pro',
     descSl: 'Odklene 4 profesionalne prompte za verige agentov in Supabase tokove.',
@@ -504,17 +514,17 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     promptPackId: 'auto_pack',
   },
 
-  // Boosters & Permanent Multipliers
+  // Boosters & Disciplined Permanent Bonuses
   {
     id: 'booster_rx_2x_30m',
     category: 'boosters',
     currency: 'rx',
-    price: 350,
+    price: 2,
     consumable: true,
-    nameSl: 'Booster: ×2 RX Hitrost (30 min)',
-    nameEn: 'Booster: ×2 RX Speed (30 min)',
-    descSl: 'Takoj podvoji proizvodnjo vseh pisarn za 30 minut (sešteva se s Turbo!).',
-    descEn: 'Doubles all office output for 30 minutes (stacks with Turbo!).',
+    nameSl: 'Booster: +35 % mRX Hitrost (30 min)',
+    nameEn: 'Booster: +35% mRX Speed (30 min)',
+    descSl: 'Pospeši majnanje mRX v vseh pisarnah za +35 % za 30 minut (sešteva se s Turbo!).',
+    descEn: 'Boosts all office mRX mining by +35% for 30 minutes (stacks with Turbo!).',
     previewColor: '#F59E0B',
     boosterEffect: 'rx_2x_30m',
   },
@@ -522,12 +532,12 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'booster_full_energy',
     category: 'boosters',
     currency: 'rx',
-    price: 450,
+    price: 3,
     consumable: true,
     nameSl: 'Polna Energija (+100 ⚡)',
     nameEn: 'Full Energy Refill (+100 ⚡)',
-    descSl: 'Takoj napolni baterijo Energije na 100 ⚡ za takojšen 2× Turbo.',
-    descEn: 'Instantly refills Energy to 100 ⚡ for immediate 2× Turbo.',
+    descSl: 'Takoj napolni baterijo Energije na 100 ⚡ za Turbo ali pospešitev gradenj.',
+    descEn: 'Instantly refills Energy to 100 ⚡ for Turbo or construction speedups.',
     previewColor: '#38BDF8',
     boosterEffect: 'full_energy',
   },
@@ -535,25 +545,25 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     id: 'perm_mult_x2',
     category: 'boosters',
     currency: 'diamonds',
-    price: 20,
-    nameSl: 'Trajni množitelj ×2',
-    nameEn: 'Permanent ×2 Multiplier',
-    descSl: 'Trajno podvoji vso RX proizvodnjo celotnega HQ (nikoli ne poteče).',
-    descEn: 'Permanently doubles all HQ RX production (never expires).',
+    price: 18,
+    nameSl: 'Trajni modul: +35 % HQ mRX',
+    nameEn: 'Permanent Module: +35% HQ mRX',
+    descSl: 'Trajno doda +35 % k mRX proizvodnji celotnega HQ (brez inflacije).',
+    descEn: 'Permanently adds +35% to HQ mRX mining output (anti-inflation balanced).',
     previewColor: '#A855F7',
-    permanentMultBonus: 2,
+    permanentMultBonus: 0.35,
   },
   {
     id: 'perm_mult_x5',
     category: 'boosters',
     currency: 'diamonds',
-    price: 55,
-    nameSl: 'Trajni množitelj ×5',
-    nameEn: 'Permanent ×5 Multiplier',
-    descSl: 'Legendarni trajni ×5 pospešek proizvodnje za vse pisarne.',
-    descEn: 'Legendary permanent ×5 production multiplier for all offices.',
+    price: 45,
+    nameSl: 'Trajni modul: +75 % HQ mRX',
+    nameEn: 'Permanent Module: +75% HQ mRX',
+    descSl: 'Prestižni trajni +75 % dodatek k proizvodnji mRX vseh pisarn.',
+    descEn: 'Prestigious permanent +75% additive boost for all offices.',
     previewColor: '#FBBF24',
-    permanentMultBonus: 5,
+    permanentMultBonus: 0.75,
   },
 ];
 
@@ -685,11 +695,15 @@ export const ARCHITECT_OFFLINE_PROMPTS: OfflinePromptEntry[] = [
   },
 ];
 
+export function getShopAdditiveBonus(ownedIds: string[]): number {
+  let bonus = 0;
+  if (ownedIds.includes('perm_mult_x2')) bonus += 0.35;
+  if (ownedIds.includes('perm_mult_x5')) bonus += 0.75;
+  return bonus;
+}
+
 export function getShopPermanentMultiplier(ownedIds: string[]): number {
-  let mult = 1;
-  if (ownedIds.includes('perm_mult_x2')) mult *= 2;
-  if (ownedIds.includes('perm_mult_x5')) mult *= 5;
-  return mult;
+  return 1 + getShopAdditiveBonus(ownedIds);
 }
 
 export function getMaxSaveSlots(ownedIds: string[]): number {

@@ -128,9 +128,10 @@ export function saveQuestState(state: DailyQuestProgressState): void {
 }
 
 export const DAILY_MASTER_BONUS = {
-  rewardRx: 1500,
+  rewardRx: 900,
+  scarceRx: 1,
   rewardDiamonds: 2,
-  rewardRxp: 150,
+  rewardRxp: 120,
 } as const;
 
 export const DAILY_QUESTS: DailyQuestDef[] = [
@@ -141,9 +142,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
     descSl: 'Klikni ali tapni robotke v 3D pisarni 15×',
     descEn: 'Tap robots in the 3D office 15 times',
     target: 15,
-    rewardRx: 350,
+    rewardRx: 180,
     rewardDiamonds: 0,
-    rewardRxp: 30,
+    rewardRxp: 25,
     getCurrent: (s) => s.tapsToday,
   },
   {
@@ -153,9 +154,9 @@ export const DAILY_QUESTS: DailyQuestDef[] = [
     descSl: 'Nadgradi katerokoli pisarno 3×',
     descEn: 'Upgrade any robot office 3 times',
     target: 3,
-    rewardRx: 650,
+    rewardRx: 320,
     rewardDiamonds: 0,
-    rewardRxp: 45,
+    rewardRxp: 40,
     getCurrent: (s) => s.upgradesToday,
   },
   {

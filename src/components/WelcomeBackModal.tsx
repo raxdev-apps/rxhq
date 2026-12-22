@@ -74,7 +74,7 @@ export const WelcomeBackModal: React.FC<WelcomeBackModalProps> = ({
                 {sl ? 'Zbrani zaslužek' : 'Accrued Earnings'}
               </div>
               <div className="font-mono tabular-nums text-2xl font-bold text-[#4ADE80] mt-0.5">
-                +{formatCompact(vaultRx, 1)} RX
+                +{formatCompact(vaultRx, 1)} mRX
               </div>
             </div>
             {vaultLp >= 1 && (
@@ -112,8 +112,8 @@ export const WelcomeBackModal: React.FC<WelcomeBackModalProps> = ({
               <Zap className="w-4 h-4 shrink-0" />
               <span>
                 {sl
-                  ? `2× Turbo (+${formatCompact(vaultRx * 2, 1)} RX)`
-                  : `2× Turbo (+${formatCompact(vaultRx * 2, 1)} RX)`}
+                  ? `2× Turbo (+${formatCompact(vaultRx * 2, 1)} mRX)`
+                  : `2× Turbo (+${formatCompact(vaultRx * 2, 1)} mRX)`}
               </span>
             </button>
           </div>

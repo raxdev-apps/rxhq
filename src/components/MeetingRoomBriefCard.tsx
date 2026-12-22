@@ -250,7 +250,7 @@ export const MeetingRoomBriefCard: React.FC<MeetingRoomBriefCardProps> = ({
           </span>
           {!dailyMeetingClaimed && (
             <span className="font-mono tabular-nums">
-              +{formatCompact(bonusRxPreview, 0)} RX · +10 ⚡
+              +{formatCompact(bonusRxPreview, 0)} mRX · +10 ⚡
             </span>
           )}
         </button>

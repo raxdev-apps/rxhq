@@ -35,7 +35,10 @@ import {
 } from '../data/evolutionAndShop';
 import type { TranslationPack } from '../i18n/translations';
 import type { RaxdevBridgeState } from '../services/raxdevBridge';
+import type { InnerCoreColorMode } from '../three/rxVoxelRobot';
+import { useRobotPortraits } from '../three/robotPortraitCache';
 import type { AgentId, AgentState, Lang } from '../types/bothq';
+import { RxFrameCorners } from './RxProductArtwork';
 
 interface WorkstationInspectorProps {
   agentId: AgentId;
@@ -45,6 +48,7 @@ interface WorkstationInspectorProps {
   coins: number;
   managerMultiplier: number;
   isOverdriveActive: boolean;
+  innerCoreMode?: InnerCoreColorMode;
   t: TranslationPack;
   onUpgrade: (id: AgentId) => void;
   onUnlock: (id: AgentId) => void;
@@ -62,6 +66,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
   coins,
   managerMultiplier,
   isOverdriveActive,
+  innerCoreMode = 'ivory',
   t,
   onUpgrade,
   onUnlock,
@@ -72,8 +77,10 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
 }) => {
   const [showPrompts, setShowPrompts] = useState(false);
   const [copiedPromptId, setCopiedPromptId] = useState<string | null>(null);
+  const portraits = useRobotPortraits(innerCoreMode);
 
   const cfg = AGENT_CONFIGS[agentId];
+  const portraitUrl = portraits[agentId];
   const state = agents[agentId];
   const copy = t.agents[agentId];
 
@@ -88,7 +95,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
   const synergy = getNeighborSynergyBonus(agentId, agents);
   const synergyMeta = NEIGHBOR_SYNERGY_PARTNER[agentId];
 
-  const overdriveMult = isOverdriveActive ? 2 : 1;
+  const overdriveMult = isOverdriveActive ? 1.5 : 1;
   const rxRate = getAgentRxPerSec(
     agentId,
     state.level,
@@ -136,21 +143,43 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
 
   return (
     <aside
-      className="fixed z-30 bottom-[68px] inset-x-3 sm:inset-x-auto sm:bottom-auto sm:top-[64px] sm:right-4 sm:w-[362px] max-h-[76vh] overflow-y-auto rounded-2xl bg-[#0D1118]/98 border border-white/12 shadow-2xl p-4 animate-panel-in"
+      className="rxhq-modal-frame fixed z-30 bottom-[76px] inset-x-2.5 sm:inset-x-auto sm:bottom-auto sm:top-[64px] sm:right-4 sm:w-[376px] max-h-[68dvh] sm:max-h-[78vh] overflow-y-auto rounded-2xl p-4 animate-panel-in"
       aria-label={copy.name}
     >
+      <RxFrameCorners sizeClass="w-2.5 h-2.5" />
+      <div
+        className="sm:hidden w-10 h-1 rounded-full bg-[#D6A85A]/35 mx-auto mb-2.5"
+        aria-hidden="true"
+      />
+
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div
-            className="w-10 h-10 rounded-xl flex items-center justify-center font-display font-bold text-sm text-black shrink-0"
-            style={{ backgroundColor: cfg.accent }}
+            className="w-14 h-14 p-1.5 rounded-xl border border-[#D6A85A]/38 flex items-center justify-center shrink-0 overflow-hidden shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
+            style={{
+              background: `radial-gradient(circle at 50% 44%, ${cfg.accent}34 0%, rgba(17,14,11,0.96) 78%)`,
+            }}
           >
-            {copy.name.slice(0, 2)}
+            {portraitUrl ? (
+              <img
+                src={portraitUrl}
+                alt={copy.name}
+                className="w-full h-full object-contain scale-[0.90] drop-shadow-[0_5px_8px_rgba(0,0,0,0.65)] select-none pointer-events-none"
+                draggable={false}
+              />
+            ) : (
+              <span
+                className="font-display font-bold text-sm"
+                style={{ color: cfg.accent }}
+              >
+                {copy.name.slice(0, 2)}
+              </span>
+            )}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <h2 className="font-display text-base font-bold text-[#FAF9F5] truncate">
+              <h2 className="font-display text-base font-bold text-[#FAF6EF] truncate">
                 {copy.name}
               </h2>
               <span className="font-mono tabular-nums text-xs text-neutral-400 shrink-0">
@@ -363,23 +392,23 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
               type="button"
               onClick={() => onUpgrade(agentId)}
               disabled={!canAffordUpgrade}
-              className={`flex-1 min-h-[44px] px-3.5 rounded-xl font-semibold text-xs flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[44px] px-3.5 rounded-xl font-bold text-xs flex items-center justify-between gap-2 whitespace-nowrap ${
                 canAffordUpgrade
-                  ? 'bg-[#22C55E] hover:bg-[#16A34A] text-black cursor-pointer'
-                  : 'bg-white/6 text-neutral-500 cursor-not-allowed'
+                  ? 'rxhq-btn-emerald cursor-pointer'
+                  : 'bg-white/6 text-stone-500 cursor-not-allowed'
               }`}
             >
               <span className="inline-flex items-center gap-1">
                 <ArrowUpRight className="w-4 h-4" />
                 {t.inspector.upgrade}
               </span>
-              <span className="font-mono tabular-nums">{formatCompact(upgradeCost, 1)} RX</span>
+              <span className="font-mono tabular-nums">{formatCompact(upgradeCost, 1)} mRX</span>
             </button>
 
             <button
               type="button"
               onClick={() => onTapBoost(agentId)}
-              className="min-h-[44px] px-3 rounded-xl bg-white/8 hover:bg-white/14 text-xs font-medium text-[#FAF9F5] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3 rounded-xl bg-[#221D16] hover:bg-[#2E271E] border border-[#D6A85A]/30 text-xs font-medium text-[#FAF6EF] inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               title={t.inspector.tapBoost}
             >
               <Coffee className="w-3.5 h-3.5 text-amber-300" />
@@ -391,10 +420,10 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
             type="button"
             onClick={() => onUnlock(agentId)}
             disabled={!canUnlockNow}
-            className={`w-full min-h-[46px] px-4 rounded-xl font-semibold text-xs flex items-center justify-between gap-2 transition-colors whitespace-nowrap ${
+            className={`w-full min-h-[46px] px-4 rounded-xl font-bold text-xs flex items-center justify-between gap-2 whitespace-nowrap ${
               canUnlockNow
-                ? 'bg-[#22C55E] hover:bg-[#16A34A] text-black cursor-pointer'
-                : 'bg-white/6 text-neutral-400 cursor-not-allowed'
+                ? 'rxhq-btn-emerald cursor-pointer'
+                : 'bg-white/6 text-stone-400 cursor-not-allowed'
             }`}
           >
             <span className="inline-flex items-center gap-1.5">
@@ -407,7 +436,7 @@ export const WorkstationInspector: React.FC<WorkstationInspectorProps> = ({
                   ? t.inspector.unlock
                   : t.inspector.needMoreRx}
             </span>
-            <span className="font-mono tabular-nums">{formatCompact(cfg.unlockCost, 1)} RX</span>
+            <span className="font-mono tabular-nums">{formatCompact(cfg.unlockCost, 1)} mRX</span>
           </button>
         )}
       </div>

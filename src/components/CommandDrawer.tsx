@@ -1,60 +1,84 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowUpRight,
+  Award,
+  Building2,
+  CalendarClock,
   Check,
-  Clock,
-  Coffee,
-  Crosshair,
+  CheckCircle2,
+  ClipboardCheck,
+  Factory,
+  Gift,
   Lock,
+  Plus,
   RefreshCw,
+  ScrollText,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
+  Target,
+  TrendingUp,
   Trophy,
+  Vault,
   X,
+  Zap,
 } from 'lucide-react';
+import bannerOfficeCommandImg from '../assets/images/rxhq_banner_office_command_1797851769254.jpg';
+import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.jpg';
+import bannerExpansionImg from '../assets/images/rxhq_banner_expansion_1797804926124.jpg';
+import bannerMissionsLeagueImg from '../assets/images/rxhq_banner_missions_league_1797804931251.jpg';
+import artQuestsDailyImg from '../assets/images/rxhq_art_quests_daily_1797806717765.jpg';
+import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.jpg';
+import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.jpg';
+import artApprovalsDeskImg from '../assets/images/rxhq_art_approvals_desk_1797806720106.jpg';
 import {
   AGENT_CONFIGS,
   AGENT_ORDER,
   formatCompact,
-  formatDuration,
   formatRate,
   generateWeeklyLeague,
+  getAgentLpPerSec,
   getAgentRxPerSec,
-  getOfflineCapSeconds,
   getUnlockRequirementStatus,
   getUpgradeCost,
 } from '../data/agents';
-import type { TranslationPack } from '../i18n/translations';
-import type { RaxdevBridgeState } from '../services/raxdevBridge';
 import {
-  PROFILE_BADGE_META,
   getEvolutionBadge,
   getEvolutionMilestone,
   getNeighborSynergyBonus,
+  getNextEvolutionMilestone,
+  type PortalThemeId,
   type ShopItem,
 } from '../data/evolutionAndShop';
 import {
   MONTHLY_SEASON_MILESTONES,
+  getExpansionGlobalMultiplier,
   getSeasonCountdown,
   type ConstructionZoneKey,
   type ExpansionFocusKey,
   type ExpansionState,
   type SeasonMilestoneReward,
 } from '../data/expansionPhases';
-import { ExpansionPanel, type ExpansionAction } from './ExpansionPanel';
-import { ProductionMarketPanel } from './ProductionMarketPanel';
-import { QuestsPanel } from './QuestsPanel';
-import { RaxdevShopPanel, type SaveSlotSummary } from './RaxdevShopPanel';
+import type {
+  PowerGridSummary,
+  ResearchNodeId,
+} from '../data/economyV2';
 import type {
   CustomerOrder,
+  FleetVehicleType,
   ProductId,
   ProductionMarketState,
+  RawMaterialId,
 } from '../data/productionMarket';
 import type {
   AchievementDef,
   DailyQuestDef,
   DailyQuestProgressState,
 } from '../data/questsAndAchievements';
+import type { TranslationPack } from '../i18n/translations';
+import type { RaxdevBridgeState } from '../services/raxdevBridge';
+import type { InnerCoreColorMode } from '../three/rxVoxelRobot';
+import { useRobotPortraits } from '../three/robotPortraitCache';
 import type {
   AgentId,
   AgentLogItem,
@@ -62,10 +86,16 @@ import type {
   ApprovalItem,
   DrawerTab,
   Lang,
+  LeagueTier,
   PlayerState,
   SyncAuthorityMode,
   WeeklyPoolData,
 } from '../types/bothq';
+import { ExpansionPanel, type ExpansionAction } from './ExpansionPanel';
+import { ProductionMarketPanel } from './ProductionMarketPanel';
+import { QuestsPanel } from './QuestsPanel';
+import { RaxdevShopPanel, type SaveSlotSummary } from './RaxdevShopPanel';
+import { RxFrameCorners } from './RxProductArtwork';
 
 interface CommandDrawerProps {
   tab: Exclude<DrawerTab, null>;
@@ -76,6 +106,8 @@ interface CommandDrawerProps {
   agents: Record<AgentId, AgentState>;
   expansion: ExpansionState;
   bridgeState: RaxdevBridgeState;
+  activeTheme?: PortalThemeId;
+  innerCoreMode?: InnerCoreColorMode;
   canClaimStreak: boolean;
   saveSlots: SaveSlotSummary[];
   managerMultiplier: number;
@@ -91,7 +123,7 @@ interface CommandDrawerProps {
   onSelectAgent: (id: AgentId) => void;
   onUpgradeAgent: (id: AgentId) => void;
   onUnlockAgent: (id: AgentId) => void;
-  onClaimVault: (withOverdrive: boolean) => void;
+  onClaimVault: (doubleBoost: boolean) => void;
   onApproveItem: (id: string) => void;
   onRejectItem: (id: string) => void;
   onRefreshApprovals: () => void;
@@ -102,10 +134,13 @@ interface CommandDrawerProps {
   onLoadFromSlot: (slotIndex: number) => void;
   onExpansionAction: (action: ExpansionAction) => void;
   onSpeedUpConstruction: (zone: ConstructionZoneKey, currency: 'diamonds' | 'energy') => void;
+  onSpeedUpJob?: (jobId: string, currency: 'diamonds' | 'energy') => void;
   onPrestigeReset: () => void;
   onClaimSeasonMilestone: (milestone: SeasonMilestoneReward) => void;
   nowMs: number;
   focusedExpansionZone?: ExpansionFocusKey | null;
+  powerGrid?: PowerGridSummary;
+  onOpenExchange?: () => void;
   questState: DailyQuestProgressState;
   onClaimDailyQuest: (quest: DailyQuestDef) => void;
   onClaimDailyMaster: () => void;
@@ -113,25 +148,39 @@ interface CommandDrawerProps {
   rxPerSec: number;
   productionState: ProductionMarketState;
   readyOrdersCount: number;
-  onManualCraft: (productId: ProductId) => void;
-  onSellProduct: (productId: ProductId) => void;
+  onManualCraft: (id: ProductId) => void;
+  onOrderRawBatch?: (rawId: RawMaterialId) => void;
+  onSellProduct: (id: ProductId, qty: number) => void;
   onSellAllInventory: () => void;
   onShipOrder: (order: CustomerOrder) => void;
   onRefreshOrders: () => void;
   onUpgradeWarehouse: () => void;
+  onBuyFleetVehicle?: (type: FleetVehicleType) => void;
+  onStartResearch?: (nodeId: ResearchNodeId) => void;
   onSwitchTab: (tab: Exclude<DrawerTab, null>) => void;
   onLaunchShuttle?: () => void;
 }
 
-function formatRelativeTime(iso: string): string {
-  const ts = Date.parse(iso);
-  if (!Number.isFinite(ts)) return '';
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return `${diffSec}s`;
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
-  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
-  return `${Math.floor(diffSec / 86400)}d`;
-}
+const THEME_ACCENT_LINE: Record<PortalThemeId, string> = {
+  obsidian: 'rgba(214, 168, 90, 0.38)',
+  oled_black: 'rgba(232, 193, 120, 0.34)',
+  emerald_matrix: 'rgba(52, 211, 153, 0.48)',
+  cyber_cobalt: 'rgba(56, 189, 248, 0.48)',
+};
+
+const TIER_ACCENT: Record<LeagueTier, string> = {
+  bronze: '#F59E0B',
+  silver: '#CBD5E1',
+  gold: '#FBBF24',
+  diamond: '#38BDF8',
+};
+
+const TIER_NEXT_THRESHOLD: Record<LeagueTier, { next: LeagueTier | null; min: number; target: number }> = {
+  bronze: { next: 'silver', min: 0, target: 1200 },
+  silver: { next: 'gold', min: 1200, target: 6000 },
+  gold: { next: 'diamond', min: 6000, target: 25000 },
+  diamond: { next: null, min: 25000, target: 25000 },
+};
 
 export const CommandDrawer: React.FC<CommandDrawerProps> = ({
   tab,
@@ -142,6 +191,8 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
   agents,
   expansion,
   bridgeState,
+  activeTheme = 'obsidian',
+  innerCoreMode = 'ivory',
   canClaimStreak,
   saveSlots,
   managerMultiplier,
@@ -168,10 +219,13 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
   onLoadFromSlot,
   onExpansionAction,
   onSpeedUpConstruction,
+  onSpeedUpJob,
   onPrestigeReset,
   onClaimSeasonMilestone,
   nowMs,
   focusedExpansionZone,
+  powerGrid,
+  onOpenExchange,
   questState,
   onClaimDailyQuest,
   onClaimDailyMaster,
@@ -180,368 +234,628 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
   productionState,
   readyOrdersCount,
   onManualCraft,
+  onOrderRawBatch,
   onSellProduct,
   onSellAllInventory,
   onShipOrder,
-  onRefreshOrders,
   onUpgradeWarehouse,
+  onBuyFleetVehicle,
+  onStartResearch,
   onSwitchTab,
   onLaunchShuttle,
 }) => {
-  const seasonInfo = getSeasonCountdown();
-  const unlockedCount = AGENT_ORDER.filter((id) => agents[id].unlocked).length;
-  const offlineCap = getOfflineCapSeconds(agents);
-  const hasVault = player.offlineVaultRx >= 1;
+  const portraits = useRobotPortraits(innerCoreMode);
+  const overdriveMult = isOverdriveActive ? 1.5 : 1;
   const pendingApprovals = approvals.filter((a) => a.status === 'pending');
-  const resolvedApprovals = approvals.filter((a) => a.status !== 'pending');
+  const unlockedCount = AGENT_ORDER.filter((id) => agents[id]?.unlocked).length;
+  const expansionMult = getExpansionGlobalMultiplier(expansion);
+  const seasonCountdown = getSeasonCountdown();
 
-  const leagueEntries = React.useMemo(
-    () => generateWeeklyLeague(playerUsername, player.leaguePoints, player.leagueTier),
+  const tierInfo = t.league.tiers[player.leagueTier];
+  const tierThreshold = TIER_NEXT_THRESHOLD[player.leagueTier];
+  const tierPercent = tierThreshold.next
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(
+            ((player.leaguePoints - tierThreshold.min) /
+              Math.max(1, tierThreshold.target - tierThreshold.min)) *
+              100
+          )
+        )
+      )
+    : 100;
+
+  const leaderboard = useMemo(
+    () => generateWeeklyLeague(playerUsername, player.leaguePoints, player.leagueTier).slice(0, 15),
     [playerUsername, player.leaguePoints, player.leagueTier]
   );
-  const playerRankEntry = leagueEntries.find((e) => e.isPlayer);
-  const tierCopy = t.league.tiers[player.leagueTier];
 
-  // Weekly Model A prize pool estimate grows organically with tier
-  const weeklyPoolByTier = {
-    bronze: 24.5,
-    silver: 68.0,
-    gold: 185.0,
-    diamond: 490.0,
+  const tabMeta: Record<
+    Exclude<DrawerTab, null>,
+    {
+      title: string;
+      eyebrow: string;
+      subtitle: string;
+      banner: string;
+      statLabel: string;
+      statValue: string;
+      accentText: string;
+    }
+  > = {
+    office: {
+      title: t.office.title,
+      eyebrow: lang === 'sl' ? 'RXHQ · POVELJNIŠTVO PISARN' : 'RXHQ · OFFICE COMMAND',
+      subtitle: t.office.subtitle,
+      banner: bannerOfficeCommandImg,
+      statLabel: lang === 'sl' ? 'Aktivne pisarne' : 'Active Offices',
+      statValue: `${unlockedCount} / 6`,
+      accentText: 'text-emerald-300',
+    },
+    market: {
+      title: lang === 'sl' ? 'Proizvodnja, Skladišče & Prodaja' : 'Production, Warehouse & Market',
+      eyebrow: lang === 'sl' ? 'RXHQ · PROIZVODNE LINIJE' : 'RXHQ · PRODUCTION BAY',
+      subtitle:
+        lang === 'sl'
+          ? 'Izdeluj AI čipe, kreativne pakete, voxel jedra in pošiljaj B2B pošiljke po dinamičnih cenah.'
+          : 'Craft AI chips, creative packs, voxel cores, and dispatch live-priced B2B shipments.',
+      banner: bannerProductionImg,
+      statLabel: lang === 'sl' ? 'Pripravljeni B2B' : 'Ready Orders',
+      statValue: `${readyOrdersCount}`,
+      accentText: 'text-amber-300',
+    },
+    expansion: {
+      title: lang === 'sl' ? 'Širitev RXHQ & 3D Krila' : 'RXHQ Expansion & 3D Wings',
+      eyebrow: lang === 'sl' ? 'RXHQ · ARHITEKTURA & PRESTIGE' : 'RXHQ · ARCHITECTURE & PRESTIGE',
+      subtitle:
+        lang === 'sl'
+          ? 'Zgradi levo energijsko krilo, desni logistični terminal, Sky-Deck nadstropja in tovarno.'
+          : 'Construct the West R&D Wing, East Cargo Terminal, Sky-Deck floors, and robot factory.',
+      banner: bannerExpansionImg,
+      statLabel: lang === 'sl' ? 'Globalni bonus' : 'Global Boost',
+      statValue: `×${expansionMult.total.toFixed(2)}`,
+      accentText: 'text-emerald-300',
+    },
+    quests: {
+      title: lang === 'sl' ? 'Dnevne misije & Dosežki HQ' : 'Daily Quests & HQ Achievements',
+      eyebrow: lang === 'sl' ? 'RXHQ · OPERATIVNI CILJI' : 'RXHQ · MISSION CONTROL',
+      subtitle:
+        lang === 'sl'
+          ? 'Opravljaj dnevne naloge, zaključi mojstrski bonus in zbiraj RAX diamante ter RXP.'
+          : 'Complete daily objectives, claim the master bonus, and collect RAX diamonds & RXP.',
+      banner: artQuestsDailyImg,
+      statLabel: lang === 'sl' ? 'Dnevni cikel' : 'Daily Cycle',
+      statValue: questState.dayKey,
+      accentText: 'text-amber-300',
+    },
+    approvals: {
+      title: t.approvals.title,
+      eyebrow: lang === 'sl' ? 'RXHQ · DIREKTORSKA ODOBRITEV' : 'RXHQ · EXECUTIVE SIGN-OFF',
+      subtitle: isLiveMode ? t.approvals.subtitleLive : t.approvals.subtitleSim,
+      banner: artApprovalsDeskImg,
+      statLabel: lang === 'sl' ? 'V čakanju' : 'Pending',
+      statValue: `${pendingApprovals.length}`,
+      accentText: 'text-amber-300',
+    },
+    shop: {
+      title: lang === 'sl' ? 'RAXDEV Trgovina & 7-dnevni niz' : 'RAXDEV Shop & 7-Day Streak',
+      eyebrow: lang === 'sl' ? 'RXHQ · TEME, SKINI & NADGRADNJE' : 'RXHQ · THEMES, SKINS & PERKS',
+      subtitle:
+        lang === 'sl'
+          ? 'Prilagodi videz pisarne, odkleni skine za RXDEV1, shranjevalne slote in 2x boosterje.'
+          : 'Customize HQ themes, unlock RXDEV1 skins, extra save slots, and 2x boosters.',
+      banner: artShopVaultImg,
+      statLabel: lang === 'sl' ? 'RAX Diamanti' : 'RAX Diamonds',
+      statValue: `${formatCompact(player.gems, 0)} 💎`,
+      accentText: 'text-violet-300',
+    },
+    league: {
+      title: t.league.title,
+      eyebrow: lang === 'sl' ? 'RXHQ · TEDENSKA SEZONSKA LIGA' : 'RXHQ · WEEKLY SEASON LEAGUE',
+      subtitle: t.league.subtitle,
+      banner: artLeagueArenaImg,
+      statLabel: lang === 'sl' ? 'Tvoja liga' : 'Current Tier',
+      statValue: tierInfo.name,
+      accentText: 'text-amber-300',
+    },
+    logs: {
+      title: t.logs.title,
+      eyebrow: lang === 'sl' ? 'RXHQ · DNEVNIK OPERACIJ' : 'RXHQ · OPERATIONS LOG',
+      subtitle: isLiveMode ? t.logs.subtitleLive : t.logs.subtitleSim,
+      banner: artApprovalsDeskImg,
+      statLabel: lang === 'sl' ? 'Zapisov' : 'Entries',
+      statValue: `${logs.length}`,
+      accentText: 'text-emerald-300',
+    },
   };
-  const weeklyPoolEur =
-    weeklyPool && weeklyPool.playerPoolEur > 0
-      ? weeklyPool.playerPoolEur
-      : weeklyPoolByTier[player.leagueTier];
 
-  const quickTabs: Array<{ id: Exclude<DrawerTab, null>; label: string; badge?: number }> = [
-    { id: 'office', label: t.tabs.office },
-    { id: 'market', label: lang === 'sl' ? 'Proizvodnja' : 'Market', badge: readyOrdersCount },
-    { id: 'expansion', label: lang === 'sl' ? 'Širitev' : 'Expand' },
-    { id: 'quests', label: lang === 'sl' ? 'Misije' : 'Quests' },
-    { id: 'approvals', label: t.tabs.approvals, badge: pendingApprovals.length },
-    { id: 'shop', label: lang === 'sl' ? 'Trgovina' : 'Shop' },
-    { id: 'league', label: t.tabs.league },
-    { id: 'logs', label: t.tabs.logs },
+  const currentMeta = tabMeta[tab];
+
+  const quickTabs: Array<{
+    id: Exclude<DrawerTab, null>;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+    badgeTone?: 'amber' | 'emerald';
+  }> = [
+    {
+      id: 'office',
+      label: t.tabs.office,
+      icon: <Building2 className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'market',
+      label: lang === 'sl' ? 'Proizvodnja' : 'Factory',
+      icon: <Factory className="w-3.5 h-3.5" />,
+      badge: readyOrdersCount > 0 ? readyOrdersCount : undefined,
+      badgeTone: 'emerald',
+    },
+    {
+      id: 'expansion',
+      label: lang === 'sl' ? 'Širitev' : 'Expand',
+      icon: <TrendingUp className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'quests',
+      label: lang === 'sl' ? 'Misije' : 'Quests',
+      icon: <Target className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'approvals',
+      label: t.tabs.approvals,
+      icon: <ClipboardCheck className="w-3.5 h-3.5" />,
+      badge: pendingApprovals.length > 0 ? pendingApprovals.length : undefined,
+      badgeTone: 'amber',
+    },
+    {
+      id: 'shop',
+      label: lang === 'sl' ? 'Trgovina' : 'Shop',
+      icon: <ShoppingBag className="w-3.5 h-3.5" />,
+      badge: canClaimStreak ? 1 : undefined,
+      badgeTone: 'amber',
+    },
+    {
+      id: 'league',
+      label: t.tabs.league,
+      icon: <Trophy className="w-3.5 h-3.5" />,
+    },
+    {
+      id: 'logs',
+      label: t.tabs.logs,
+      icon: <ScrollText className="w-3.5 h-3.5" />,
+    },
   ];
 
-  return (
-    <div className="fixed inset-0 z-40 flex items-end sm:items-center sm:justify-center bg-black/70 backdrop-blur-sm">
+  const renderRobotAvatar = (id: AgentId, sizeClass = 'w-14 h-14') => {
+    const cfg = AGENT_CONFIGS[id];
+    const copy = t.agents[id];
+    const portraitUrl = portraits[id];
+
+    return (
       <div
-        className="w-full sm:max-w-3xl max-h-[85vh] sm:max-h-[84vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#110E0B] border border-amber-100/14 shadow-[0_24px_80px_rgba(0,0,0,0.7)] overflow-hidden animate-panel-in"
-        role="dialog"
-        aria-modal="true"
+        className={`relative ${sizeClass} p-1.5 rounded-xl border border-[#D6A85A]/30 flex items-center justify-center shrink-0 overflow-hidden`}
+        style={{
+          background: `radial-gradient(circle at 50% 44%, ${cfg.accent}2c 0%, rgba(17,14,11,0.96) 76%)`,
+          boxShadow: `inset 0 1px 0 rgba(255,235,190,0.14), 0 4px 14px rgba(0,0,0,0.45)`,
+        }}
       >
-        {/* Top Drawer Header */}
-        <div className="border-b border-amber-100/10 bg-[#15120E] shrink-0">
-          <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-3">
-            <div className="min-w-0">
-              <h2 className="font-display text-lg font-bold text-[#FAF6EF] truncate">
-                {tab === 'office' && t.office.title}
-                {tab === 'market' &&
-                  (lang === 'sl'
-                    ? 'Proizvodnja, Skladišče & Prodaja'
-                    : 'Production, Warehouse & Sales')}
-                {tab === 'expansion' &&
-                  (lang === 'sl' ? 'Širitev RXHQ · Faze 2–5' : 'RXHQ Expansion · Phases 2–5')}
-                {tab === 'quests' &&
-                  (lang === 'sl' ? 'Dnevne misije & Dosežki' : 'Daily Quests & Achievements')}
-                {tab === 'approvals' && t.approvals.title}
-                {tab === 'shop' && (lang === 'sl' ? 'Skupna RAXDEV Trgovina' : 'Unified RAXDEV Shop')}
-                {tab === 'logs' && t.logs.title}
-                {tab === 'league' &&
-                  (lang === 'sl'
-                    ? `Mesečna RXP Sezona · ${seasonInfo.monthKey}`
-                    : `Monthly RXP Season · ${seasonInfo.monthKey}`)}
+        {portraitUrl ? (
+          <img
+            src={portraitUrl}
+            alt={copy.name}
+            className="w-full h-full object-contain scale-[0.90] drop-shadow-[0_5px_8px_rgba(0,0,0,0.65)] select-none pointer-events-none"
+            draggable={false}
+          />
+        ) : (
+          <span
+            className="font-display font-bold text-sm"
+            style={{ color: cfg.accent }}
+          >
+            {copy.name.slice(0, 2)}
+          </span>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/74 p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={currentMeta.title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="rxhq-modal-frame w-full sm:max-w-[940px] max-h-[92dvh] sm:max-h-[86vh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden animate-panel-in"
+        style={{ borderColor: THEME_ACCENT_LINE[activeTheme] }}
+      >
+        {/* Architectural Brushed-Brass Corner Brackets */}
+        <RxFrameCorners />
+
+        {/* Mobile Bottom-Sheet Grab Handle */}
+        <div className="sm:hidden flex justify-center pt-2 pb-1 bg-[#14100C] shrink-0" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-[#D6A85A]/45" />
+        </div>
+
+        {/* Top Specular Brass-to-Emerald Hairline */}
+        <div className="rxhq-brass-hairline h-[2px] w-full shrink-0" aria-hidden="true" />
+
+        {/* Panoramic Illustrated Hero Banner */}
+        <div className="relative h-[96px] sm:h-[138px] w-full shrink-0 overflow-hidden border-b border-[#D6A85A]/22 bg-[#110E0B]">
+          <img
+            src={currentMeta.banner}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-85 select-none pointer-events-none"
+            draggable={false}
+          />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(90deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.90) 44%, rgba(17,14,11,0.52) 76%, rgba(17,14,11,0.28) 100%)',
+            }}
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 h-10 pointer-events-none"
+            style={{
+              background: 'linear-gradient(180deg, transparent 0%, rgba(17,14,11,0.96) 100%)',
+            }}
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 h-full px-3.5 sm:px-6 py-2.5 sm:py-3.5 flex items-center sm:items-start justify-between gap-2.5">
+            <div className="min-w-0 flex-1 flex flex-col justify-center h-full">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono text-[9px] sm:text-[11px] font-semibold tracking-[0.16em] text-[#E6BE73] uppercase truncate">
+                  {currentMeta.eyebrow}
+                </span>
+                <span
+                  className={`sm:hidden shrink-0 font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#110E0B]/88 border border-[#D6A85A]/30 ${currentMeta.accentText}`}
+                >
+                  {currentMeta.statValue}
+                </span>
+              </div>
+              <h2 className="mt-0.5 font-display text-base sm:text-2xl font-bold text-[#FAF6EF] tracking-tight truncate drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+                {currentMeta.title}
               </h2>
-              <p className="text-xs text-stone-400 truncate mt-0.5">
-                {tab === 'office' && t.office.subtitle}
-                {tab === 'market' &&
-                  (lang === 'sl'
-                    ? 'Izdeluj AI čipe in module, spremljaj borzo povpraševanja ter odpremljaj naročila strank'
-                    : 'Craft AI chips and modules, track live demand spikes, and ship customer contracts')}
-                {tab === 'expansion' &&
-                  (lang === 'sl'
-                    ? 'RAXDEV Stolpnica, Tovarna robotkov, Podatkovni kampus in Prestige'
-                    : 'RAXDEV Skyscraper, Robot Factory, Data Campus & Prestige')}
-                {tab === 'quests' &&
-                  (lang === 'sl'
-                    ? 'Opravljaj dnevne izzive in karierne mejnike za RX, RAX 💎 in RXP'
-                    : 'Complete daily challenges and career milestones for RX, RAX 💎 & RXP')}
-                {tab === 'approvals' && (isLiveMode ? t.approvals.subtitleLive : t.approvals.subtitleSim)}
-                {tab === 'shop' &&
-                  (lang === 'sl'
-                    ? '7-dnevni streak, teme (Pure OLED Black), skini, značke, sloti in prompti'
-                    : '7-day streak, themes (Pure OLED Black), skins, badges, slots & prompts')}
-                {tab === 'logs' && (isLiveMode ? t.logs.subtitleLive : t.logs.subtitleSim)}
-                {tab === 'league' &&
-                  (lang === 'sl'
-                    ? `Reset RXP čez ${seasonInfo.daysLeft}d ${seasonInfo.hoursLeft}h · RX, 💎 in nivoji ostanejo trajno`
-                    : `RXP resets in ${seasonInfo.daysLeft}d ${seasonInfo.hoursLeft}h · RX, 💎 & levels stay forever`)}
+              <p className="mt-1 hidden sm:block text-xs text-stone-300/90 leading-snug line-clamp-2">
+                {currentMeta.subtitle}
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl text-stone-400 hover:text-white hover:bg-white/8 transition-colors cursor-pointer shrink-0"
-              aria-label={t.inspector.close}
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Quick-Switch Command Center Tab Strip */}
-          <div className="px-4 pb-3 flex items-center gap-1 overflow-x-auto no-scrollbar">
-            {quickTabs.map((qt) => {
-              const active = qt.id === tab;
-              return (
-                <button
-                  key={qt.id}
-                  type="button"
-                  onClick={() => onSwitchTab(qt.id)}
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-amber-200/14 text-[#FAF6EF] border border-amber-200/25'
-                      : 'text-stone-400 hover:text-[#FAF6EF] hover:bg-white/6 border border-transparent'
-                  }`}
+            <div className="flex items-start gap-2 shrink-0">
+              <div className="hidden sm:flex flex-col items-end justify-center px-3 py-1.5 rounded-xl bg-[#110E0B]/88 border border-[#D6A85A]/30">
+                <span className="text-[10px] font-medium text-stone-400">
+                  {currentMeta.statLabel}
+                </span>
+                <span
+                  className={`font-mono tabular-nums text-sm font-bold ${currentMeta.accentText}`}
                 >
-                  <span>{qt.label}</span>
-                  {qt.badge && qt.badge > 0 ? (
-                    <span className="font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#22C55E] text-black leading-none">
-                      {qt.badge}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
+                  {currentMeta.statValue}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#16130F]/94 border border-[#D6A85A]/35 text-stone-200 hover:text-white hover:border-[#E6BE73]/70 hover:bg-[#231D16] active:scale-95 transition-all cursor-pointer"
+                aria-label={t.inspector.close}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* TAB 1M: KORAK 8B PRODUCTION, WAREHOUSE & CUSTOMER SALES */}
-          {tab === 'market' && (
-            <ProductionMarketPanel
-              lang={lang}
-              coins={player.coins}
-              rxPerSec={rxPerSec}
-              nowMs={nowMs}
-              isOverdriveActive={isOverdriveActive}
-              agents={agents}
-              expansion={expansion}
-              state={productionState}
-              onManualCraft={onManualCraft}
-              onSellProduct={onSellProduct}
-              onSellAllInventory={onSellAllInventory}
-              onShipOrder={onShipOrder}
-              onRefreshOrders={onRefreshOrders}
-              onUpgradeWarehouse={onUpgradeWarehouse}
-            />
-          )}
-          {/* TAB 1: OFFICE & OFFLINE VAULT */}
+        {/* Glowing Sliding Quick-Switch Tab Strip */}
+        <nav
+          className="px-2.5 sm:px-5 bg-[#120F0C] border-b border-[#D6A85A]/18 flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar shrink-0"
+          aria-label={lang === 'sl' ? 'Zavihki poveljniškega okna' : 'Command drawer tabs'}
+        >
+          {quickTabs.map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSwitchTab(item.id)}
+                className={`relative min-h-[44px] px-2.5 sm:px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active ? 'text-[#FAF6EF]' : 'text-stone-400 hover:text-stone-200'
+                }`}
+              >
+                <span className={active ? 'text-emerald-400' : 'text-stone-500'}>
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`font-mono tabular-nums text-[10px] font-bold px-1.5 py-0.5 rounded leading-none ${
+                      item.badgeTone === 'emerald'
+                        ? 'bg-emerald-400 text-black'
+                        : 'bg-amber-400 text-black'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-1.5 bottom-0 h-[2.5px] rounded-t-full bg-gradient-to-r from-[#E6BE73] via-emerald-400 to-[#E6BE73] shadow-[0_0_12px_rgba(52,211,153,0.75)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Scrollable Content Body */}
+        <div className="flex-1 overflow-y-auto px-3.5 sm:px-6 pt-3.5 sm:pt-5 pb-[max(20px,env(safe-area-inset-bottom))] space-y-4 bg-[#110E0B]">
+          {/* TAB: OFFICE & AGENTS */}
           {tab === 'office' && (
             <>
-              <section className="rounded-xl bg-[#14171C] border border-white/8 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              {/* Offline Earnings Vault Card */}
+              <section className="rxhq-obsidian-card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-[#D6A85A]/30">
+                <div className="flex items-start gap-3">
+                  <div className="w-11 h-11 rounded-xl bg-amber-500/12 border border-[#D6A85A]/40 flex items-center justify-center text-amber-300 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.15)]">
+                    <Vault className="w-5 h-5" />
+                  </div>
                   <div>
-                    <h3 className="text-sm font-semibold text-[#FAF9F5]">{t.office.vaultTitle}</h3>
-                    <p className="text-xs text-neutral-400 mt-0.5">
-                      {t.office.vaultCap}: <span className="font-mono text-neutral-200">{formatDuration(offlineCap)}</span>
+                    <h3 className="font-display text-sm font-bold text-[#FAF6EF]">
+                      {t.office.vaultTitle}
+                    </h3>
+                    <p className="text-xs text-stone-400 mt-0.5">
+                      {player.offlineVaultRx >= 1
+                        ? `${formatCompact(player.offlineVaultRx, 1)} mRX · ${formatCompact(
+                            player.offlineVaultLp,
+                            1
+                          )} RXP`
+                        : t.office.vaultEmpty}
                     </p>
                   </div>
-                  <div className="text-right font-mono tabular-nums">
-                    <div className="text-lg font-bold text-[#4ADE80]">
-                      +{formatCompact(player.offlineVaultRx, 1)} RX
-                    </div>
-                    {player.offlineVaultLp >= 1 && (
-                      <div className="text-xs text-violet-300">
-                        +{formatCompact(player.offlineVaultLp, 0)} LP
-                      </div>
-                    )}
-                  </div>
                 </div>
-
-                {hasVault ? (
-                  <div className="mt-4 flex flex-col sm:flex-row gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onClaimVault(false)}
-                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-[#FAF9F5] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      {t.office.claimNormal}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onClaimVault(true)}
-                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-xs font-semibold text-black inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <Coffee className="w-4 h-4" />
-                      {t.office.claimOverdrive}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="mt-3 text-xs text-neutral-400">{t.office.vaultEmpty}</p>
-                )}
-              </section>
-
-              {/* Stage 2 Server Anti-Cheat & GitHub Pages Deploy Bar */}
-              <section className="rounded-xl bg-[#14171C] border border-white/8 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <ShieldCheck
-                    className={`w-4 h-4 shrink-0 ${
-                      syncMode === 'rpc_verified' ? 'text-[#22C55E]' : 'text-neutral-400'
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={player.offlineVaultRx < 1}
+                    onClick={() => onClaimVault(false)}
+                    className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                      player.offlineVaultRx >= 1
+                        ? 'bg-white/10 hover:bg-white/18 border border-[#D6A85A]/25 text-[#FAF6EF] cursor-pointer'
+                        : 'bg-white/5 text-stone-500 cursor-not-allowed'
                     }`}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-neutral-400">{t.stage2.authorityLabel}</div>
-                    <div className="text-xs font-semibold text-[#FAF9F5] truncate">
-                      {t.stage2.modes[syncMode]}
-                    </div>
-                  </div>
+                  >
+                    {t.office.claimNormal}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={player.offlineVaultRx < 1}
+                    onClick={() => onClaimVault(true)}
+                    className={`min-h-[42px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      player.offlineVaultRx >= 1
+                        ? 'rxhq-btn-emerald cursor-pointer'
+                        : 'bg-white/5 text-stone-500 cursor-not-allowed'
+                    }`}
+                  >
+                    <Zap className="w-3.5 h-3.5" />
+                    {t.office.claimOverdrive}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenStage2}
-                  className="min-h-[40px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-medium text-[#4ADE80] transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {t.stage2.openButton}
-                </button>
               </section>
 
-              <section>
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-semibold text-[#FAF9F5]">{t.office.agentsHeading}</h3>
-                  <span className="text-xs font-mono tabular-nums text-neutral-400">
-                    {unlockedCount}/6 {t.office.unlockedCount}
-                  </span>
-                </div>
+              {/* 6-Robot Architectural Visual Card Grid */}
+              <section className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {AGENT_ORDER.map((id) => {
+                  const cfg = AGENT_CONFIGS[id];
+                  const state = agents[id];
+                  const copy = t.agents[id];
+                  const cost = state.unlocked
+                    ? getUpgradeCost(id, state.level)
+                    : cfg.unlockCost;
+                  const req = getUnlockRequirementStatus(id, agents, bridgeState, lang);
+                  const canAfford = player.coins >= cost && (state.unlocked || req.met);
+                  const evo = getEvolutionMilestone(state.level);
+                  const nextEvo = getNextEvolutionMilestone(state.level);
+                  const evoPct = nextEvo
+                    ? Math.min(
+                        100,
+                        Math.max(
+                          6,
+                          ((state.level - evo.minLevel) /
+                            Math.max(1, nextEvo.minLevel - evo.minLevel)) *
+                            100
+                        )
+                      )
+                    : 100;
+                  const synergy = getNeighborSynergyBonus(id, agents);
+                  const rxRate = getAgentRxPerSec(
+                    id,
+                    state.level,
+                    managerMultiplier,
+                    overdriveMult,
+                    synergy.multiplier
+                  );
+                  const lpRate = getAgentLpPerSec(
+                    id,
+                    state.level,
+                    managerMultiplier,
+                    overdriveMult,
+                    synergy.multiplier
+                  );
 
-                <div className="divide-y divide-white/8 border-t border-b border-white/8">
-                  {AGENT_ORDER.map((id) => {
-                    const cfg = AGENT_CONFIGS[id];
-                    const st = agents[id];
-                    const copy = t.agents[id];
-                    const req = getUnlockRequirementStatus(id, agents, bridgeState, lang);
-                    const cost = st.unlocked ? getUpgradeCost(id, st.level) : cfg.unlockCost;
-                    const canAfford = player.coins >= cost;
-                    const canAction = st.unlocked ? canAfford : canAfford && req.met;
-                    const evo = getEvolutionMilestone(st.level);
-                    const syn = getNeighborSynergyBonus(id, agents);
-                    const rate = getAgentRxPerSec(
-                      id,
-                      st.level,
-                      managerMultiplier,
-                      isOverdriveActive ? 2 : 1,
-                      syn.multiplier
-                    );
+                  return (
+                    <div
+                      key={id}
+                      className="rxhq-obsidian-card rounded-xl p-3.5 flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onSelectAgent(id);
+                          }}
+                          className="cursor-pointer shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-xl"
+                          title={t.office.focusStation}
+                        >
+                          {renderRobotAvatar(
+                            id,
+                            'w-16 h-16 group-hover:scale-[1.03] transition-transform'
+                          )}
+                        </button>
 
-                    return (
-                      <div key={id} className="py-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className="w-9 h-9 rounded-lg flex items-center justify-center font-display font-bold text-xs text-black shrink-0"
-                            style={{
-                              backgroundColor: st.unlocked ? cfg.accent : '#27272A',
-                              color: st.unlocked ? '#050505' : '#A1A1AA',
-                            }}
-                          >
-                            {copy.name.slice(0, 2)}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-sm font-semibold text-[#FAF9F5] truncate">
-                                {copy.name}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onSelectAgent(id);
+                              }}
+                              className="font-display text-sm font-bold text-[#FAF6EF] hover:text-emerald-300 transition-colors truncate cursor-pointer text-left"
+                            >
+                              {copy.name}
+                            </button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono tabular-nums text-[11px] font-semibold text-stone-300">
+                                {state.unlocked ? `Lv.${state.level}` : t.inspector.locked}
                               </span>
-                              <span className="font-mono tabular-nums text-xs text-neutral-400">
-                                {st.unlocked ? `Lvl ${st.level}` : t.inspector.locked}
-                              </span>
-                              {st.unlocked && st.level >= 10 && (
+                              {state.unlocked && (
                                 <span
-                                  className="px-1.5 py-0.5 rounded font-mono text-[9px] font-bold text-black leading-none"
+                                  className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-black"
                                   style={{ backgroundColor: evo.color }}
                                 >
                                   {getEvolutionBadge(evo, lang)}
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-neutral-400 truncate">
-                              {st.unlocked ? (
-                                <>
-                                  {copy.role} ·{' '}
-                                  <span className="font-mono tabular-nums text-emerald-400">
-                                    {formatRate(rate)}
-                                  </span>
-                                </>
-                              ) : (
-                                <span className={req.met ? 'text-emerald-300' : 'text-amber-300'}>
-                                  {req.label} ({req.progress})
-                                </span>
-                              )}
-                            </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onSelectAgent(id);
-                              onClose();
-                            }}
-                            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-neutral-400 hover:text-white hover:bg-white/8 transition-colors cursor-pointer"
-                            title={t.office.focusStation}
-                          >
-                            <Crosshair className="w-4 h-4" />
-                          </button>
+                          <div className="text-[11px] text-[#E6BE73]/90 font-medium truncate mt-0.5">
+                            {copy.role}
+                          </div>
 
-                          <button
-                            type="button"
-                            onClick={() => (st.unlocked ? onUpgradeAgent(id) : onUnlockAgent(id))}
-                            disabled={!canAction}
-                            className={`min-h-[40px] px-3 rounded-lg text-xs font-mono font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
-                              canAction
-                                ? 'bg-[#22C55E] hover:bg-[#16A34A] text-black cursor-pointer'
-                                : 'bg-white/6 text-neutral-500 cursor-not-allowed'
-                            }`}
-                          >
-                            {st.unlocked ? (
-                              <ArrowUpRight className="w-3.5 h-3.5" />
-                            ) : canAction ? (
-                              <Sparkles className="w-3.5 h-3.5" />
-                            ) : (
-                              <Lock className="w-3.5 h-3.5" />
-                            )}
-                            {formatCompact(cost, 1)} RX
-                          </button>
+                          {state.unlocked ? (
+                            <div className="mt-2 space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-[11px]">
+                                <span className="text-emerald-400 font-semibold">
+                                  +{formatRate(rxRate)} mRX
+                                </span>
+                                <span className="text-stone-600" aria-hidden="true">
+                                  ·
+                                </span>
+                                <span className="text-violet-300">
+                                  +{formatRate(lpRate)} RXP
+                                </span>
+                                {synergy.active && (
+                                  <>
+                                    <span className="text-stone-600" aria-hidden="true">
+                                      ·
+                                    </span>
+                                    <span className="text-amber-300 font-semibold">+25%</span>
+                                  </>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <div className="h-1 flex-1 rounded-full bg-white/8 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-300"
+                                    style={{ width: `${evoPct}%`, backgroundColor: evo.color }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[9px] text-stone-400 shrink-0 tabular-nums">
+                                  {nextEvo ? `→ Lv.${nextEvo.minLevel}` : 'MAX'}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div
+                              className={`mt-2 text-[11px] leading-snug ${
+                                req.met ? 'text-emerald-300' : 'text-amber-300'
+                              }`}
+                            >
+                              {req.met ? '✓ ' : '🔒 '}
+                              {req.label} ({req.progress})
+                            </div>
+                          )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="pt-2.5 border-t border-white/8 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onSelectAgent(id);
+                          }}
+                          className="min-h-[36px] px-2.5 rounded-lg text-[11px] font-medium text-stone-300 hover:text-[#FAF6EF] hover:bg-white/[0.06] transition-colors cursor-pointer"
+                        >
+                          {t.office.focusStation} 3D ↗
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!canAfford}
+                          onClick={() =>
+                            state.unlocked ? onUpgradeAgent(id) : onUnlockAgent(id)
+                          }
+                          className={`min-h-[40px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                            canAfford
+                              ? 'rxhq-btn-emerald cursor-pointer'
+                              : 'bg-white/6 border border-white/8 text-stone-500 cursor-not-allowed'
+                          }`}
+                        >
+                          {state.unlocked ? (
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          ) : req.met ? (
+                            <Sparkles className="w-3.5 h-3.5" />
+                          ) : (
+                            <Lock className="w-3.5 h-3.5" />
+                          )}
+                          <span className="font-mono tabular-nums">
+                            {formatCompact(cost, 1)} mRX
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </section>
             </>
           )}
 
-          {/* TAB 1B: KORAK 4 HQ EXPANSION (PHASES 2-5 & PRESTIGE) */}
-          {tab === 'expansion' && (
-            <ExpansionPanel
+          {/* TAB: RXHQ 2.0 — 3-TIER PRODUCTION CHAIN, DELIVERY FLEET & R&D TREE */}
+          {tab === 'market' && (
+            <ProductionMarketPanel
               lang={lang}
               coins={player.coins}
-              diamonds={player.gems}
-              energy={bridgeState.energy}
-              nowMs={nowMs}
-              focusZone={focusedExpansionZone}
+              rxCoins={player.rxCoins}
+              rxPerSec={rxPerSec}
               agents={agents}
               expansion={expansion}
-              onAction={onExpansionAction}
-              onSpeedUpConstruction={onSpeedUpConstruction}
-              onPrestigeReset={onPrestigeReset}
-              onLaunchShuttle={onLaunchShuttle}
+              isOverdriveActive={isOverdriveActive}
+              powerEfficiency={powerGrid?.efficiency ?? 1}
+              state={productionState}
+              nowMs={nowMs}
+              onManualCraft={onManualCraft}
+              onOrderRawBatch={onOrderRawBatch}
+              onSellSpot={onSellProduct}
+              onSellAllSpot={onSellAllInventory}
+              onFulfillOrder={onShipOrder}
+              onUpgradeWarehouse={onUpgradeWarehouse}
+              onBuyFleetVehicle={onBuyFleetVehicle}
+              onStartResearch={onStartResearch}
             />
           )}
 
-          {/* TAB 1C: KORAK 5 DAILY QUESTS & CAREER ACHIEVEMENTS */}
+          {/* TAB: KORAK 8 — DAILY QUESTS & CAREER ACHIEVEMENTS */}
           {tab === 'quests' && (
             <QuestsPanel
               lang={lang}
@@ -555,20 +869,45 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
             />
           )}
 
-          {/* TAB 2: APPROVALS INBOX */}
+          {/* TAB: RXHQ 2.0 — 4 CITY PLOTS, ORBITAL MEGAPROJECT, 3D WINGS & PHASES */}
+          {tab === 'expansion' && (
+            <ExpansionPanel
+              lang={lang}
+              coins={player.coins}
+              rxCoins={player.rxCoins}
+              diamonds={player.gems}
+              energy={bridgeState.energy}
+              nowMs={nowMs}
+              focusZone={focusedExpansionZone}
+              agents={agents}
+              expansion={expansion}
+              powerGrid={powerGrid}
+              inventory={productionState.inventory}
+              onAction={onExpansionAction}
+              onSpeedUpConstruction={onSpeedUpConstruction}
+              onSpeedUpJob={onSpeedUpJob}
+              onOpenExchange={onOpenExchange}
+              onPrestigeReset={onPrestigeReset}
+              onLaunchShuttle={onLaunchShuttle}
+            />
+          )}
+
+          {/* TAB: APPROVALS */}
           {tab === 'approvals' && (
             <>
-              <div className="flex items-center justify-between gap-3">
-                <div className="text-xs text-neutral-400 font-mono tabular-nums">
-                  {pendingApprovals.length} pending
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                <div className="text-xs text-stone-400">
+                  {pendingApprovals.length}{' '}
+                  {lang === 'sl' ? 'predlogov v čakanju' : 'pending proposals'}
                 </div>
                 <div className="flex items-center gap-2">
                   {!isLiveMode && (
                     <button
                       type="button"
                       onClick={onGenerateSimProposal}
-                      className="min-h-[40px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-medium text-[#FAF9F5] transition-colors cursor-pointer whitespace-nowrap"
+                      className="min-h-[38px] px-3 rounded-lg bg-[#1C1813] hover:bg-[#262018] border border-[#D6A85A]/30 text-xs font-semibold text-[#FAF6EF] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
+                      <Plus className="w-3.5 h-3.5 text-emerald-400" />
                       {t.approvals.generateSim}
                     </button>
                   )}
@@ -576,280 +915,250 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                     type="button"
                     onClick={onRefreshApprovals}
                     disabled={isRefreshing}
-                    className="min-h-[40px] px-3 rounded-lg border border-white/10 hover:bg-white/6 text-xs font-medium text-neutral-300 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[38px] px-3 rounded-lg bg-[#1C1813] hover:bg-[#262018] border border-[#D6A85A]/25 text-xs font-medium text-stone-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`}
+                    />
                     {t.approvals.refresh}
                   </button>
                 </div>
               </div>
 
               {pendingApprovals.length === 0 ? (
-                <div className="py-10 text-center border border-dashed border-white/10 rounded-xl px-4">
-                  <p className="text-sm font-semibold text-[#FAF9F5]">{t.approvals.emptyTitle}</p>
-                  <p className="text-xs text-neutral-400 mt-1">{t.approvals.emptyBody}</p>
+                <div className="rxhq-obsidian-card relative rounded-2xl overflow-hidden border-[#D6A85A]/30">
+                  <RxFrameCorners sizeClass="w-2.5 h-2.5" />
+                  <div className="relative h-32 w-full overflow-hidden border-b border-[#D6A85A]/20">
+                    <img
+                      src={artApprovalsDeskImg}
+                      alt=""
+                      aria-hidden="true"
+                      className="w-full h-full object-cover object-center opacity-80"
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          'linear-gradient(180deg, rgba(17,14,11,0.2) 0%, rgba(17,14,11,0.92) 100%)',
+                      }}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="py-6 px-4 text-center space-y-1">
+                    <div className="font-display text-sm font-bold text-[#FAF6EF]">
+                      {t.approvals.emptyTitle}
+                    </div>
+                    <div className="text-xs text-stone-400">{t.approvals.emptyBody}</div>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {pendingApprovals.map((item) => {
-                    const cfg = AGENT_CONFIGS[item.agentId];
+                    const copy = t.agents[item.agentId];
                     return (
                       <article
                         key={item.id}
-                        className="rounded-xl bg-[#14171C] border border-white/8 p-4"
+                        className="rxhq-obsidian-card rounded-xl p-4 space-y-3"
                       >
-                        <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
-                          <span className="font-medium" style={{ color: cfg.accent }}>
-                            {t.agents[item.agentId].name}
-                          </span>
-                          <span className="font-mono tabular-nums inline-flex items-center gap-1">
-                            <Clock className="w-3 h-3" />
-                            {formatRelativeTime(item.createdAt)}
-                          </span>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            {renderRobotAvatar(item.agentId, 'w-12 h-12')}
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-bold text-[#E6BE73]">
+                                  {copy.name}
+                                </span>
+                                <span className="font-mono text-[11px] text-stone-400">
+                                  {item.source === 'supabase' ? 'LIVE' : 'SIM'}
+                                </span>
+                              </div>
+                              <h3 className="mt-1 font-display text-sm font-bold text-[#FAF6EF]">
+                                {item.title}
+                              </h3>
+                              <p className="mt-1 text-xs leading-relaxed text-stone-300">
+                                {item.details}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right font-mono tabular-nums text-xs shrink-0 bg-[#110E0B]/80 border border-[#D6A85A]/22 rounded-lg px-2.5 py-1.5">
+                            <div className="text-emerald-400 font-bold">
+                              +{item.rewardRx} RX
+                            </div>
+                            <div className="text-violet-300 text-[11px]">
+                              +{item.rewardLp} RXP
+                            </div>
+                          </div>
                         </div>
-                        <h3 className="mt-1.5 text-sm font-semibold text-[#FAF9F5]">{item.title}</h3>
-                        <p className="mt-1 text-xs leading-relaxed text-neutral-300">{item.details}</p>
 
-                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/8">
-                          <div className="font-mono tabular-nums text-xs text-[#4ADE80]">
-                            +{item.rewardRx} RX · +{item.rewardLp} LP
-                            {item.rewardGems > 0 ? ` · +${item.rewardGems} Gems` : ''}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => onRejectItem(item.id)}
-                              className="min-h-[40px] px-3 rounded-lg bg-white/6 hover:bg-white/12 text-xs font-medium text-neutral-300 transition-colors cursor-pointer"
-                            >
-                              {t.approvals.reject}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onApproveItem(item.id)}
-                              className="min-h-[40px] px-3.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-xs font-semibold text-black inline-flex items-center gap-1 transition-colors cursor-pointer"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              {t.approvals.approve}
-                            </button>
-                          </div>
+                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/8">
+                          <button
+                            type="button"
+                            onClick={() => onRejectItem(item.id)}
+                            className="min-h-[38px] px-3.5 rounded-lg bg-white/6 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/40 text-xs font-semibold text-stone-300 hover:text-rose-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                            {t.approvals.reject}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onApproveItem(item.id)}
+                            className="min-h-[38px] px-4 rounded-lg text-xs font-bold rxhq-btn-emerald inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {t.approvals.approve}
+                          </button>
                         </div>
                       </article>
                     );
                   })}
                 </div>
               )}
-
-              {resolvedApprovals.length > 0 && (
-                <div className="pt-2">
-                  <div className="divide-y divide-white/8 border-t border-white/8">
-                    {resolvedApprovals.slice(0, 6).map((item) => (
-                      <div key={item.id} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                        <span className="text-neutral-400 truncate">{item.title}</span>
-                        <span
-                          className={`font-medium shrink-0 ${
-                            item.status === 'approved' ? 'text-emerald-400' : 'text-neutral-500'
-                          }`}
-                        >
-                          {item.status === 'approved' ? t.approvals.approved : t.approvals.rejected}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </>
           )}
 
-          {/* TAB 2B: UNIFIED RAXDEV SHOP & 7-DAY STREAK */}
+          {/* TAB: RAXDEV SHOP & 7-DAY STREAK */}
           {tab === 'shop' && (
             <RaxdevShopPanel
               lang={lang}
               coins={player.coins}
+              rxCoins={player.rxCoins}
               diamonds={player.gems}
               bridgeState={bridgeState}
               canClaimStreak={canClaimStreak}
               saveSlots={saveSlots}
               onClaimDailyStreak={onClaimDailyStreak}
               onBuyOrEquipItem={onBuyOrEquipShopItem}
+              onOpenExchange={onOpenExchange}
               onSaveToSlot={onSaveToSlot}
               onLoadFromSlot={onLoadFromSlot}
             />
           )}
 
-          {/* TAB 3: AGENT LOGS */}
-          {tab === 'logs' && (
-            <>
-              {logs.length === 0 ? (
-                <div className="py-10 text-center text-xs text-neutral-400">{t.logs.empty}</div>
-              ) : (
-                <div className="divide-y divide-white/8">
-                  {logs.map((entry) => {
-                    const cfg = AGENT_CONFIGS[entry.agentId];
-                    return (
-                      <div key={entry.id} className="py-3 first:pt-0">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold" style={{ color: cfg.accent }}>
-                            {t.agents[entry.agentId].name}
-                          </span>
-                          <span className="font-mono tabular-nums text-neutral-500">
-                            {formatRelativeTime(entry.createdAt)}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm font-medium text-[#FAF9F5]">{entry.title}</p>
-                        {entry.details && entry.details !== entry.title && (
-                          <p className="mt-0.5 text-xs text-neutral-400 leading-relaxed whitespace-pre-wrap">
-                            {entry.details}
-                          </p>
-                        )}
-                        {(entry.rxDelta || entry.lpDelta || entry.gemsDelta) && (
-                          <div className="mt-1.5 font-mono tabular-nums text-[11px] text-emerald-400">
-                            {entry.rxDelta ? `+${formatCompact(entry.rxDelta, 1)} RX` : ''}
-                            {entry.lpDelta ? ` · +${formatCompact(entry.lpDelta, 0)} LP` : ''}
-                            {entry.gemsDelta ? ` · +${entry.gemsDelta} Gems` : ''}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )}
-
-          {/* TAB 4: MONTHLY SEASONAL RXP LEADERBOARD & VIRTUAL REWARDS */}
+          {/* TAB: WEEKLY LEAGUE, MONTHLY SEASON MILESTONES & PRIZE POOL */}
           {tab === 'league' && (
             <>
-              <section className="rounded-xl bg-[#14171C] border border-white/10 p-4 space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Active Weekly Prize Pool Illustrated Banner */}
+              <section className="rxhq-obsidian-card relative rounded-2xl overflow-hidden border-[#D6A85A]/40">
+                <RxFrameCorners sizeClass="w-2.5 h-2.5" />
+                <img
+                  src={bannerMissionsLeagueImg}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover object-right opacity-55 pointer-events-none select-none"
+                  draggable={false}
+                />
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    background:
+                      'linear-gradient(95deg, rgba(17,14,11,0.96) 0%, rgba(17,14,11,0.88) 54%, rgba(17,14,11,0.45) 100%)',
+                  }}
+                  aria-hidden="true"
+                />
+                <div className="relative z-10 p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
-                      <Trophy className="w-5 h-5" />
+                    <div className="w-11 h-11 rounded-xl bg-amber-400/16 border border-[#D6A85A]/45 flex items-center justify-center text-amber-300 shrink-0 shadow-[0_0_24px_rgba(214,168,90,0.2)]">
+                      <Gift className="w-5 h-5" />
                     </div>
                     <div>
-                      <h3 className="font-display text-base font-bold text-[#FAF9F5]">
-                        {tierCopy.name}
+                      <h3 className="font-display text-sm sm:text-base font-bold text-[#FAF6EF]">
+                        {t.league.prizePoolTitle}
                       </h3>
-                      <p className="text-xs text-neutral-400">{tierCopy.perk}</p>
+                      <p className="text-xs text-amber-200/85 mt-0.5">
+                        {weeklyPool
+                          ? `${t.league.weeklyPoolValue}: ${Math.max(
+                              100,
+                              Math.round(weeklyPool.playerPoolEur * 100)
+                            ).toLocaleString('en-US')} RX (${t.league.poolPlayerShare})`
+                          : t.league.prizePoolSubtitle}
+                      </p>
                     </div>
                   </div>
-                  <div className="text-right font-mono tabular-nums">
-                    <div className="text-[11px] text-amber-300">
-                      {lang === 'sl'
-                        ? `Reset čez ${seasonInfo.daysLeft}d ${seasonInfo.hoursLeft}h`
-                        : `Reset in ${seasonInfo.daysLeft}d ${seasonInfo.hoursLeft}h`}
-                    </div>
-                    <div className="text-lg font-bold text-[#4ADE80]">
-                      #{playerRankEntry?.rank ?? 50} / 50
-                    </div>
-                  </div>
-                </div>
-
-                {/* Fairness note */}
-                <div className="rounded-lg bg-black/40 border border-white/8 px-3 py-2 text-[11px] text-neutral-300 leading-relaxed">
-                  {lang === 'sl'
-                    ? 'Poštena sezonska pravila: 1. v mesecu se na 0 ponastavijo samo sezonske RXP točke. Tvoji RX kovanci, 💎 RAX Diamanti, nivoji robotkov, Trgovina in Prestige ostanejo trajni.'
-                    : 'Fair seasonal reset: only monthly RXP resets to 0 on the 1st of each month. Your RX coins, 💎 RAX Diamonds, robot levels, Shop items & Prestige stay permanent.'}
-                </div>
-
-                {/* Top 3 + Lucky Draw Virtual Rewards */}
-                <div className="pt-2 border-t border-white/8">
-                  <div className="flex items-center justify-between text-xs mb-2">
-                    <span className="font-semibold text-[#FAF9F5]">
-                      {lang === 'sl'
-                        ? `Mesečne virtualne nagrade (${seasonInfo.monthKey})`
-                        : `Monthly Virtual Rewards (${seasonInfo.monthKey})`}
-                    </span>
-                    {weeklyPool && weeklyPool.playerPoolEur > 0 && (
-                      <span className="font-mono text-[11px] text-neutral-400">
-                        {t.league.prizePoolTitle}: €{weeklyPoolEur.toFixed(2)}
+                  <div className="flex items-center gap-2 text-xs">
+                    {syncMode === 'rpc_verified' ? (
+                      <span className="inline-flex items-center gap-1 font-mono text-emerald-300 bg-[#110E0B]/80 border border-emerald-400/35 px-3 py-1.5 rounded-lg">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {t.stage2.modes.rpc_verified}
                       </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onOpenStage2}
+                        className="min-h-[38px] px-3.5 rounded-xl rxhq-btn-brass text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        {t.stage2.openButton}
+                      </button>
                     )}
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                    <div className="rounded-lg bg-amber-400/12 border border-amber-400/35 p-2">
-                      <div className="font-bold text-amber-300">#1</div>
-                      <div className="font-mono text-white font-semibold mt-0.5">+50 💎</div>
-                      <div className="text-[10px] text-amber-200 truncate">
-                        👑 {lang === 'sl' ? 'CEO Meseca' : 'Monthly CEO'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-white/[0.04] border border-white/10 p-2">
-                      <div className="font-bold text-neutral-200">#2</div>
-                      <div className="font-mono text-sky-300 font-semibold mt-0.5">+30 💎</div>
-                      <div className="text-[10px] text-neutral-400 truncate">
-                        {lang === 'sl' ? 'Srebrna krona' : 'Silver Crown'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-white/[0.04] border border-white/10 p-2">
-                      <div className="font-bold text-orange-300">#3</div>
-                      <div className="font-mono text-sky-300 font-semibold mt-0.5">+15 💎</div>
-                      <div className="text-[10px] text-neutral-400 truncate">
-                        {lang === 'sl' ? 'Bronasti pokal' : 'Bronze Trophy'}
-                      </div>
-                    </div>
-                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-400/25 p-2">
-                      <div className="font-bold text-emerald-300">
-                        {lang === 'sl' ? 'Srečni žreb' : 'Lucky Draw'}
-                      </div>
-                      <div className="font-mono text-emerald-200 font-semibold mt-0.5">+10 💎</div>
-                      <div className="text-[10px] text-neutral-400 truncate">
-                        {lang === 'sl' ? '100+ RXP v mesecu' : '100+ RXP / month'}
-                      </div>
-                    </div>
                   </div>
                 </div>
               </section>
 
-              {/* Claimable Monthly RXP Milestones */}
-              <section className="rounded-xl bg-[#14171C] border border-white/10 p-4 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <h3 className="font-semibold text-[#FAF9F5]">
+              {/* Monthly Season Milestones & Reset Countdown */}
+              <section className="rxhq-obsidian-card rounded-xl p-4 space-y-3 border-[#D6A85A]/28">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <CalendarClock className="w-4 h-4 text-[#E6BE73]" />
+                    <h3 className="font-display text-sm font-bold text-[#FAF6EF]">
+                      {lang === 'sl'
+                        ? `Sezonski mejniki (${seasonCountdown.monthKey})`
+                        : `Season Milestones (${seasonCountdown.monthKey})`}
+                    </h3>
+                  </div>
+                  <span className="font-mono text-[11px] text-stone-400">
                     {lang === 'sl'
-                      ? 'Mesečni RXP mejniki (prevzemi takoj)'
-                      : 'Monthly RXP Milestones (Claim Now)'}
-                  </h3>
-                  <span className="font-mono tabular-nums text-violet-300">
-                    {formatCompact(player.leaguePoints, 0)} RXP
+                      ? `Reset čez ${seasonCountdown.daysLeft}d ${seasonCountdown.hoursLeft}h`
+                      : `Reset in ${seasonCountdown.daysLeft}d ${seasonCountdown.hoursLeft}h`}
                   </span>
                 </div>
-                <div className="space-y-2">
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {MONTHLY_SEASON_MILESTONES.map((ms) => {
-                    const claimKey = `${seasonInfo.monthKey}:${ms.id}`;
-                    const claimed = expansion.claimedSeasonMilestones.includes(claimKey);
+                    const claimed = expansion.claimedSeasonMilestones.includes(ms.id);
                     const reached = player.leaguePoints >= ms.rxpRequired;
                     return (
                       <div
                         key={ms.id}
-                        className="flex items-center justify-between gap-3 rounded-lg bg-black/35 border border-white/8 px-3 py-2"
+                        className={`rounded-xl border p-3 flex flex-col justify-between gap-2 ${
+                          claimed
+                            ? 'bg-emerald-500/10 border-emerald-400/35'
+                            : reached
+                              ? 'bg-amber-400/12 border-amber-400/55'
+                              : 'bg-black/35 border-white/8'
+                        }`}
                       >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-[#FAF9F5] truncate">
+                        <div>
+                          <div className="text-xs font-bold text-[#FAF6EF]">
                             {lang === 'sl' ? ms.titleSl : ms.titleEn}
                           </div>
-                          <div className="text-[11px] font-mono text-emerald-400">
+                          <div className="mt-1 font-mono text-[11px] text-stone-300">
                             +{ms.diamonds} 💎 · +{formatCompact(ms.rx, 0)} RX
                           </div>
                         </div>
                         {claimed ? (
-                          <span className="text-[11px] font-semibold text-emerald-400 shrink-0">
-                            ✓ {lang === 'sl' ? 'Prevzeto' : 'Claimed'}
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                            <Check className="w-3.5 h-3.5" />
+                            {lang === 'sl' ? 'Prevzeto' : 'Claimed'}
                           </span>
                         ) : (
                           <button
                             type="button"
                             disabled={!reached}
                             onClick={() => onClaimSeasonMilestone(ms)}
-                            className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold transition-colors shrink-0 ${
+                            className={`min-h-[34px] px-3 rounded-lg text-[11px] font-bold whitespace-nowrap ${
                               reached
-                                ? 'bg-[#22C55E] hover:bg-[#16A34A] text-black cursor-pointer'
-                                : 'bg-white/6 text-neutral-500 cursor-not-allowed'
+                                ? 'rxhq-btn-brass cursor-pointer'
+                                : 'bg-white/6 text-stone-500 cursor-not-allowed'
                             }`}
                           >
                             {reached
                               ? lang === 'sl'
                                 ? 'Prevzemi'
                                 : 'Claim'
-                              : `${formatCompact(ms.rxpRequired, 0)} RXP`}
+                              : `${formatCompact(player.leaguePoints, 0)}/${formatCompact(
+                                  ms.rxpRequired,
+                                  0
+                                )}`}
                           </button>
                         )}
                       </div>
@@ -858,61 +1167,169 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                 </div>
               </section>
 
-              {/* 50-player Monthly RXP Standings */}
-              <section>
-                <div className="flex items-center justify-between text-xs text-neutral-400 mb-2">
-                  <span>{t.league.promotionZone}</span>
-                  <span className="font-mono">RXP</span>
-                </div>
-                <div className="divide-y divide-white/6 border-t border-white/8">
-                  {leagueEntries.slice(0, 20).map((row) => (
+              {/* Current Tier & Progress */}
+              <section className="rxhq-obsidian-card rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-3">
                     <div
-                      key={`${row.rank}-${row.username}`}
-                      className={`py-2.5 px-2.5 flex items-center justify-between text-xs ${
-                        row.isPlayer
-                          ? 'bg-emerald-500/12 rounded-lg text-[#FAF9F5] font-semibold'
-                          : 'text-neutral-300'
+                      className="w-11 h-11 rounded-xl flex items-center justify-center border border-[#D6A85A]/30"
+                      style={{ backgroundColor: `${TIER_ACCENT[player.leagueTier]}22` }}
+                    >
+                      <Award className="w-5 h-5" style={{ color: TIER_ACCENT[player.leagueTier] }} />
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-stone-400">{tierInfo.perk}</div>
+                      <div className="font-display text-base font-bold text-[#FAF6EF]">
+                        {tierInfo.name}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[11px] text-stone-400">{t.lp}</div>
+                    <div className="font-mono tabular-nums text-lg font-bold text-violet-300">
+                      {formatCompact(player.leaguePoints, 0)} RXP
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between text-xs text-stone-400 mb-1.5">
+                    <span>
+                      {tierThreshold.next
+                        ? `${lang === 'sl' ? 'Naslednja liga' : 'Next tier'}: ${
+                            t.league.tiers[tierThreshold.next].name
+                          }`
+                        : lang === 'sl'
+                          ? 'Najvišja liga'
+                          : 'Maximum tier'}
+                    </span>
+                    <span className="font-mono tabular-nums text-[#E6BE73]">
+                      {tierPercent}%
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/8 overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${tierPercent}%`,
+                        background: `linear-gradient(90deg, ${TIER_ACCENT[player.leagueTier]}, #34D399)`,
+                      }}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* Weekly Leaderboard */}
+              <section className="rxhq-obsidian-card rounded-xl p-4 space-y-2">
+                <div className="flex items-center justify-between pb-1">
+                  <h3 className="font-display text-sm font-bold text-[#FAF6EF]">
+                    {t.league.promotionZone}
+                  </h3>
+                  <span className="text-[11px] text-stone-400">
+                    {isLiveMode ? t.modeLive : t.modeSim}
+                  </span>
+                </div>
+                <div className="divide-y divide-white/8">
+                  {leaderboard.map((entry) => (
+                    <div
+                      key={`${entry.username}-${entry.rank}`}
+                      className={`py-2.5 flex items-center justify-between gap-3 ${
+                        entry.isPlayer
+                          ? 'bg-emerald-500/12 -mx-2.5 px-2.5 rounded-lg border border-emerald-400/30'
+                          : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span
-                          className={`w-6 font-mono tabular-nums ${
-                            row.rank <= 3
-                              ? 'text-amber-300 font-bold'
-                              : row.rank <= 15
-                                ? 'text-emerald-400'
-                                : 'text-neutral-500'
+                          className={`w-6 font-mono tabular-nums text-xs font-bold ${
+                            entry.rank === 1
+                              ? 'text-amber-300'
+                              : entry.rank === 2
+                                ? 'text-stone-200'
+                                : entry.rank === 3
+                                  ? 'text-amber-500'
+                                  : 'text-stone-500'
                           }`}
                         >
-                          #{row.rank}
+                          #{entry.rank}
                         </span>
-                        <span className="truncate">
-                          {row.isPlayer && PROFILE_BADGE_META[bridgeState.equippedBadge]?.icon
-                            ? `${PROFILE_BADGE_META[bridgeState.equippedBadge].icon} `
-                            : ''}
-                          {row.username}
+                        <span className="text-sm font-medium text-[#FAF6EF] truncate">
+                          {entry.username}
+                          {entry.isPlayer && (
+                            <span className="ml-2 font-mono text-[10px] text-emerald-400 uppercase">
+                              ({lang === 'sl' ? 'TI' : 'YOU'})
+                            </span>
+                          )}
                         </span>
                       </div>
-                      <span className="font-mono tabular-nums text-violet-300">
-                        {formatCompact(row.lp, 0)} RXP
+                      <span className="font-mono tabular-nums text-xs font-bold text-violet-300 shrink-0">
+                        {formatCompact(entry.lp, 0)} RXP
                       </span>
                     </div>
                   ))}
-                  {playerRankEntry && playerRankEntry.rank > 20 && (
-                    <div className="py-2.5 px-2.5 mt-1 bg-emerald-500/14 rounded-lg flex items-center justify-between text-xs font-semibold text-[#FAF9F5]">
-                      <div className="flex items-center gap-3">
-                        <span className="w-6 font-mono tabular-nums text-emerald-400">
-                          #{playerRankEntry.rank}
-                        </span>
-                        <span>{playerRankEntry.username}</span>
-                      </div>
-                      <span className="font-mono tabular-nums text-violet-300">
-                        {formatCompact(playerRankEntry.lp, 0)} RXP
-                      </span>
-                    </div>
-                  )}
                 </div>
               </section>
+            </>
+          )}
+
+          {/* TAB: ACTIVITY LOGS */}
+          {tab === 'logs' && (
+            <>
+              {logs.length === 0 ? (
+                <div className="rxhq-obsidian-card rounded-xl py-12 text-center text-sm text-stone-400">
+                  {t.logs.empty}
+                </div>
+              ) : (
+                <div className="rxhq-obsidian-card rounded-xl p-3 sm:p-4 divide-y divide-white/8">
+                  {logs.map((entry) => {
+                    const copy = t.agents[entry.agentId];
+                    const ts = new Date(entry.createdAt);
+                    const timeStr = ts.toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    });
+                    return (
+                      <div
+                        key={entry.id}
+                        className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {renderRobotAvatar(entry.agentId, 'w-10 h-10')}
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-[#FAF6EF] leading-snug">
+                              {entry.title}
+                            </div>
+                            {entry.details && (
+                              <div className="text-xs text-stone-400 leading-snug mt-0.5">
+                                {entry.details}
+                              </div>
+                            )}
+                            <div className="mt-0.5 flex items-center gap-2 text-[11px] text-stone-500 font-mono">
+                              <span className="text-[#E6BE73]/85">{copy.name}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{timeStr}</span>
+                            </div>
+                          </div>
+                        </div>
+                        {(entry.rxDelta || entry.lpDelta) && (
+                          <div className="font-mono tabular-nums text-xs text-right shrink-0">
+                            {entry.rxDelta ? (
+                              <div className="text-emerald-400 font-semibold">
+                                +{formatCompact(entry.rxDelta, 0)} RX
+                              </div>
+                            ) : null}
+                            {entry.lpDelta ? (
+                              <div className="text-violet-300">
+                                +{formatCompact(entry.lpDelta, 0)} RXP
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </>
           )}
         </div>

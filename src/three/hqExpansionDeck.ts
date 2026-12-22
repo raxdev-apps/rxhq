@@ -9,7 +9,9 @@ import type { AgentId } from '../types/bothq';
 import {
   createRxVoxelRobot,
   disposeRxRobot,
+  getSavedRobotAppearance,
   setRobotInnerCoreColor,
+  setRobotStudioAppearance,
   updateRxRobot,
   type InnerCoreColorMode,
   type RxVoxelRobotRig,
@@ -38,6 +40,7 @@ export interface ExpansionDeckHandle {
   campusCenter: THREE.Vector3;
   zoneAnchors: Record<ConstructionZoneKey, THREE.Vector3>;
   setInnerCoreMode: (mode: InnerCoreColorMode) => void;
+  refreshAppearances: () => void;
   dispose: () => void;
   update: (
     expansion: ExpansionState,
@@ -1791,6 +1794,13 @@ export function buildHqExpansionDeck(
     }
   };
 
+  const refreshAppearances = (): void => {
+    for (let i = 0; i < allBabyCampusBots.length; i++) {
+      const rig = allBabyCampusBots[i].rig;
+      setRobotStudioAppearance(rig, getSavedRobotAppearance(rig.agentId));
+    }
+  };
+
   const dispose = (): void => {
     for (let i = 0; i < allBabyCampusBots.length; i++) {
       disposeRxRobot(allBabyCampusBots[i].rig);
@@ -1808,6 +1818,7 @@ export function buildHqExpansionDeck(
     campusCenter,
     zoneAnchors,
     setInnerCoreMode,
+    refreshAppearances,
     dispose,
     update,
   };

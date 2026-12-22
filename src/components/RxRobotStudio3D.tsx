@@ -35,14 +35,19 @@ import {
   createVoxelGeometryCache,
   disposeRxRobot,
   getSavedInnerCoreMode,
+  getSavedRobotAppearance,
+  getSavedRobotAppearances,
   ROLE_ORDER,
   ROLE_STYLE_CONFIGS,
+  saveAllRobotAppearances,
   saveInnerCoreMode,
+  saveRobotAppearance,
   setRobotInnerCoreColor,
   setRobotStudioAppearance,
   triggerRobotTap,
   updateRxRobot,
   type InnerCoreColorMode,
+  type RobotAppearanceMap,
   type RobotPose,
   type RobotShellFinish,
   type RxVoxelRobotRig,
@@ -308,8 +313,30 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
   };
   const [controlsOpen, setControlsOpen] = useState<boolean>(true);
   const [dockTab, setDockTab] = useState<StudioDockTab>('customize');
-  const [customAccentHex, setCustomAccentHex] = useState<number | null>(null);
-  const [shellFinish, setShellFinish] = useState<RobotShellFinish>('ivory');
+  const [appearances, setAppearances] = useState<RobotAppearanceMap>(() =>
+    getSavedRobotAppearances()
+  );
+  const currentAppearance = appearances[selectedAgent] ?? {
+    accentHex: null,
+    shellFinish: 'ivory' as RobotShellFinish,
+  };
+  const customAccentHex = currentAppearance.accentHex;
+  const shellFinish = currentAppearance.shellFinish;
+  const updateCurrentAppearance = (patch: {
+    accentHex?: number | null;
+    shellFinish?: RobotShellFinish;
+  }) => {
+    const nextCfg = {
+      accentHex: patch.accentHex !== undefined ? patch.accentHex : currentAppearance.accentHex,
+      shellFinish:
+        patch.shellFinish !== undefined ? patch.shellFinish : currentAppearance.shellFinish,
+    };
+    if (viewMode === 'lineup') {
+      setAppearances(saveAllRobotAppearances(nextCfg));
+    } else {
+      setAppearances(saveRobotAppearance(selectedAgent, nextCfg));
+    }
+  };
   const [backdropTheme, setBackdropTheme] = useState<StudioBackdropTheme>('cyber');
   const [lightingMood, setLightingMood] = useState<StudioLightingMood>('studio');
   const [bubbleIdx, setBubbleIdx] = useState<number>(0);
@@ -348,6 +375,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     applyInnerCore: (mode: InnerCoreColorMode) => void;
     applyStudioCustomization: (opts: {
       agentId: AgentId;
+      appearances: RobotAppearanceMap;
       accentHex: number | null;
       shellFinish: RobotShellFinish;
       backdropTheme: StudioBackdropTheme;
@@ -391,6 +419,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
       pose === 'rest' ? (lang === 'sl' ? 'Spanje' : 'Sleep') : t.studio3d.poses[pose];
     bridge.applyStudioCustomization({
       agentId: selectedAgent,
+      appearances,
       accentHex: customAccentHex,
       shellFinish,
       backdropTheme,
@@ -403,6 +432,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     });
   }, [
     selectedAgent,
+    appearances,
     customAccentHex,
     shellFinish,
     backdropTheme,
@@ -611,12 +641,19 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     const bigScreenCanvas = document.createElement('canvas');
     bigScreenCanvas.width = 1408;
     bigScreenCanvas.height = 576;
-    const initRoleHex = `#${ROLE_STYLE_CONFIGS[selectedAgentRef.current].gColor.toString(16).padStart(6, '0')}`;
+    const initSavedApp = getSavedRobotAppearance(selectedAgentRef.current);
+    const initEffectiveHex =
+      initSavedApp.accentHex ?? ROLE_STYLE_CONFIGS[selectedAgentRef.current].gColor;
+    const initRoleHex = `#${initEffectiveHex.toString(16).padStart(6, '0')}`;
+    const initFinishLabels: Record<RobotShellFinish, string> =
+      lang === 'sl'
+        ? { ivory: 'Slonovina', titanium: 'Titan', obsidian: 'Obsidian', gold: 'Zlato', mint: 'Mint' }
+        : { ivory: 'Ivory', titanium: 'Titanium', obsidian: 'Obsidian', gold: 'Gold', mint: 'Mint' };
     drawBigStudioCanvas(bigScreenCanvas, {
       robotName: t.agents[selectedAgentRef.current].name,
       roleText: t.agents[selectedAgentRef.current].role,
       accentHex: initRoleHex,
-      finishLabel: lang === 'sl' ? 'Slonovina' : 'Ivory',
+      finishLabel: initFinishLabels[initSavedApp.shellFinish],
       innerLabel:
         lang === 'sl'
           ? innerCoreMode === 'ivory'
@@ -796,14 +833,13 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
         const effectiveAccent = opts.accentHex ?? ROLE_STYLE_CONFIGS[opts.agentId].gColor;
         const accentCss = `#${effectiveAccent.toString(16).padStart(6, '0')}`;
 
-        // Update active robot's live color & shell material
+        // Update every robot's live color & shell material from the unified Studio map
         rigs.forEach((r, rid) => {
-          if (rid === opts.agentId || viewModeRef.current === 'lineup') {
-            setRobotStudioAppearance(r, {
-              accentHex: opts.accentHex,
-              shellFinish: opts.shellFinish,
-            });
-          }
+          const cfg = opts.appearances[rid] ?? { accentHex: null, shellFinish: 'ivory' };
+          setRobotStudioAppearance(r, {
+            accentHex: cfg.accentHex,
+            shellFinish: cfg.shellFinish,
+          });
         });
 
         // Sync turntable neon trim & rim light to chosen color!
@@ -1562,7 +1598,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                             type="button"
                             onClick={() => {
                               soundEngine.playTap();
-                              setCustomAccentHex(sw.hex);
+                              updateCurrentAppearance({ accentHex: sw.hex });
                             }}
                             title={swLabel}
                             className={`h-7 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -1585,8 +1621,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                       type="button"
                       onClick={() => {
                         soundEngine.playTap();
-                        setCustomAccentHex(null);
-                        setShellFinish('ivory');
+                        updateCurrentAppearance({ accentHex: null, shellFinish: 'ivory' });
                         setBackdropTheme('cyber');
                         setLightingMood('studio');
                         handleSelectInnerCore('ivory');
@@ -1618,7 +1653,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                           type="button"
                           onClick={() => {
                             soundEngine.playTap();
-                            setShellFinish(fin.id);
+                            updateCurrentAppearance({ shellFinish: fin.id });
                           }}
                           className={`h-7 px-2.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                             shellFinish === fin.id
@@ -1637,12 +1672,12 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                       </span>
                       {(
                         [
+                          { id: 'ivory', label: lang === 'sl' ? 'Bela' : 'White', swatch: '#ebe7de' },
                           {
                             id: 'roleMain',
                             label: lang === 'sl' ? 'Barva' : 'Color',
                             swatch: `#${ROLE_STYLE_CONFIGS[selectedAgent].gColor.toString(16).padStart(6, '0')}`,
                           },
-                          { id: 'ivory', label: lang === 'sl' ? 'Bela' : 'White', swatch: '#ebe7de' },
                           { id: 'black', label: lang === 'sl' ? 'Črna' : 'Black', swatch: '#07080b' },
                         ] as Array<{ id: InnerCoreColorMode; label: string; swatch: string }>
                       ).map((opt) => (

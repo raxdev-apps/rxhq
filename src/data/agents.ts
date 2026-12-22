@@ -1,19 +1,21 @@
 import type { RaxdevBridgeState } from '../services/raxdevBridge';
 import type { AgentConfig, AgentId, AgentState, Lang, LeagueEntry, LeagueTier, PlayerState } from '../types/bothq';
+import { ECONOMY_VERSION } from './economyV2';
 import {
   getEvolutionMilestone,
   getNeighborSynergyBonus,
-  getShopPermanentMultiplier,
+  getShopAdditiveBonus,
 } from './evolutionAndShop';
 
 /**
- * Korak 2 — Final 4 Basic + 2 Extra Offices (matching locked 3D RX Astro models):
- * 1. scout   -> RXDEV1 (Green)          — 0 RX (Free / Google login)
- * 2. oracle  -> Arhitekt (Blue/Teal)    — 300 RX (Visit >= 1 other RAXDEV app)
- * 3. manager -> Bankir (Orange/Gold)    — 1,000 RX (3-day streak)
- * 4. closer  -> Kreativc (Violet)       — 2,500 RX (Visit >= 3 distinct RAXDEV apps)
- * 5. sparky  -> Analitik / QA (Cyan)    — 4,500 RX (All 4 basic robots unlocked; +15% HQ bonus)
- * 6. creator -> Inženir / Koordinator (Red/Bronze) — 7,500 RX (Lvl 5 in offices 1–4; +20% HQ bonus)
+ * RXHQ 2.0 — Calibrated Slow-Burn Economy (mRX working currency -> 1,000 mRX = 1 RX)
+ *
+ * 1. scout   -> RXDEV1 (Green)                   — 0 mRX (Free)
+ * 2. oracle  -> Arhitekt (Blue/Teal)             — 220 mRX (Visit >= 1 other RAXDEV app)
+ * 3. manager -> Bankir (Orange/Gold)             — 750 mRX (3-day streak)
+ * 4. closer  -> Kreativc (Violet)                — 1,900 mRX (Visit >= 3 distinct RAXDEV apps)
+ * 5. sparky  -> Analitik / QA (Cyan)             — 4,200 mRX (All 4 basic robots unlocked; +15% HQ)
+ * 6. creator -> Inženir / Koordinator (Bronze)   — 8,500 mRX (Lvl 5 in offices 1–4; +20% HQ)
  */
 export const AGENT_ORDER: AgentId[] = ['scout', 'oracle', 'manager', 'closer', 'sparky', 'creator'];
 
@@ -36,9 +38,9 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
     accent: '#22C55E',
     accentSoft: 'rgba(34, 197, 94, 0.16)',
     unlockCost: 0,
-    baseCost: 50,
-    baseRxOutput: 1.5,
-    baseLpOutput: 0.4,
+    baseCost: 45,
+    baseRxOutput: 0.55,
+    baseLpOutput: 0.25,
     isoX: -0.35,
     isoY: -1.45,
     tierElevation: 36,
@@ -48,10 +50,10 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
     id: 'oracle',
     accent: '#10B981',
     accentSoft: 'rgba(16, 185, 129, 0.16)',
-    unlockCost: 300,
-    baseCost: 90,
-    baseRxOutput: 3.0,
-    baseLpOutput: 0.7,
+    unlockCost: 220,
+    baseCost: 95,
+    baseRxOutput: 1.15,
+    baseLpOutput: 0.45,
     isoX: -2.0,
     isoY: -1.45,
     tierElevation: 28,
@@ -61,10 +63,10 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
     id: 'manager',
     accent: '#F59E0B',
     accentSoft: 'rgba(245, 158, 11, 0.16)',
-    unlockCost: 1000,
-    baseCost: 220,
-    baseRxOutput: 6.5,
-    baseLpOutput: 1.5,
+    unlockCost: 750,
+    baseCost: 210,
+    baseRxOutput: 2.4,
+    baseLpOutput: 0.85,
     isoX: 0.0,
     isoY: 1.65,
     tierElevation: 24,
@@ -74,10 +76,10 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
     id: 'closer',
     accent: '#8B5CF6',
     accentSoft: 'rgba(139, 92, 246, 0.16)',
-    unlockCost: 2500,
-    baseCost: 480,
-    baseRxOutput: 13.5,
-    baseLpOutput: 2.6,
+    unlockCost: 1900,
+    baseCost: 460,
+    baseRxOutput: 4.6,
+    baseLpOutput: 1.4,
     isoX: 1.45,
     isoY: 0.15,
     tierElevation: 12,
@@ -87,10 +89,10 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
     id: 'sparky',
     accent: '#06B6D4',
     accentSoft: 'rgba(6, 182, 212, 0.16)',
-    unlockCost: 4500,
-    baseCost: 950,
-    baseRxOutput: 24.0,
-    baseLpOutput: 4.0,
+    unlockCost: 4200,
+    baseCost: 920,
+    baseRxOutput: 8.2,
+    baseLpOutput: 2.2,
     isoX: 1.75,
     isoY: -1.55,
     tierElevation: 26,
@@ -100,10 +102,10 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
     id: 'creator',
     accent: '#F97316',
     accentSoft: 'rgba(249, 115, 22, 0.16)',
-    unlockCost: 7500,
-    baseCost: 1800,
-    baseRxOutput: 44.0,
-    baseLpOutput: 6.8,
+    unlockCost: 8500,
+    baseCost: 1750,
+    baseRxOutput: 13.5,
+    baseLpOutput: 3.4,
     isoX: -1.65,
     isoY: 0.25,
     tierElevation: 12,
@@ -113,7 +115,7 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
 
 export function createInitialAgents(): Record<AgentId, AgentState> {
   return {
-    scout: { id: 'scout', unlocked: true, level: 1, tasksCompleted: 4, status: 'working' },
+    scout: { id: 'scout', unlocked: true, level: 1, tasksCompleted: 2, status: 'working' },
     oracle: { id: 'oracle', unlocked: false, level: 1, tasksCompleted: 0, status: 'idle' },
     manager: { id: 'manager', unlocked: false, level: 1, tasksCompleted: 0, status: 'idle' },
     closer: { id: 'closer', unlocked: false, level: 1, tasksCompleted: 0, status: 'idle' },
@@ -134,7 +136,7 @@ export function getUnlockRequirementStatus(
     case 'scout':
       return {
         met: true,
-        label: lang === 'sl' ? 'Brezplačno (Google prijava)' : 'Free (Google Sign-In)',
+        label: lang === 'sl' ? 'Brezplačno (Začetni robotek)' : 'Free (Starter Robot)',
         progress: '1/1',
       };
     case 'oracle': {
@@ -158,23 +160,23 @@ export function getUnlockRequirementStatus(
       const met = otherAppsVisited >= 3;
       return {
         met,
-        label: lang === 'sl' ? 'Odpri vsaj 3 različne RAXDEV app' : 'Open at least 3 different RAXDEV apps',
+        label: lang === 'sl' ? 'Obišči 3 različne RAXDEV apps' : 'Visit 3 distinct RAXDEV apps',
         progress: `${Math.min(3, otherAppsVisited)}/3`,
         actionHint: met ? undefined : 'open_pocket',
       };
     }
     case 'sparky': {
-      const basicUnlocked = BASIC_AGENT_IDS.filter((id) => agents[id].unlocked).length;
+      const basicUnlocked = BASIC_AGENT_IDS.filter((id) => agents[id]?.unlocked).length;
       const met = basicUnlocked >= 4;
       return {
         met,
-        label: lang === 'sl' ? 'Vsi 4 osnovni robotki odklenjeni' : 'All 4 basic robots unlocked',
+        label: lang === 'sl' ? 'Odklenjeni vsi 4 osnovni robotki' : 'All 4 basic robots unlocked',
         progress: `${basicUnlocked}/4`,
       };
     }
     case 'creator': {
       const basicAtLvl5 = BASIC_AGENT_IDS.filter(
-        (id) => agents[id].unlocked && agents[id].level >= 5
+        (id) => agents[id]?.unlocked && agents[id].level >= 5
       ).length;
       const met = basicAtLvl5 >= 4;
       return {
@@ -189,10 +191,11 @@ export function getUnlockRequirementStatus(
 export function createInitialPlayer(): PlayerState {
   const now = Date.now();
   return {
-    coins: 120,
+    coins: 120, // mRX working balance
+    rxCoins: 0, // scarce ecosystem RX
     gems: 5,
-    leaguePoints: 40,
-    xp: 35,
+    leaguePoints: 25,
+    xp: 20,
     level: 1,
     leagueTier: 'bronze',
     boostExpiresAt: null,
@@ -202,75 +205,92 @@ export function createInitialPlayer(): PlayerState {
     offlineSecondsAccumulated: 0,
     totalTaps: 0,
     cratesCollected: 0,
+    economyVersion: ECONOMY_VERSION,
+    founderV1Migrated: false,
+    exchangeHistory: [],
+    totalRxMinted: 0,
   };
 }
 
-/** Formula from blueprint: floor(BaseCost * 1.18^(L - 1)) */
+/**
+ * RXHQ 2.0 Upgrade Cost Curve: floor(BaseCost * 1.24^(L - 1)) in mRX.
+ * Steeper than v1 so Level 10/25/50/100 milestones feel genuinely earned.
+ */
 export function getUpgradeCost(agentId: AgentId, level: number): number {
   const cfg = AGENT_CONFIGS[agentId];
-  return Math.floor(cfg.baseCost * Math.pow(1.18, Math.max(0, level - 1)));
+  return Math.floor(cfg.baseCost * Math.pow(1.24, Math.max(0, level - 1)));
 }
 
-/** Overclock tier every 10 levels (+5% permanent speed + visual station upgrade) */
+/** Overclock tier every 10 levels (+5% additive speed + visual station upgrade) */
 export function getOverclockTier(level: number): number {
   return Math.floor(level / 10);
 }
 
 /**
- * Global HQ synergy multiplier (Build Plan p. 3 + Korak 3):
- * - Analitik / QA (`sparky`): +15% to entire HQ when unlocked
- * - Inženir / Koordinator (`creator`): +20% (+2% per extra level) to entire HQ when unlocked
- * - Level 100 Legenda (Apex) robots: +15% global factory bonus per Apex robot
- * - Unified RAXDEV Shop permanent multipliers (x2, x5) + active 30m Shop Booster (x2)
+ * RXHQ 2.0 Anti-Inflation Additive Global Multiplier:
+ * All HQ bonuses (team, expansion phases, city plots, R&D, shop, prestige)
+ * ADD together cleanly inside a single pool instead of compounding exponentially!
  */
 export function getManagerTeamMultiplier(
   agents: Record<AgentId, AgentState>,
   ownedShopItems: string[] = [],
   isShopBoosterActive = false,
-  expansionMultiplier = 1
+  expansionAdditiveBonus = 0,
+  extraAdditiveBonus = 0
 ): number {
-  let mult = 1;
+  let additiveBonus = 0;
+
   if (agents.sparky?.unlocked) {
-    mult += 0.15;
+    additiveBonus += 0.15;
   }
   if (agents.creator?.unlocked) {
-    mult += 0.2 + Math.max(0, agents.creator.level - 1) * 0.02;
+    additiveBonus += 0.2 + Math.min(0.6, Math.max(0, agents.creator.level - 1) * 0.015);
   }
-  // Level 100 Legenda (Apex) global factory bonus (+15% per Apex robot)
+  // Level 100 Legenda (Apex) global bonus (+15% additive per Apex robot)
   for (const id of AGENT_ORDER) {
     if (agents[id]?.unlocked && agents[id].level >= 100) {
-      mult += 0.15;
+      additiveBonus += 0.15;
     }
   }
-  mult *= getShopPermanentMultiplier(ownedShopItems);
+
+  // Shop permanent bonuses are additive (+35% / +75%) so RX scarcity stays intact
+  additiveBonus += getShopAdditiveBonus(ownedShopItems);
   if (isShopBoosterActive) {
-    mult *= 2;
+    additiveBonus += 0.35;
   }
-  mult *= Math.max(1, expansionMultiplier);
-  return mult;
+
+  // Expansion phases, city plots, megaproject, R&D, prestige (all additive!)
+  additiveBonus += Math.max(0, expansionAdditiveBonus);
+  additiveBonus += Math.max(0, extraAdditiveBonus);
+
+  return 1 + additiveBonus;
 }
 
 /**
- * Formula: BaseOutput * L * EvolutionMilestone(10/25/50/100) * NeighborSynergy * TeamMult * Overdrive
+ * RXHQ 2.0 Formula:
+ * BaseOutput * Level^0.88 * EvolutionTier * (1 + Overclock + NeighborSynergy) * GlobalAdditive * Overdrive * PowerEff
  */
 export function getAgentRxPerSec(
   agentId: AgentId,
   level: number,
   managerMultiplier = 1,
   overdriveMultiplier = 1,
-  neighborSynergyMultiplier = 1
+  neighborSynergyMultiplier = 1,
+  powerEfficiency = 1
 ): number {
   const cfg = AGENT_CONFIGS[agentId];
   const evoMult = getEvolutionMilestone(level).multiplier;
-  const overclockBonus = 1 + 0.05 * Math.floor(level / 10);
+  const overclockBonus = 0.05 * Math.floor(level / 10);
+  const synBonus = Math.max(0, neighborSynergyMultiplier - 1);
+  const levelCurve = Math.pow(Math.max(1, level), 0.88);
   return (
     cfg.baseRxOutput *
-    level *
+    levelCurve *
     evoMult *
-    overclockBonus *
-    neighborSynergyMultiplier *
+    (1 + overclockBonus + synBonus) *
     managerMultiplier *
-    overdriveMultiplier
+    overdriveMultiplier *
+    Math.max(0.45, Math.min(1, powerEfficiency))
   );
 }
 
@@ -279,19 +299,22 @@ export function getAgentLpPerSec(
   level: number,
   managerMultiplier = 1,
   overdriveMultiplier = 1,
-  neighborSynergyMultiplier = 1
+  neighborSynergyMultiplier = 1,
+  powerEfficiency = 1
 ): number {
   const cfg = AGENT_CONFIGS[agentId];
   const evoMult = getEvolutionMilestone(level).multiplier;
-  const overclockBonus = 1 + 0.05 * Math.floor(level / 10);
+  const overclockBonus = 0.05 * Math.floor(level / 10);
+  const synBonus = Math.max(0, neighborSynergyMultiplier - 1);
+  const levelCurve = Math.pow(Math.max(1, level), 0.85);
   return (
     cfg.baseLpOutput *
-    level *
-    evoMult *
-    overclockBonus *
-    neighborSynergyMultiplier *
-    managerMultiplier *
-    overdriveMultiplier
+    levelCurve *
+    Math.min(2.2, evoMult) *
+    (1 + overclockBonus + synBonus) *
+    (1 + (managerMultiplier - 1) * 0.45) *
+    overdriveMultiplier *
+    Math.max(0.45, Math.min(1, powerEfficiency))
   );
 }
 
@@ -300,15 +323,20 @@ export function getTotalProduction(
   isOverdriveActive: boolean,
   ownedShopItems: string[] = [],
   isShopBoosterActive = false,
-  expansionMultiplier = 1
+  expansionAdditiveBonus = 0,
+  powerEfficiency = 1,
+  extraAdditiveBonus = 0,
+  rxpMultiplier = 1
 ): { rxPerSec: number; lpPerSec: number; managerMultiplier: number } {
   const managerMultiplier = getManagerTeamMultiplier(
     agents,
     ownedShopItems,
     isShopBoosterActive,
-    expansionMultiplier
+    expansionAdditiveBonus,
+    extraAdditiveBonus
   );
-  const overdriveMultiplier = isOverdriveActive ? 2 : 1;
+  // Balanced 1.5x Turbo (exciting boost without breaking RX scarcity)
+  const overdriveMultiplier = isOverdriveActive ? 1.5 : 1;
   let rxPerSec = 0;
   let lpPerSec = 0;
 
@@ -316,35 +344,46 @@ export function getTotalProduction(
     const state = agents[id];
     if (!state.unlocked) continue;
     const syn = getNeighborSynergyBonus(id, agents).multiplier;
-    rxPerSec += getAgentRxPerSec(id, state.level, managerMultiplier, overdriveMultiplier, syn);
-    lpPerSec += getAgentLpPerSec(id, state.level, managerMultiplier, overdriveMultiplier, syn);
+    rxPerSec += getAgentRxPerSec(
+      id,
+      state.level,
+      managerMultiplier,
+      overdriveMultiplier,
+      syn,
+      powerEfficiency
+    );
+    lpPerSec +=
+      getAgentLpPerSec(
+        id,
+        state.level,
+        managerMultiplier,
+        overdriveMultiplier,
+        syn,
+        powerEfficiency
+      ) * rxpMultiplier;
   }
 
   return { rxPerSec, lpPerSec, managerMultiplier };
 }
 
-/**
- * Offline work capacity (Build Plan Step 2):
- * Clean 8-hour passive offline cap (28,800s) for all HQ operations.
- */
 export function getOfflineCapSeconds(_agents: Record<AgentId, AgentState>): number {
   return OFFLINE_CAP_SECONDS;
 }
 
-/**
- * 2x Turbo Mode duration (Build Plan p. 2):
- * Spending 35 ⚡ Energy activates 2x Turbo for 2 full hours (7,200s).
- */
 export function getOverdriveDurationSeconds(_agents: Record<AgentId, AgentState>): number {
   return TURBO_DURATION_SECONDS;
 }
 
 /** HQ XP required to advance from current level */
 export function getXpForNextLevel(level: number): number {
-  return Math.floor(120 * Math.pow(1.32, Math.max(0, level - 1)));
+  return Math.floor(140 * Math.pow(1.34, Math.max(0, level - 1)));
 }
 
-export function applyXpGain(xp: number, level: number, gain: number): { xp: number; level: number; leveledUp: boolean } {
+export function applyXpGain(
+  xp: number,
+  level: number,
+  gain: number
+): { xp: number; level: number; leveledUp: boolean } {
   let nextXp = xp + gain;
   let nextLevel = level;
   let leveledUp = false;
@@ -398,45 +437,45 @@ const SIM_LEAGUE_HANDLES = [
   'PetraAI', 'UrbanVox', 'HanaCode', 'DavidRX', 'KatjaSim',
   'OskarLab', 'InesData', 'BorNodes', 'LaraCore', 'SvitOps',
   'NikoFlow', 'ZojaTech', 'AnejBit', 'KarmenRX', 'LovroHQ',
-  'TesaAI', 'JakobNet', 'BoraSim', 'TilenVox',
+  'NusaDev', 'GalPulse', 'TesaBot', 'JakaAI',
 ];
 
-export function generateWeeklyLeague(
-  playerUsername: string,
-  playerLp: number,
-  tier: LeagueTier
-): LeagueEntry[] {
-  const tierScale: Record<LeagueTier, { min: number; max: number }> = {
-    bronze: { min: 15, max: 1180 },
-    silver: { min: 1150, max: 5900 },
-    gold: { min: 5800, max: 24800 },
-    diamond: { min: 24500, max: 84000 },
-  };
-  const { min, max } = tierScale[tier];
+export function buildSimulatedLeague(playerLp: number, playerName: string): LeagueEntry[] {
+  const tier = getLeagueTierForLp(playerLp);
+  const tierBase =
+    tier === 'diamond' ? 25000 : tier === 'gold' ? 6000 : tier === 'silver' ? 1200 : 80;
+  const tierSpan =
+    tier === 'diamond' ? 42000 : tier === 'gold' ? 17500 : tier === 'silver' ? 4500 : 1100;
 
-  const entries: Omit<LeagueEntry, 'rank'>[] = SIM_LEAGUE_HANDLES.map((handle, i) => {
-    const t = Math.pow((i + 1) / (SIM_LEAGUE_HANDLES.length + 1), 1.45);
-    const deterministicJitter = ((i * 7919) % 100) / 100;
-    const lp = Math.round(min + (max - min) * t * (0.92 + deterministicJitter * 0.14));
+  const entries: LeagueEntry[] = SIM_LEAGUE_HANDLES.map((handle, index) => {
+    const ratio = (SIM_LEAGUE_HANDLES.length - index) / SIM_LEAGUE_HANDLES.length;
+    const deterministicOffset = ((index * 173 + 31) % 97) / 100;
+    const lp = Math.round(tierBase + tierSpan * Math.pow(ratio, 1.45) * (0.88 + deterministicOffset * 0.18));
     return {
+      rank: 0,
       username: handle,
       lp,
       isPlayer: false,
-      tier,
+      tier: getLeagueTierForLp(lp),
     };
   });
 
   entries.push({
-    username: playerUsername || 'RAX_Commander',
+    rank: 0,
+    username: playerName,
     lp: Math.floor(playerLp),
     isPlayer: true,
     tier,
   });
 
   entries.sort((a, b) => b.lp - a.lp);
+  return entries.map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+}
 
-  return entries.map((entry, idx) => ({
-    ...entry,
-    rank: idx + 1,
-  }));
+export function generateWeeklyLeague(
+  playerName: string,
+  playerLp: number,
+  _tier?: LeagueTier
+): LeagueEntry[] {
+  return buildSimulatedLeague(playerLp, playerName);
 }

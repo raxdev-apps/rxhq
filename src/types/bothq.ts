@@ -21,11 +21,13 @@ export interface AgentConfig {
   id: AgentId;
   accent: string;
   accentSoft: string;
+  /** Cost in mRX to unlock this robot office */
   unlockCost: number;
+  /** Base upgrade cost in mRX at level 1 */
   baseCost: number;
-  /** Primary RX coins output per second at level 1 */
+  /** Primary mRX output per second at level 1 */
   baseRxOutput: number;
-  /** League points per second at level 1 */
+  /** League points (RXP) per second at level 1 */
   baseLpOutput: number;
   /** Isometric platform anchor coordinates (normalized diorama space) */
   isoX: number;
@@ -42,8 +44,22 @@ export interface AgentState {
   status: AgentStatus;
 }
 
+export interface ExchangeLedgerEntry {
+  id: string;
+  timestamp: number;
+  kind?: 'mrx_to_rx' | 'rx_to_diamond';
+  mRxSpent: number;
+  rxMinted: number;
+  rxSpent?: number;
+  diamondsMinted?: number;
+}
+
 export interface PlayerState {
+  /** Primary active working currency in RXHQ: mRX (mini RXcoin) */
   coins: number;
+  /** Scarce ecosystem currency: RX (RXcoin), minted 1,000 mRX -> 1 RX */
+  rxCoins: number;
+  /** RAX Diamonds */
   gems: number;
   leaguePoints: number;
   xp: number;
@@ -51,11 +67,20 @@ export interface PlayerState {
   leagueTier: LeagueTier;
   boostExpiresAt: number | null; // epoch ms
   lastCollectedAt: number; // epoch ms
+  /** Offline vault accumulated mRX */
   offlineVaultRx: number;
   offlineVaultLp: number;
   offlineSecondsAccumulated: number;
   totalTaps: number;
   cratesCollected: number;
+  /** Economy schema version (2 = RXHQ 2.0 dual mRX/RX economy) */
+  economyVersion: number;
+  /** True if player migrated from v1 inflated save and holds Founder 1.0 badge */
+  founderV1Migrated?: boolean;
+  /** Recent mRX -> RX conversion ledger */
+  exchangeHistory?: ExchangeLedgerEntry[];
+  /** Total RX minted via RX Exchange */
+  totalRxMinted?: number;
 }
 
 export interface ApprovalItem {

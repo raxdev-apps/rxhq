@@ -5,7 +5,9 @@ import type { ExpansionDeckMaterials } from './hqExpansionDeck';
 import {
   createRxVoxelRobot,
   disposeRxRobot,
+  getSavedRobotAppearance,
   setRobotInnerCoreColor,
+  setRobotStudioAppearance,
   updateRxRobot,
   type InnerCoreColorMode,
   type RxVoxelRobotRig,
@@ -19,6 +21,7 @@ export interface SpatialWingsHandle {
   wingAnchors: Record<SpatialWingKey, THREE.Vector3>;
   triggerShuttleLaunch: () => void;
   setInnerCoreMode: (mode: InnerCoreColorMode) => void;
+  refreshAppearances: () => void;
   dispose: () => void;
   update: (
     expansion: ExpansionState,
@@ -1491,6 +1494,13 @@ export function buildHqSpatialWings(
     }
   };
 
+  const refreshAppearances = (): void => {
+    for (let i = 0; i < allWingBots.length; i++) {
+      const rig = allWingBots[i].rig;
+      setRobotStudioAppearance(rig, getSavedRobotAppearance(rig.agentId));
+    }
+  };
+
   const dispose = (): void => {
     for (let i = 0; i < allWingBots.length; i++) {
       disposeRxRobot(allWingBots[i].rig);
@@ -1504,6 +1514,7 @@ export function buildHqSpatialWings(
     wingAnchors,
     triggerShuttleLaunch,
     setInnerCoreMode,
+    refreshAppearances,
     dispose,
     update,
   };

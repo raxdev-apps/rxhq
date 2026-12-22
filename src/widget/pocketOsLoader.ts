@@ -4,6 +4,8 @@
  * težko 3D jedro (rxdev-pocket-os-core.js) pa naloži šele ob kliku/prehodu ali po mirovanju strani.
  */
 
+import { createRxPortalButtonSvgElement } from '../utils/rxHqVoxelLogoCore';
+
 const POS_STORAGE_KEY = 'raxdev_rxdev1_corner_pos_v1';
 const AWAY_KEY = 'rx_bot_away';
 const AWAY_MAX_MS = 20 * 60 * 1000;
@@ -21,6 +23,7 @@ interface PocketOsPublicApi {
   goAway: () => void;
   mountMini: (el: HTMLElement) => boolean;
   waveMini: () => void;
+  createRxButton: (size?: number, active?: boolean) => SVGSVGElement;
 }
 
 declare global {
@@ -274,6 +277,7 @@ declare global {
     waveMini: () => {
       coreApi?.waveMini();
     },
+    createRxButton: (size = 38, active = false) => createRxPortalButtonSvgElement(size, active),
   };
 
   window.RAXDEV_POCKET_OS = proxyApi;

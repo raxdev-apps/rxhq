@@ -10,10 +10,13 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.jpg';
+import artPortalHomeImg from '../assets/images/rxhq_art_portal_home_1797806891571.jpg';
 import { STAGE2_SUPABASE_SQL } from '../data/stage2Sql';
 import type { TranslationPack } from '../i18n/translations';
 import { probeSupabaseHealth, SUPABASE_PUBLIC_URL } from '../services/supabase';
 import type { SupabaseHealthStatus, SyncAuthorityMode } from '../types/bothq';
+import { RxFrameCorners } from './RxProductArtwork';
 
 interface Stage2DeployModalProps {
   t: TranslationPack;
@@ -146,35 +149,64 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-black/75 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center bg-black/78 p-0 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div
-        className="w-full sm:max-w-2xl max-h-[86vh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#0D0F12] border border-white/10 shadow-2xl overflow-hidden animate-panel-in"
+        className="rxhq-modal-frame relative w-full sm:max-w-2xl max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-2xl overflow-hidden animate-panel-in"
         role="dialog"
         aria-modal="true"
         aria-label={t.stage2.title}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/8 shrink-0">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-bold text-[#FAF9F5] truncate">
-              {t.stage2.title}
-            </h2>
-            <p className="text-xs text-neutral-400 mt-0.5">{t.stage2.subtitle}</p>
+        <RxFrameCorners />
+        <div className="rxhq-brass-hairline h-[2px] w-full shrink-0" aria-hidden="true" />
+
+        {/* Illustrated Obsidian & Brass Header Banner */}
+        <div className="relative h-[110px] sm:h-[124px] w-full shrink-0 overflow-hidden border-b border-[#D6A85A]/24 bg-[#110E0B]">
+          <img
+            src={artPocketOsBannerImg}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-80 select-none pointer-events-none"
+            draggable={false}
+          />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(95deg, rgba(17,14,11,0.97) 0%, rgba(17,14,11,0.88) 52%, rgba(17,14,11,0.38) 100%)',
+            }}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 h-full px-5 py-3 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#E6BE73] font-semibold">
+                RXHQ · PORTAL & DEPLOYMENT
+              </div>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-[#FAF6EF] truncate mt-0.5">
+                {t.stage2.title}
+              </h2>
+              <p className="text-xs text-stone-300/90 mt-0.5 truncate">{t.stage2.subtitle}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl bg-[#16130F]/90 border border-[#D6A85A]/35 text-stone-300 hover:text-white hover:border-[#E6BE73]/70 transition-colors cursor-pointer shrink-0"
+              aria-label={t.inspector.close}
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl text-neutral-400 hover:text-white hover:bg-white/8 transition-colors cursor-pointer shrink-0"
-            aria-label={t.inspector.close}
-          >
-            <X className="w-5 h-5" />
-          </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#110E0B]">
           {/* Authority Mode & Connection Health */}
-          <section className="rounded-xl bg-[#14171C] border border-white/8 p-4">
+          <section className="rxhq-obsidian-card rounded-2xl border-[#D6A85A]/28 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck
@@ -183,12 +215,12 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
                       ? 'text-[#22C55E]'
                       : syncMode === 'basic_live'
                       ? 'text-amber-300'
-                      : 'text-neutral-400'
+                      : 'text-stone-400'
                   }`}
                 />
                 <div>
-                  <div className="text-[11px] text-neutral-400">{t.stage2.authorityLabel}</div>
-                  <div className="text-sm font-semibold text-[#FAF9F5]">
+                  <div className="text-[11px] text-stone-400">{t.stage2.authorityLabel}</div>
+                  <div className="text-sm font-semibold text-[#FAF6EF]">
                     {t.stage2.modes[syncMode]}
                   </div>
                 </div>
@@ -198,14 +230,14 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
                 type="button"
                 onClick={runHealthCheck}
                 disabled={checking}
-                className="min-h-[40px] px-3 rounded-lg border border-white/10 hover:bg-white/6 text-xs font-medium text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] px-3 rounded-lg bg-[#1A1612] border border-[#D6A85A]/30 hover:border-[#E6BE73]/60 text-xs font-medium text-stone-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checking ? 'animate-spin' : ''}`} />
                 {checking ? t.stage2.testing : t.stage2.testConnection}
               </button>
             </div>
 
-            <div className="mt-3 pt-3 border-t border-white/8 text-[11px] font-mono text-neutral-400 truncate">
+            <div className="mt-3 pt-3 border-t border-white/8 text-[11px] font-mono text-stone-400 truncate">
               {SUPABASE_PUBLIC_URL}
             </div>
 
@@ -215,10 +247,10 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
                   key={row.label}
                   className="py-2 flex items-center justify-between gap-3 text-xs"
                 >
-                  <span className="text-neutral-300">{row.label}</span>
+                  <span className="text-stone-300">{row.label}</span>
                   <span
                     className={`font-mono text-[11px] font-semibold ${
-                      row.ok ? 'text-[#4ADE80]' : 'text-neutral-400'
+                      row.ok ? 'text-[#4ADE80]' : 'text-stone-400'
                     }`}
                   >
                     {row.ok ? t.stage2.ready : row.fallbackLabel}
@@ -228,86 +260,79 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
             </div>
           </section>
 
-          {/* Section 1: Anti-Cheat SQL Script */}
-          <section className="rounded-xl bg-[#14171C] border border-white/8 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-[#FAF9F5] flex items-center gap-2">
-                  <Database className="w-4 h-4 text-[#22C55E]" />
-                  {t.stage2.sqlTitle}
-                </h3>
-                <p className="text-xs text-neutral-400 mt-1">{t.stage2.sqlSubtitle}</p>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleDownloadSql}
-                  className="min-h-[40px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-medium text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {t.stage2.downloadSql}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopySql}
-                  className="min-h-[40px] px-3.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-xs font-semibold text-black inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? t.stage2.copiedSql : t.stage2.copySql}
-                </button>
-              </div>
-            </div>
-
-            <pre className="mt-3 max-h-44 overflow-auto rounded-lg bg-black/80 border border-white/8 p-3 font-mono text-[11px] leading-relaxed text-neutral-300 select-all">
-              {STAGE2_SUPABASE_SQL}
-            </pre>
-          </section>
-
           {/* Section 1B: Global Green 3D RXDEV1 + Google Pocket OS Widget */}
-          <section className="rounded-xl bg-[#14171C] border border-emerald-500/25 p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-semibold text-[#FAF9F5] flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-[#22C55E]" />
-                  <span>Globalni Zeleni 3D RXDEV1 + Google Pocket OS (vtičnik)</span>
-                </h3>
-                <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
-                  Ena samostojna datoteka z zaklenjenim zelenim 3D robotkom, Google prijavo, RAXDEV_BRIDGE valutami in offline pomočnikom za glavno RAXDEV stran ter vse igre.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleCopyWidgetSnippet}
-                  className="min-h-[40px] px-3 rounded-lg bg-white/8 hover:bg-white/14 text-xs font-medium text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {copiedSnippet ? <Check className="w-3.5 h-3.5 text-[#22C55E]" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedSnippet ? 'Kopirano' : 'Kopiraj <script>'}</span>
-                </button>
-                <a
-                  href="/exports/rxdev-pocket-os.js"
-                  download="rxdev-pocket-os.js"
-                  className="min-h-[40px] px-3.5 rounded-lg bg-[#22C55E] hover:bg-[#16A34A] text-xs font-semibold text-black inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>rxdev-pocket-os.js</span>
-                </a>
+          <section className="rxhq-obsidian-card relative rounded-2xl border-emerald-400/32 overflow-hidden">
+            <RxFrameCorners sizeClass="w-2.5 h-2.5" />
+            <div className="relative h-24 w-full overflow-hidden border-b border-[#D6A85A]/22">
+              <img
+                src={artPortalHomeImg}
+                alt="RAXDEV Portal"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center opacity-75"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(95deg, rgba(17,14,11,0.96) 0%, rgba(17,14,11,0.7) 58%, rgba(17,14,11,0.3) 100%)',
+                }}
+                aria-hidden="true"
+              />
+              <div className="relative z-10 h-full px-4 flex items-center justify-between gap-3">
+                <div>
+                  <div className="font-mono text-[10px] tracking-[0.16em] uppercase text-emerald-300 font-semibold">
+                    POCKET OS · PORTAL WIDGET
+                  </div>
+                  <h3 className="font-display text-sm sm:text-base font-bold text-[#FAF6EF] mt-0.5">
+                    Globalni Zeleni 3D RXDEV1 + Google Pocket OS
+                  </h3>
+                </div>
+                <FileCode2 className="w-5 h-5 text-[#E6BE73] shrink-0" />
               </div>
             </div>
-            <pre className="mt-2.5 overflow-x-auto rounded-lg bg-black/80 border border-white/8 px-3 py-2 font-mono text-[11px] text-emerald-300 select-all">
-              {WIDGET_EMBED_SNIPPET}
-            </pre>
+            <div className="p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="text-xs text-stone-300 leading-relaxed min-w-0 flex-1">
+                  Ena samostojna datoteka z zaklenjenim zelenim 3D robotkom, Google prijavo, RAXDEV_BRIDGE valutami, slikicami portala in offline pomočnikom za glavno RAXDEV stran ter vse igre.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleCopyWidgetSnippet}
+                    className="min-h-[38px] px-3 rounded-lg bg-[#1A1612] hover:bg-[#241E17] border border-[#D6A85A]/28 text-xs font-medium text-stone-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedSnippet ? (
+                      <Check className="w-3.5 h-3.5 text-[#22C55E]" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    <span>{copiedSnippet ? 'Kopirano' : 'Kopiraj <script>'}</span>
+                  </button>
+                  <a
+                    href="/exports/rxdev-pocket-os.js"
+                    download="rxdev-pocket-os.js"
+                    className="min-h-[38px] px-3.5 rounded-lg rxhq-btn-emerald text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>rxdev-pocket-os.js</span>
+                  </a>
+                </div>
+              </div>
+              <pre className="mt-3 overflow-x-auto rounded-lg bg-black/80 border border-[#D6A85A]/20 px-3 py-2 font-mono text-[11px] text-emerald-300 select-all">
+                {WIDGET_EMBED_SNIPPET}
+              </pre>
+            </div>
           </section>
 
           {/* Section 2: GitHub Pages Single-File Export */}
-          <section className="rounded-xl bg-[#14171C] border border-white/8 p-4">
+          <section className="rxhq-obsidian-card rounded-2xl border-[#D6A85A]/28 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-semibold text-[#FAF9F5] flex items-center gap-2">
-                  <FileCode2 className="w-4 h-4 text-[#22C55E]" />
+                <h3 className="text-sm font-semibold text-[#FAF6EF] flex items-center gap-2">
+                  <FileCode2 className="w-4 h-4 text-[#E6BE73]" />
                   {t.stage2.exportTitle}
                 </h3>
-                <p className="text-xs text-neutral-400 mt-1 leading-relaxed">
+                <p className="text-xs text-stone-400 mt-1 leading-relaxed">
                   {t.stage2.exportSubtitle}
                 </p>
               </div>
@@ -315,16 +340,16 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
                 <a
                   href="/exports/rxhq-bothq-backup.zip"
                   download="rxhq-bothq-backup.zip"
-                  className="min-h-[44px] px-3.5 rounded-xl bg-white/8 hover:bg-white/14 border border-white/10 text-xs font-semibold text-neutral-100 inline-flex items-center gap-2 transition-colors whitespace-nowrap"
+                  className="min-h-[42px] px-3.5 rounded-xl bg-[#1A1612] hover:bg-[#241E17] border border-[#D6A85A]/30 text-xs font-semibold text-stone-100 inline-flex items-center gap-2 transition-colors whitespace-nowrap"
                 >
-                  <Download className="w-4 h-4 text-[#22C55E]" />
+                  <Download className="w-4 h-4 text-[#E6BE73]" />
                   <span>Backup .zip</span>
                 </a>
                 <button
                   type="button"
                   onClick={handleDownloadSingleFileHtml}
                   disabled={downloadingHtml}
-                  className="min-h-[44px] px-4 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-xs font-semibold text-black inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[42px] px-4 rounded-xl rxhq-btn-brass text-xs font-bold inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-4 h-4" />
                   {t.stage2.downloadSingleFile}
@@ -332,7 +357,7 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
               </div>
             </div>
 
-            <ol className="mt-3 pt-3 border-t border-white/8 space-y-1.5 text-xs text-neutral-300 list-decimal list-inside">
+            <ol className="mt-3 pt-3 border-t border-white/8 space-y-1.5 text-xs text-stone-300 list-decimal list-inside">
               <li>{t.stage2.exportStep1}</li>
               <li>{t.stage2.exportStep2}</li>
             </ol>
@@ -342,12 +367,47 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
                 href="https://raxdev-apps.github.io/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#4ADE80] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6BE73] hover:text-emerald-300 transition-colors"
               >
                 <span>raxdev-apps.github.io</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
+          </section>
+
+          {/* Section 1: Anti-Cheat SQL Script */}
+          <section className="rxhq-obsidian-card rounded-2xl border-[#D6A85A]/24 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#FAF6EF] flex items-center gap-2">
+                  <Database className="w-4 h-4 text-[#22C55E]" />
+                  {t.stage2.sqlTitle}
+                </h3>
+                <p className="text-xs text-stone-400 mt-1">{t.stage2.sqlSubtitle}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleDownloadSql}
+                  className="min-h-[38px] px-3 rounded-lg bg-[#1A1612] hover:bg-[#241E17] border border-[#D6A85A]/24 text-xs font-medium text-stone-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {t.stage2.downloadSql}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopySql}
+                  className="min-h-[38px] px-3.5 rounded-lg rxhq-btn-emerald text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? t.stage2.copiedSql : t.stage2.copySql}
+                </button>
+              </div>
+            </div>
+
+            <pre className="mt-3 max-h-40 overflow-auto rounded-lg bg-black/80 border border-white/8 p-3 font-mono text-[11px] leading-relaxed text-stone-300 select-all">
+              {STAGE2_SUPABASE_SQL}
+            </pre>
           </section>
         </div>
       </div>

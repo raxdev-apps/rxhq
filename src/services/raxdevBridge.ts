@@ -27,6 +27,9 @@ export const RAXDEV_BRIDGE_STORAGE_KEY = 'raxdev_ecosystem_v1';
 export const RAXDEV_BRIDGE_EVENT = 'raxdev:bridge-update';
 
 export interface RaxdevBridgeState {
+  /** Working HQ currency (1,000 mRX = 1 scarce RX) */
+  mRxCoins: number;
+  /** Scarce ecosystem coin (synced to Supabase profiles.coins & RAXDEV Shop) */
   rxCoins: number;
   raxDiamonds: number;
   energy: number;
@@ -40,6 +43,7 @@ export interface RaxdevBridgeState {
   visitedAppsAllTime: string[];
   redeemedCodes: string[];
   innerCoreMode: InnerCoreColorMode;
+  pendingExternalMrx: number;
   pendingExternalRx: number;
   pendingExternalDiamonds: number;
   // Korak 3 — Unified RAXDEV Shop & 7-Day Daily Streak
@@ -52,6 +56,8 @@ export interface RaxdevBridgeState {
   streakCycleDay: number; // 1..7
   /** 2 = izbira barve po novem (privzeto barvno telo) */
   coreV?: number;
+  economyVersion?: number;
+  founderV1Migrated?: boolean;
   updatedAt: number;
 }
 
@@ -63,6 +69,7 @@ export interface RaxdevBridgeApi {
   signOut: () => Promise<void>;
   registerAppVisit: (appId?: string) => { awardedEnergy: number; state: RaxdevBridgeState };
   updateWallet: (partial: {
+    mRxCoins?: number;
     rxCoins?: number;
     raxDiamonds?: number;
     energy?: number;
@@ -70,6 +77,7 @@ export interface RaxdevBridgeApi {
   }) => RaxdevBridgeState;
   addDelta: (
     delta: {
+      mRxCoins?: number;
       rxCoins?: number;
       raxDiamonds?: number;
       energy?: number;
@@ -77,7 +85,7 @@ export interface RaxdevBridgeApi {
     },
     options?: { fromExternalApp?: boolean }
   ) => RaxdevBridgeState;
-  consumeExternalRewards: () => { rx: number; diamonds: number };
+  consumeExternalRewards: () => { mRx: number; rx: number; diamonds: number };
   spendEnergy: (amount: number) => boolean;
   setInnerCoreMode: (mode: InnerCoreColorMode) => RaxdevBridgeState;
   redeemSecretCode: (
@@ -107,6 +115,7 @@ export interface RaxdevBridgeApi {
     reward?: StreakDayReward;
     state: RaxdevBridgeState;
   };
+  grantFounderV1Migration: (bonusRx: number) => RaxdevBridgeState;
   subscribe: (listener: (state: RaxdevBridgeState, user: AuthUserProfile | null) => void) => () => void;
 }
 
@@ -128,11 +137,12 @@ function daysBetween(dayA: string, dayB: string): number {
 function createDefaultState(): RaxdevBridgeState {
   const today = getTodayKey();
   return {
-    rxCoins: 120,
+    mRxCoins: 0,
+    rxCoins: 0,
     raxDiamonds: 5,
     energy: 35,
     maxEnergy: 100,
-    seasonalRxp: 40,
+    seasonalRxp: 25,
     seasonMonth: getMonthKey(),
     streakDays: 1,
     lastActiveDay: today,
@@ -141,6 +151,7 @@ function createDefaultState(): RaxdevBridgeState {
     visitedAppsAllTime: [],
     redeemedCodes: [],
     innerCoreMode: getSavedInnerCoreMode(),
+    pendingExternalMrx: 0,
     pendingExternalRx: 0,
     pendingExternalDiamonds: 0,
     ownedShopItems: ['theme_obsidian', 'skin_classic'],
@@ -151,6 +162,8 @@ function createDefaultState(): RaxdevBridgeState {
     streakLastClaimedDay: null,
     streakCycleDay: 1,
     coreV: 2,
+    economyVersion: 2,
+    founderV1Migrated: false,
     updatedAt: Date.now(),
   };
 }
@@ -179,6 +192,7 @@ function normalizeRxdev1Skin(raw: unknown): Rxdev1SkinId {
 
 function normalizeProfileBadge(raw: unknown): ProfileBadgeId {
   if (
+    raw === 'founder_v1' ||
     raw === 'hq_builder' ||
     raw === 'chain_master' ||
     raw === 'rax_visionary' ||
@@ -201,8 +215,13 @@ function normalizeState(raw: Partial<RaxdevBridgeState> | null): RaxdevBridgeSta
     : [];
   const ownedShopItems = Array.from(new Set(['theme_obsidian', 'skin_classic', ...rawOwned]));
 
+  // Denarnica izpred Ekonomije 3.0: njeni rxCoins so stari napihnjeni kovanci, ne redki RX.
+  // Ne prenesemo jih; pravo stanje RX pride iz RXHQ (Founder bonus) oziroma iz oblaka.
+  const isLegacyWallet = typeof raw.economyVersion !== 'number';
+
   const merged: RaxdevBridgeState = {
-    rxCoins: Math.max(0, Number(raw.rxCoins ?? base.rxCoins)),
+    mRxCoins: Math.max(0, Number(raw.mRxCoins ?? base.mRxCoins)),
+    rxCoins: isLegacyWallet ? 0 : Math.max(0, Number(raw.rxCoins ?? base.rxCoins)),
     raxDiamonds: Math.max(0, Number(raw.raxDiamonds ?? base.raxDiamonds)),
     energy: Math.max(0, Math.min(100, Number(raw.energy ?? base.energy))),
     maxEnergy: 100,
@@ -226,7 +245,8 @@ function normalizeState(raw: Partial<RaxdevBridgeState> | null): RaxdevBridgeSta
       : [],
     innerCoreMode: raw.coreV === 2 ? normalizeInnerCoreMode(raw.innerCoreMode) ?? base.innerCoreMode : base.innerCoreMode,
     coreV: 2,
-    pendingExternalRx: Math.max(0, Number(raw.pendingExternalRx ?? 0)),
+    pendingExternalMrx: Math.max(0, Number(raw.pendingExternalMrx ?? 0)),
+    pendingExternalRx: isLegacyWallet ? 0 : Math.max(0, Number(raw.pendingExternalRx ?? 0)),
     pendingExternalDiamonds: Math.max(0, Number(raw.pendingExternalDiamonds ?? 0)),
     ownedShopItems,
     activePortalTheme: normalizePortalTheme(raw.activePortalTheme),
@@ -239,6 +259,8 @@ function normalizeState(raw: Partial<RaxdevBridgeState> | null): RaxdevBridgeSta
     streakLastClaimedDay:
       typeof raw.streakLastClaimedDay === 'string' ? raw.streakLastClaimedDay : null,
     streakCycleDay: Math.max(1, Math.min(7, Math.floor(Number(raw.streakCycleDay ?? 1)))),
+    economyVersion: typeof raw.economyVersion === 'number' ? raw.economyVersion : 2,
+    founderV1Migrated: Boolean(raw.founderV1Migrated),
     updatedAt: Number(raw.updatedAt ?? Date.now()),
   };
 
@@ -324,8 +346,9 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     const uid = this.user.id;
     this.syncTimer = window.setTimeout(() => {
       void syncRemoteProfile(uid, {
-        coins: this.state.rxCoins,
-        gems: this.state.raxDiamonds,
+        // Economy 2.0: Supabase profiles.coins stores ONLY scarce ecosystem RX!
+        coins: Math.max(0, Math.floor(this.state.rxCoins)),
+        gems: Math.max(0, Math.floor(this.state.raxDiamonds)),
         xp: Math.floor(this.state.seasonalRxp),
         level: Math.max(1, Math.floor(this.state.streakDays)),
       });
@@ -335,6 +358,9 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
           data: {
             rx_inner_core_mode_v2: this.state.innerCoreMode,
             rx_bridge_v1: {
+              economyVersion: 2,
+              mRxCoins: Math.floor(this.state.mRxCoins),
+              rxCoins: Number(this.state.rxCoins.toFixed(2)),
               energy: Math.floor(this.state.energy),
               seasonalRxp: Math.floor(this.state.seasonalRxp),
               seasonMonth: this.state.seasonMonth,
@@ -350,6 +376,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
               equippedBadge: this.state.equippedBadge,
               streakLastClaimedDay: this.state.streakLastClaimedDay,
               streakCycleDay: this.state.streakCycleDay,
+              pendingExternalMrx: Math.floor(this.state.pendingExternalMrx),
               pendingExternalRx: Math.floor(this.state.pendingExternalRx),
               pendingExternalDiamonds: Math.floor(this.state.pendingExternalDiamonds),
               updatedAt: this.state.updatedAt,
@@ -402,6 +429,10 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
             ? Array.from(new Set([...this.state.visitedAppsToday, ...snap.visitedAppsToday]))
             : this.state.visitedAppsToday;
 
+        const nextMrx =
+          snap.updatedAt > this.state.updatedAt
+            ? snap.mRxCoins
+            : Math.max(this.state.mRxCoins, snap.mRxCoins);
         const nextEnergy =
           snap.updatedAt > this.state.updatedAt
             ? snap.energy
@@ -411,6 +442,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
             ? Math.max(this.state.seasonalRxp, snap.seasonalRxp)
             : this.state.seasonalRxp;
         const nextStreak = Math.max(this.state.streakDays, snap.streakDays);
+        const nextPendingMrx = Math.max(this.state.pendingExternalMrx, snap.pendingExternalMrx);
         const nextPendingRx = Math.max(this.state.pendingExternalRx, snap.pendingExternalRx);
         const nextPendingDiamonds = Math.max(
           this.state.pendingExternalDiamonds,
@@ -439,14 +471,17 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
           nextTheme !== this.state.activePortalTheme ||
           nextSkin !== this.state.equippedRxdev1Skin ||
           nextBadge !== this.state.equippedBadge ||
+          nextMrx !== this.state.mRxCoins ||
           nextEnergy !== this.state.energy ||
           nextRxp !== this.state.seasonalRxp ||
           nextStreak !== this.state.streakDays ||
+          nextPendingMrx !== this.state.pendingExternalMrx ||
           nextPendingRx !== this.state.pendingExternalRx ||
           nextPendingDiamonds !== this.state.pendingExternalDiamonds
         ) {
           this.state = {
             ...this.state,
+            mRxCoins: nextMrx,
             redeemedCodes: mergedCodes,
             ownedShopItems: mergedOwned,
             activePortalTheme: nextTheme,
@@ -457,6 +492,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
             energy: nextEnergy,
             seasonalRxp: nextRxp,
             streakDays: nextStreak,
+            pendingExternalMrx: nextPendingMrx,
             pendingExternalRx: nextPendingRx,
             pendingExternalDiamonds: nextPendingDiamonds,
           };
@@ -493,6 +529,8 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
           applySessionMetadata(session);
           void fetchRemoteProfile(this.user.id).then((remote) => {
             if (!remote) return;
+            // Shrani samo ob dejanski spremembi: persist() -> updateUser() -> USER_UPDATED bi sicer krožil brez konca.
+            if (remote.coins <= this.state.rxCoins && remote.gems <= this.state.raxDiamonds) return;
             this.state = normalizeState({
               ...this.state,
               rxCoins: Math.max(this.state.rxCoins, remote.coins),
@@ -551,15 +589,23 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
   }
 
   public updateWallet(partial: {
+    mRxCoins?: number;
     rxCoins?: number;
     raxDiamonds?: number;
     energy?: number;
     seasonalRxp?: number;
   }): RaxdevBridgeState {
     let changed = false;
+    if (typeof partial.mRxCoins === 'number' && Number.isFinite(partial.mRxCoins)) {
+      const v = Math.max(0, partial.mRxCoins);
+      if (Math.abs(v - this.state.mRxCoins) >= 1) {
+        this.state.mRxCoins = v;
+        changed = true;
+      }
+    }
     if (typeof partial.rxCoins === 'number' && Number.isFinite(partial.rxCoins)) {
       const v = Math.max(0, partial.rxCoins);
-      if (Math.abs(v - this.state.rxCoins) >= 0.5) {
+      if (Math.abs(v - this.state.rxCoins) >= 0.01) {
         this.state.rxCoins = v;
         changed = true;
       }
@@ -593,6 +639,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
 
   public addDelta(
     delta: {
+      mRxCoins?: number;
       rxCoins?: number;
       raxDiamonds?: number;
       energy?: number;
@@ -602,6 +649,9 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
   ): RaxdevBridgeState {
     const isExternal = options?.fromExternalApp ?? detectCurrentAppId() !== 'bothq';
     if (isExternal) {
+      if (delta.mRxCoins && delta.mRxCoins > 0) {
+        this.state.pendingExternalMrx += delta.mRxCoins;
+      }
       if (delta.rxCoins && delta.rxCoins > 0) {
         this.state.pendingExternalRx += delta.rxCoins;
       }
@@ -610,6 +660,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
       }
     }
     return this.updateWallet({
+      mRxCoins: delta.mRxCoins ? this.state.mRxCoins + delta.mRxCoins : undefined,
       rxCoins: delta.rxCoins ? this.state.rxCoins + delta.rxCoins : undefined,
       raxDiamonds: delta.raxDiamonds ? this.state.raxDiamonds + delta.raxDiamonds : undefined,
       energy: delta.energy ? this.state.energy + delta.energy : undefined,
@@ -617,15 +668,17 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     });
   }
 
-  public consumeExternalRewards(): { rx: number; diamonds: number } {
+  public consumeExternalRewards(): { mRx: number; rx: number; diamonds: number } {
+    const mRx = Math.max(0, Math.floor(this.state.pendingExternalMrx));
     const rx = Math.max(0, Math.floor(this.state.pendingExternalRx));
     const diamonds = Math.max(0, Math.floor(this.state.pendingExternalDiamonds));
-    if (rx > 0 || diamonds > 0) {
+    if (mRx > 0 || rx > 0 || diamonds > 0) {
+      this.state.pendingExternalMrx = 0;
       this.state.pendingExternalRx = 0;
       this.state.pendingExternalDiamonds = 0;
       this.persist();
     }
-    return { rx, diamonds };
+    return { mRx, rx, diamonds };
   }
 
   public spendEnergy(amount: number): boolean {
@@ -678,6 +731,10 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
 
     const isExternal = options?.fromExternalApp ?? detectCurrentAppId() !== 'bothq';
     this.state.redeemedCodes = [...this.state.redeemedCodes, reward.code];
+    if (reward.mRx) {
+      this.state.mRxCoins += reward.mRx;
+      if (isExternal) this.state.pendingExternalMrx += reward.mRx;
+    }
     if (reward.rx) {
       this.state.rxCoins += reward.rx;
       if (isExternal) this.state.pendingExternalRx += reward.rx;
@@ -794,6 +851,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
 
     const dayIdx = Math.max(0, Math.min(6, this.state.streakCycleDay - 1));
     const reward = SEVEN_DAY_STREAK_REWARDS[dayIdx];
+    this.state.mRxCoins += reward.mRx;
     this.state.rxCoins += reward.rx;
     this.state.raxDiamonds += reward.diamonds;
     this.state.energy = Math.min(this.state.maxEnergy, this.state.energy + reward.energy);
@@ -801,6 +859,18 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     this.state.streakCycleDay = this.state.streakCycleDay >= 7 ? 1 : this.state.streakCycleDay + 1;
     this.persist();
     return { ok: true, reward, state: this.state };
+  }
+
+  public grantFounderV1Migration(bonusRx: number): RaxdevBridgeState {
+    this.state.rxCoins = Math.max(0, bonusRx);
+    this.state.economyVersion = 2;
+    this.state.founderV1Migrated = true;
+    this.state.equippedBadge = 'founder_v1';
+    if (!this.state.ownedShopItems.includes('badge_founder_v1')) {
+      this.state.ownedShopItems = [...this.state.ownedShopItems, 'badge_founder_v1'];
+    }
+    this.persist();
+    return this.state;
   }
 
   public subscribe(

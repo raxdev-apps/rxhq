@@ -146,19 +146,39 @@ export interface RemoteProfileWallet {
   level: number;
 }
 
+/**
+ * EKONOMIJA 3.0 — varovalka vrstnega reda.
+ * `profiles.coins` je redki RX šele, ko je izvedena supabase/economy_v3_migration.sql (economy_version = 3).
+ * Do takrat so v stolpcu stari napihnjeni kovanci: ne beremo jih kot RX in jih ne prepišemo.
+ */
+let remoteEconomyReady = false;
+
 export async function fetchRemoteProfile(userId: string): Promise<RemoteProfileWallet | null> {
   try {
     const sb = getSupabaseClient();
-    const { data, error } = await sb
+    const v3 = await sb
       .from('profiles')
-      .select('username, coins, gems, xp, level')
+      .select('username, coins, gems, xp, level, economy_version')
       .eq('id', userId)
       .maybeSingle();
+    remoteEconomyReady = !v3.error && Number(v3.data?.economy_version ?? 0) >= 3;
 
-    if (error || !data) return null;
+    let data: Record<string, unknown> | null = v3.data;
+    if (v3.error) {
+      // Stolpca economy_version še ni (migracija še ni izvedena).
+      const legacy = await sb
+        .from('profiles')
+        .select('username, coins, gems, xp, level')
+        .eq('id', userId)
+        .maybeSingle();
+      if (legacy.error) return null;
+      data = legacy.data;
+    }
+
+    if (!data) return null;
     return {
       username: typeof data.username === 'string' ? data.username : undefined,
-      coins: Number(data.coins ?? 0),
+      coins: remoteEconomyReady ? Number(data.coins ?? 0) : 0,
       gems: Number(data.gems ?? 0),
       xp: Number(data.xp ?? 0),
       level: Math.max(1, Number(data.level ?? 1)),
@@ -177,7 +197,7 @@ export async function syncRemoteProfile(
     const { error } = await sb
       .from('profiles')
       .update({
-        coins: Math.floor(wallet.coins),
+        ...(remoteEconomyReady ? { coins: Math.floor(wallet.coins) } : {}),
         gems: Math.floor(wallet.gems),
         xp: Math.floor(wallet.xp),
         level: Math.floor(wallet.level),
@@ -314,6 +334,8 @@ export async function fetchWeeklyPrizePool(): Promise<WeeklyPoolData | null> {
 // if not yet deployed so the client falls back cleanly.
 // ============================================================================
 
+const LEGACY_RPC_ENABLED: boolean = false;
+
 function isMissingRpcError(err: { code?: string; message?: string } | null): boolean {
   if (!err) return false;
   return (
@@ -343,6 +365,9 @@ export async function rpcBootstrapPlayer(): Promise<{
   available: boolean;
   data?: RpcBootstrapPayload;
 }> {
+  // Strežniške funkcije bothq_* so iz stare ekonomije: v profiles.coins (zdaj redki RX) bi pripisovale
+  // delovno valuto v tečaju mRX. Dokler ne dobijo različice za Ekonomijo 3.0, jih ne uporabljamo.
+  if (!LEGACY_RPC_ENABLED) return { available: false };
   try {
     const sb = getSupabaseClient();
     const { data, error } = await sb.rpc('bothq_bootstrap_player');

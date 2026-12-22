@@ -24,7 +24,10 @@ import {
   updateRxRobot,
 } from '../three/rxVoxelRobot';
 import type { AuthUserProfile } from '../types/bothq';
-import { createRxHqVoxelLogoSvgElement } from '../utils/rxHqVoxelLogoCore';
+import {
+  createRxHqVoxelLogoSvgElement,
+  createRxPortalButtonSvgElement,
+} from '../utils/rxHqVoxelLogoCore';
 import { rxMemory } from '../services/memory';
 import { mountMiniRobot, waveMiniRobot } from './miniRobot';
 
@@ -60,7 +63,7 @@ const HQ_URL = (() => {
   return 'https://raxdev-apps.github.io/rxhq/';
 })();
 const SDK_FILES = [
-  'raxdev-brain-core.js?v=2', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
+  'raxdev-brain-core.js?v=3', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
   'raxdev-engine.js?v=4',
   'raxdev-brain.js?v=2',
   'raxdev-brain-apps.js?v=1',
@@ -123,6 +126,7 @@ interface PocketOsPublicApi {
   /** Mali 3D RXDEV1 (Google okno). */
   mountMini: (el: HTMLElement) => boolean;
   waveMini: () => void;
+  createRxButton: (size?: number, active?: boolean) => SVGSVGElement;
 }
 
 declare global {
@@ -690,7 +694,8 @@ export function mountRaxdevPocketOsWidget(): void {
     walletGrid.appendChild(box);
     return { labelEl: l, valEl: v };
   };
-  const rxStat = makeStat('RX Kovanci', '#4ade80');
+  const rxStat = makeStat('Redki RX', '#f5b951');
+  const mrxStat = makeStat('Delovni mRX', '#4ade80');
   const energyStat = makeStat('⚡ Energija', '#38bdf8');
   const diamondStat = makeStat('💎 Diamanti', '#fbbf24');
   const rxpStat = makeStat('RXP Sezona', '#c4b5fd');
@@ -843,7 +848,8 @@ export function mountRaxdevPocketOsWidget(): void {
     sendBtn.setAttribute('aria-label', lang === 'sl' ? 'Pošlji' : 'Send');
     langBtn.textContent = lang.toUpperCase();
 
-    rxStat.labelEl.textContent = lang === 'sl' ? 'RX Kovanci' : 'RX Coins';
+    rxStat.labelEl.textContent = lang === 'sl' ? 'Redki RX' : 'Scarce RX';
+    mrxStat.labelEl.textContent = lang === 'sl' ? 'Delovni mRX' : 'Working mRX';
     energyStat.labelEl.textContent = lang === 'sl' ? '⚡ Energija' : '⚡ Energy';
     diamondStat.labelEl.textContent = lang === 'sl' ? '💎 Diamanti' : '💎 Diamonds';
     rxpStat.labelEl.textContent = lang === 'sl' ? 'RXP Sezona' : 'Seasonal RXP';
@@ -851,7 +857,8 @@ export function mountRaxdevPocketOsWidget(): void {
     walletLabel.textContent = lang === 'sl' ? 'Denarnica' : 'Wallet';
     appsLabel.textContent = lang === 'sl' ? 'RAXDEV aplikacije' : 'RAXDEV apps';
 
-    rxStat.valEl.textContent = formatNum(state.rxCoins);
+    rxStat.valEl.textContent = state.rxCoins.toLocaleString('en-US', { maximumFractionDigits: 1 });
+    mrxStat.valEl.textContent = formatNum(state.mRxCoins);
     energyStat.valEl.textContent = `${Math.floor(state.energy)}/${state.maxEnergy}`;
     diamondStat.valEl.textContent = formatNum(state.raxDiamonds);
     rxpStat.valEl.textContent = formatNum(state.seasonalRxp);
@@ -995,6 +1002,7 @@ export function mountRaxdevPocketOsWidget(): void {
     }
     let reply = memText ? ({ text: memText } as BrainReply) : askRaxdevBrain(text, lang, {
       appId: currentAppId,
+      mRxCoins: st.mRxCoins,
       rxCoins: st.rxCoins,
       diamonds: st.raxDiamonds,
       energy: st.energy,
@@ -1636,6 +1644,7 @@ const publicApi: PocketOsPublicApi = {
   goAway: () => goAwayFn?.(),
   mountMini: (el: HTMLElement) => { let m; try { m = getRaxdevBridge().getState().innerCoreMode; } catch { m = undefined; } return mountMiniRobot(el, m ? { innerCoreMode: m } : undefined); },
   waveMini: () => waveMiniRobot(),
+  createRxButton: (size = 38, active = false) => createRxPortalButtonSvgElement(size, active),
 };
 
 if (typeof window !== 'undefined') {

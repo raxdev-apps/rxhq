@@ -14,9 +14,11 @@ import {
   Moon,
   Rocket,
   RotateCcw,
+  SlidersHorizontal,
   Sun,
   Sunset,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import { AGENT_CONFIGS, AGENT_ORDER, formatCompact, getOverclockTier } from '../data/agents';
@@ -34,8 +36,10 @@ import {
   createRxVoxelRobot,
   createVoxelGeometryCache,
   disposeRxRobot,
+  getSavedRobotAppearance,
   setRobotInnerCoreColor,
   setRobotStudioAppearance,
+  subscribeRobotAppearances,
   triggerRobotTap,
   updateRxRobot,
   type InnerCoreColorMode,
@@ -43,7 +47,6 @@ import {
   type RxVoxelRobotRig,
 } from '../three/rxVoxelRobot';
 import {
-  RXDEV1_SKIN_STYLES,
   getEvolutionBadge,
   getEvolutionMilestone,
   type Rxdev1SkinId,
@@ -60,6 +63,8 @@ import {
 } from '../data/expansionPhases';
 import { buildHqExpansionDeck } from '../three/hqExpansionDeck';
 import { buildHqSpatialWings } from '../three/hqSpatialWings';
+import { buildTechCitySurroundings } from '../three/buildTechCitySurroundings';
+import { CITY_PLOT_CONFIGS, CITY_PLOT_ORDER, type CityPlotKey } from '../data/economyV2';
 import type { CanvasPulseEvent } from './IsometricWorkshopCanvas';
 
 export type AtmosphereMode = 'day' | 'sunset' | 'night' | 'auto';
@@ -99,6 +104,8 @@ interface RxHqOffice3DProps {
   dailyMeetingClaimed?: boolean;
   warehouseFillRatio?: number;
   shuttleLaunchSeq?: number;
+  activeDeliveriesCount?: number;
+  activeDroneDeliveriesCount?: number;
   onClaimDailyMeetingBonus?: () => void;
   onChangeInnerCoreMode: (mode: InnerCoreColorMode) => void;
   onOpenRobotStudio?: () => void;
@@ -814,10 +821,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   unlockLabel,
   goldenCrateLabel,
   innerCoreMode,
-  equippedRxdev1Skin = 'classic',
   dailyMeetingClaimed = false,
   warehouseFillRatio = 0.35,
   shuttleLaunchSeq = 0,
+  activeDeliveriesCount = 0,
+  activeDroneDeliveriesCount = 0,
   onClaimDailyMeetingBonus,
   onChangeInnerCoreMode,
   onOpenRobotStudio,
@@ -862,6 +870,8 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   const miniRobotsCountRef = useRef(miniRobotsCount);
   const prestigeCountRef = useRef(prestigeCount);
   const warehouseFillRatioRef = useRef(warehouseFillRatio);
+  const activeDeliveriesRef = useRef(activeDeliveriesCount);
+  const activeDroneDeliveriesRef = useRef(activeDroneDeliveriesCount);
   const callbacksRef = useRef({
     onSelectAgent,
     onTapAgent,
@@ -883,6 +893,8 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   miniRobotsCountRef.current = miniRobotsCount;
   prestigeCountRef.current = prestigeCount;
   warehouseFillRatioRef.current = warehouseFillRatio;
+  activeDeliveriesRef.current = activeDeliveriesCount;
+  activeDroneDeliveriesRef.current = activeDroneDeliveriesCount;
   callbacksRef.current = {
     onSelectAgent,
     onTapAgent,
@@ -899,21 +911,16 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   const focusCampusFnRef = useRef<(() => void) | null>(null);
   const focusCampusZoneFnRef = useRef<((zone: ConstructionZoneKey) => void) | null>(null);
   const focusSpatialWingFnRef = useRef<((wing: SpatialWingKey) => void) | null>(null);
+  const focusCityPlotFnRef = useRef<((plotKey: CityPlotKey) => void) | null>(null);
   const triggerShuttleLaunchFnRef = useRef<(() => void) | null>(null);
   const triggerVortexFnRef = useRef<((id: AgentId) => void) | null>(null);
   const spawnPopupFnRef = useRef<((evt: CanvasPulseEvent) => void) | null>(null);
   const applyInnerCoreFnRef = useRef<((mode: InnerCoreColorMode) => void) | null>(null);
-  const applyRxdev1SkinFnRef = useRef<((skin: Rxdev1SkinId) => void) | null>(null);
-  const applyPrestigeAppearanceFnRef = useRef<((pCount: number, skin: Rxdev1SkinId) => void) | null>(
-    null
-  );
   const applyScreenLangFnRef = useRef<((nextLang: 'sl' | 'en') => void) | null>(null);
   const langRef = useRef<'sl' | 'en'>(lang);
   langRef.current = lang;
   const innerCoreModeRef = useRef<InnerCoreColorMode>(innerCoreMode);
   innerCoreModeRef.current = innerCoreMode;
-  const rxdev1SkinRef = useRef<Rxdev1SkinId>(equippedRxdev1Skin);
-  rxdev1SkinRef.current = equippedRxdev1Skin;
 
   const applyEcoModeFnRef = useRef<((enabled: boolean) => void) | null>(null);
   const [ecoMode, setEcoMode] = useState<boolean>(() => getSavedEcoMode());
@@ -962,6 +969,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   );
   const [manualMeetingActive, setManualMeetingActive] = useState(false);
   const [showMeetingCard, setShowMeetingCard] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const meetingActiveRef = useRef(isClockMeetingHour || manualMeetingActive);
   meetingActiveRef.current = isClockMeetingHour || manualMeetingActive;
 
@@ -984,18 +992,6 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       applyInnerCoreFnRef.current(innerCoreMode);
     }
   }, [innerCoreMode]);
-
-  useEffect(() => {
-    if (applyRxdev1SkinFnRef.current) {
-      applyRxdev1SkinFnRef.current(equippedRxdev1Skin);
-    }
-  }, [equippedRxdev1Skin]);
-
-  useEffect(() => {
-    if (applyPrestigeAppearanceFnRef.current) {
-      applyPrestigeAppearanceFnRef.current(prestigeCount, equippedRxdev1Skin);
-    }
-  }, [prestigeCount, equippedRxdev1Skin]);
 
   useEffect(() => {
     if (applyScreenLangFnRef.current) {
@@ -1072,16 +1068,16 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070a0f);
-    scene.fog = new THREE.Fog(0x070a0f, 54, 118);
+    scene.fog = new THREE.Fog(0x070a0f, 76, 178);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     scene.environmentIntensity = 0.65;
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.25, 185);
-    const defaultCamPos = new THREE.Vector3(0.0, 24.4, 29.2);
-    const defaultTarget = new THREE.Vector3(0.0, 0.8, -3.4);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.25, 240);
+    const defaultCamPos = new THREE.Vector3(0.0, 26.2, 33.0);
+    const defaultTarget = new THREE.Vector3(0.0, 0.8, -1.8);
     camera.position.copy(defaultCamPos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -1090,7 +1086,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     controls.enablePan = true;
     controls.screenSpacePanning = false;
     controls.minDistance = 7.2;
-    controls.maxDistance = 84.0;
+    controls.maxDistance = 112.0;
     controls.minPolarAngle = 0.34;
     controls.maxPolarAngle = 1.24;
     controls.target.copy(defaultTarget);
@@ -1150,6 +1146,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         goalTarget.set(0.0, 6.2, -7.8);
         goalCamPos.set(0.0, 15.2, 16.4);
       }
+      cameraLerpActive = true;
+    };
+
+    focusCityPlotFnRef.current = (plotKey: CityPlotKey) => {
+      const cfg = CITY_PLOT_CONFIGS[plotKey];
+      goalTarget.set(cfg.worldX, 1.5, cfg.worldZ);
+      goalCamPos.set(cfg.worldX * 0.85, 15.0, cfg.worldZ + 17.5);
       cameraLerpActive = true;
     };
 
@@ -2025,6 +2028,10 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     hqGroup.add(spatialWings.group);
     triggerShuttleLaunchFnRef.current = spatialWings.triggerShuttleLaunch;
+
+    // 1E. RXHQ 2.0 — REALISTIC 3D RAXDEV TECH CITY SURROUNDINGS & 4 EXTERIOR CITY PLOTS
+    const techCity = buildTechCitySurroundings(renderer.capabilities.getMaxAnisotropy());
+    scene.add(techCity.root);
 
     // Glass & Charcoal Office Partitions
     const dividerWallGeom = trackG(new THREE.BoxGeometry(0.08, 1.75, 5.15));
@@ -3224,6 +3231,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     hitTargets.push(spatialWings.wingHitBoxes.westWing);
     hitTargets.push(spatialWings.wingHitBoxes.eastWing);
     hitTargets.push(spatialWings.wingHitBoxes.skyDeck);
+    for (const plotKey of CITY_PLOT_ORDER) {
+      hitTargets.push(techCity.plotHitBoxes[plotKey]);
+    }
     hitTargets.push(studioHitBox);
     hitTargets.push(boardroomHitBox);
     hitTargets.push(expansionDeck.hitBox);
@@ -3235,41 +3245,6 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       expansionDeck.setInnerCoreMode(mode);
       spatialWings.setInnerCoreMode(mode);
     };
-
-    const applySkinNow = (skin: Rxdev1SkinId) => {
-      const skinStyle = RXDEV1_SKIN_STYLES[skin] ?? RXDEV1_SKIN_STYLES.classic;
-      const accentNum =
-        skin === 'classic' ? null : Number.parseInt(skinStyle.accentHex.replace('#', ''), 16);
-      const scoutOffice = offices.get('scout');
-      if (scoutOffice) {
-        setRobotStudioAppearance(scoutOffice.rig, {
-          accentHex: accentNum,
-          shellFinish: skinStyle.shellFinish,
-        });
-      }
-      setRobotStudioAppearance(studioShowcaseRig, {
-        accentHex: accentNum,
-        shellFinish: skinStyle.shellFinish,
-      });
-    };
-    applyRxdev1SkinFnRef.current = applySkinNow;
-    applySkinNow(rxdev1SkinRef.current);
-
-    const applyPrestigeAppearanceNow = (pCount: number, currentSkin: Rxdev1SkinId) => {
-      const finish =
-        pCount >= 2 ? 'titanium' : pCount === 1 ? 'gold' : 'ivory';
-      offices.forEach((o, id) => {
-        if (id === 'scout' && currentSkin !== 'classic') return;
-        setRobotStudioAppearance(o.rig, {
-          accentHex: null,
-          shellFinish: finish,
-          roughness: pCount >= 2 ? 0.18 : pCount === 1 ? 0.24 : undefined,
-          metalness: pCount >= 2 ? 0.72 : pCount === 1 ? 0.68 : undefined,
-        });
-      });
-    };
-    applyPrestigeAppearanceFnRef.current = applyPrestigeAppearanceNow;
-    applyPrestigeAppearanceNow(prestigeCountRef.current, rxdev1SkinRef.current);
 
     triggerVortexFnRef.current = (id: AgentId) => {
       const runtime = offices.get(id);
@@ -3350,6 +3325,22 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const initX = (spec.minX + spec.maxX) * 0.5;
       return { holder, rig, spec, curX: initX, curZ: spec.laneZ, curYaw: Math.PI / 2 };
     });
+
+    // Live-sync EVERY 3D robot in HQ (offices, showcase, mini-bots, campus, spatial wings)
+    // to the exact colors & shell finish configured in 3D Robot Studio!
+    const applyStudioAppearancesNow = () => {
+      offices.forEach((o, id) => {
+        setRobotStudioAppearance(o.rig, getSavedRobotAppearance(id));
+      });
+      setRobotStudioAppearance(studioShowcaseRig, getSavedRobotAppearance('scout'));
+      miniBots.forEach((mb) => {
+        setRobotStudioAppearance(mb.rig, getSavedRobotAppearance(mb.rig.agentId));
+      });
+      expansionDeck.refreshAppearances();
+      spatialWings.refreshAppearances();
+    };
+    applyStudioAppearancesNow();
+    const unsubscribeStudioAppearances = subscribeRobotAppearances(applyStudioAppearancesNow);
 
     const prestigeRingMat = trackM(
       new THREE.MeshBasicMaterial({
@@ -3556,6 +3547,16 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         callbacksRef.current.onSelectAgent(null);
         focusCampusZoneFnRef.current?.(zone);
         callbacksRef.current.onOpenExpansion(zone);
+        return;
+      }
+
+      const cityPlotHitRes = hits.find((h) => Boolean(h.object.userData.cityPlotKey));
+      if (cityPlotHitRes && callbacksRef.current.onOpenExpansion) {
+        const plotKey = cityPlotHitRes.object.userData.cityPlotKey as CityPlotKey;
+        soundEngine.playTap();
+        callbacksRef.current.onSelectAgent(null);
+        focusCityPlotFnRef.current?.(plotKey);
+        callbacksRef.current.onOpenExpansion(plotKey);
         return;
       }
 
@@ -3945,6 +3946,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         dt,
         warehouseFillRatioRef.current
       );
+
+      // RXHQ 2.0 — Sync & Animate RAXDEV Tech City (Trucks, Helipad Drone, City Plots & Cranes)
+      techCity.syncState(
+        expansionRef.current,
+        activeDeliveriesRef.current,
+        activeDroneDeliveriesRef.current
+      );
+      techCity.update(elapsed, dt);
 
       const isRoomUnlocked = (aid: AgentId) =>
         previewLockedDemoRef.current
@@ -4467,6 +4476,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     return () => {
       disposed = true;
       applyEcoModeFnRef.current = null;
+      unsubscribeStudioAppearances();
       window.cancelAnimationFrame(rafId);
       window.clearTimeout(timeoutId);
       if (isSoftwareGl && isWebGL2 && glCtx && pendingFence) {
@@ -4487,6 +4497,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       miniBots.forEach((mb) => disposeRxRobot(mb.rig));
       expansionDeck.dispose();
       spatialWings.dispose();
+      techCity.dispose();
       geomCache.dispose();
 
       sceneGeoms.forEach((g) => g.dispose());
@@ -4561,7 +4572,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
                 </>
               ) : (
                 <span className="font-mono text-[10px] text-sky-300">
-                  💤 {unlockLabel} · {formatCompact(cfg.unlockCost, 0)} RX
+                  💤 {unlockLabel} · {formatCompact(cfg.unlockCost, 0)} mRX
                 </span>
               )}
               {hasScoutAlert && (
@@ -4690,7 +4701,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           <Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
           <span>
             {lang === 'sl' ? 'VIP NAROČILO' : 'VIP CONTRACT'} · +
-            {vipContract ? formatCompact(vipContract.rewardRx, 0) : '0'} RX ·{' '}
+            {vipContract ? formatCompact(vipContract.rewardRx, 0) : '0'} mRX ·{' '}
             {vipContract ? Math.max(1, Math.ceil((vipContract.expiresAt - nowMs) / 1000)) : 0}s
           </span>
         </button>
@@ -4813,252 +4824,425 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           </button>
         </div>
       ) : (
-        <div className="fixed bottom-[70px] right-2.5 sm:right-5 z-20 flex items-center gap-1 sm:gap-1.5 flex-wrap justify-end max-w-[calc(100vw-20px)] sm:max-w-none">
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playTap();
-              const order: AtmosphereMode[] = ['day', 'sunset', 'night', 'auto'];
-              const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
-              setAtmosphereMode(next);
-              try {
-                localStorage.setItem('rxhq_atmosphere_mode', next);
-              } catch {
-                // ignore
-              }
-            }}
-            title={
-              lang === 'sl'
-                ? 'Osvetlitev: Dan / Sončni zahod / Kibernetska noč / Avto'
-                : 'Atmosphere: Day / Sunset / Cyber Night / Auto'
-            }
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-              atmosphereMode === 'sunset'
-                ? 'bg-orange-950/90 border-amber-400/75 text-amber-200'
-                : atmosphereMode === 'night'
-                  ? 'bg-slate-950/95 border-sky-400/75 text-sky-200'
-                  : 'bg-[#0E131C]/94 border-white/12 text-neutral-300 hover:text-white hover:border-amber-400/60'
-            }`}
-          >
-            {atmosphereMode === 'sunset' ? (
-              <Sunset className="w-3.5 h-3.5 text-amber-400" />
-            ) : atmosphereMode === 'night' ? (
-              <Moon className="w-3.5 h-3.5 text-sky-400" />
-            ) : (
-              <Sun className="w-3.5 h-3.5 text-amber-300" />
-            )}
-            <span className="hidden sm:inline">
-              {atmosphereMode === 'day'
-                ? lang === 'sl'
-                  ? 'Dan'
-                  : 'Day'
-                : atmosphereMode === 'sunset'
-                  ? lang === 'sl'
-                    ? 'Zahod'
-                    : 'Sunset'
-                  : atmosphereMode === 'night'
-                    ? lang === 'sl'
-                      ? 'Noč'
-                      : 'Night'
-                    : lang === 'sl'
-                      ? 'Avto'
-                      : 'Auto'}
-            </span>
-          </button>
+        <>
+          {/* Mobile (< md): 2-button warm Obsidian & Brass dock + collapsible 3D View Tools popover */}
+          <div className="md:hidden fixed bottom-[76px] right-2.5 z-20 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                resetCameraFnRef.current?.();
+              }}
+              title={resetViewLabel}
+              aria-label={resetViewLabel}
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-[#16130F]/96 border border-[#D6A85A]/30 text-emerald-300 active:scale-95 shadow-[0_8px_20px_rgba(0,0,0,0.55)] cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playTap();
-              setShowRobotLabels((prev) => {
-                const next = !prev;
-                try {
-                  localStorage.setItem(LABELS_STORAGE_KEY, next ? '1' : '0');
-                } catch {
-                  // ignore storage errors
-                }
-                return next;
-              });
-            }}
-            title={
-              lang === 'sl'
-                ? showRobotLabels
-                  ? 'Skrij napise nad glavami robotkov'
-                  : 'Prikaži napise nad glavami robotkov'
-                : showRobotLabels
-                  ? 'Hide robot nameplates'
-                  : 'Show robot nameplates'
-            }
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-              !showRobotLabels
-                ? 'bg-emerald-950/95 border-emerald-400 text-emerald-200 shadow-lg'
-                : 'bg-[#0E131C]/94 border-white/12 text-neutral-300 hover:text-white hover:border-emerald-400/60'
-            }`}
-          >
-            {showRobotLabels ? (
-              <EyeOff className="w-3.5 h-3.5 text-neutral-300" />
-            ) : (
-              <Eye className="w-3.5 h-3.5 text-emerald-400" />
-            )}
-            <span className="hidden sm:inline">
-              {lang === 'sl'
-                ? showRobotLabels
-                  ? 'Skrij imena'
-                  : 'Prikaži imena'
-                : showRobotLabels
-                  ? 'Hide names'
-                  : 'Show names'}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                setMobileToolsOpen((prev) => !prev);
+              }}
+              title={lang === 'sl' ? '3D Pogled & Orodja' : '3D View & Tools'}
+              aria-label={lang === 'sl' ? '3D Pogled & Orodja' : '3D View & Tools'}
+              aria-expanded={mobileToolsOpen}
+              className={`min-h-[44px] px-3 inline-flex items-center gap-1.5 rounded-xl border text-xs font-bold active:scale-95 shadow-[0_8px_20px_rgba(0,0,0,0.55)] cursor-pointer ${
+                mobileToolsOpen
+                  ? 'bg-[#251D13] border-[#E6BE73]/75 text-[#FAF6EF]'
+                  : 'bg-[#16130F]/96 border-[#D6A85A]/32 text-[#F3D291]'
+              }`}
+            >
+              {mobileToolsOpen ? (
+                <X className="w-4 h-4 text-[#E6BE73]" />
+              ) : (
+                <SlidersHorizontal className="w-4 h-4 text-[#E6BE73]" />
+              )}
+              <span>{lang === 'sl' ? '3D' : '3D'}</span>
+            </button>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playTap();
-              onSelectAgent(null);
-              setShowMeetingCard((prev) => {
-                const next = !prev;
-                if (next) focusMeetingRoomFnRef.current?.();
-                return next;
-              });
-            }}
-            title={
-              lang === 'sl'
-                ? 'Sejna soba · Vsak dan 09:00–10:00 sestanek robotkov'
-                : 'Boardroom · Daily 09:00–10:00 team standup'
-            }
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-              showMeetingCard || isClockMeetingHour || manualMeetingActive
-                ? 'bg-amber-950/95 border-amber-400 text-amber-200 shadow-lg'
-                : 'bg-[#0E131C]/94 border-white/12 text-neutral-300 hover:text-white hover:border-amber-400/60'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5 text-amber-300" />
-            <span className="hidden sm:inline">
-              {lang === 'sl' ? 'Sejna soba' : 'Boardroom'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playTap();
-              setDemoWokenIds({});
-              setPreviewLockedDemo((prev) => !prev);
-            }}
-            title={
-              lang === 'sl'
-                ? 'Predogled temnih zaklenjenih pisarn (ne izbriše napredka)'
-                : 'Preview dark locked offices (keeps your progress)'
-            }
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-              previewLockedDemo
-                ? 'bg-indigo-950/95 border-sky-400 text-sky-200 shadow-lg'
-                : 'bg-[#0E131C]/94 border-white/12 text-neutral-300 hover:text-white hover:border-sky-400/60'
-            }`}
-          >
-            <Moon className="w-3.5 h-3.5 text-sky-400" />
-            <span className="hidden sm:inline">
-              {lang === 'sl'
-                ? previewLockedDemo
-                  ? 'Prikaži moje HQ'
-                  : 'Test temnih pisarn'
-                : previewLockedDemo
-                  ? 'Show my HQ'
-                  : 'Dark offices demo'}
-            </span>
-          </button>
-
-          <div
-            className="inline-flex items-center gap-1 px-1.5 py-1 rounded-md bg-[#0E131C]/94 border border-white/12"
-            title={lang === 'sl' ? 'Barva notranjosti robotkov' : 'Robot inner core color'}
-          >
-            {(
-              [
-                { id: 'roleMain', label: lang === 'sl' ? 'Barva' : 'Color', swatch: '#22c55e' },
-                { id: 'ivory', label: lang === 'sl' ? 'Bela' : 'White', swatch: '#ebe7de' },
-                { id: 'black', label: lang === 'sl' ? 'Črna' : 'Black', swatch: '#07080b' },
-              ] as Array<{ id: InnerCoreColorMode; label: string; swatch: string }>
-            ).map((opt) => {
-              const active = innerCoreMode === opt.id;
-              return (
+          {mobileToolsOpen && (
+            <div className="md:hidden fixed bottom-[128px] right-2.5 z-30 w-[min(324px,calc(100vw-20px))] rounded-2xl bg-[#16130F]/98 border border-[#D6A85A]/38 shadow-[0_18px_48px_rgba(0,0,0,0.8)] overflow-hidden animate-panel-in">
+              <div className="rxhq-brass-hairline h-[1.5px] w-full" aria-hidden="true" />
+              <div className="px-3.5 py-2.5 border-b border-[#D6A85A]/18 flex items-center justify-between gap-2 bg-[#1B1611]">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#E6BE73]">
+                  {lang === 'sl' ? '3D Pogled & Kamera' : '3D View & Camera'}
+                </span>
                 <button
-                  key={opt.id}
                   type="button"
-                  onClick={() => {
-                    soundEngine.playTap();
-                    onChangeInnerCoreMode(opt.id);
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-emerald-500/20 text-white border border-emerald-400/70'
-                      : 'text-neutral-400 hover:text-white border border-transparent'
-                  }`}
+                  onClick={() => setMobileToolsOpen(false)}
+                  className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center rounded-lg text-stone-400 hover:text-white cursor-pointer"
+                  aria-label={lang === 'sl' ? 'Zapri' : 'Close'}
                 >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
-                    style={{ backgroundColor: opt.swatch }}
-                  />
-                  <span className="hidden sm:inline">{opt.label}</span>
+                  <X className="w-4 h-4" />
                 </button>
-              );
-            })}
-          </div>
+              </div>
 
-          <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md bg-[#0E131C]/94 border border-amber-200/18">
+              <div className="p-3 space-y-2.5">
+                {/* 3D Zones / Wings */}
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 mb-1.5">
+                    {lang === 'sl' ? 'Skok kamere' : 'Camera Focus'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        onSelectAgent(null);
+                        focusSpatialWingFnRef.current?.('westWing');
+                        setMobileToolsOpen(false);
+                      }}
+                      className="min-h-[42px] px-2.5 rounded-xl bg-[#1F1A14] border border-emerald-400/25 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>{lang === 'sl' ? 'Levo krilo' : 'West Wing'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        onSelectAgent(null);
+                        focusSpatialWingFnRef.current?.('skyDeck');
+                        setMobileToolsOpen(false);
+                      }}
+                      className="min-h-[42px] px-2.5 rounded-xl bg-[#1F1A14] border border-amber-400/25 text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                    >
+                      <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                      <span>{lang === 'sl' ? 'Sky-Deck' : 'Sky-Deck'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        onSelectAgent(null);
+                        focusSpatialWingFnRef.current?.('eastWing');
+                        setMobileToolsOpen(false);
+                      }}
+                      className="min-h-[42px] px-2.5 rounded-xl bg-[#1F1A14] border border-sky-400/25 text-xs font-semibold text-sky-200 inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                    >
+                      <Rocket className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span>{lang === 'sl' ? 'Desno krilo' : 'East Wing'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        onSelectAgent(null);
+                        focusCampusFnRef.current?.();
+                        setMobileToolsOpen(false);
+                      }}
+                      className="min-h-[42px] px-2.5 rounded-xl bg-[#1F1A14] border border-cyan-400/25 text-xs font-semibold text-cyan-200 inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                    >
+                      <Building2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                      <span>{lang === 'sl' ? 'Kampus' : 'Campus'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scene Toggles */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTap();
+                      const order: AtmosphereMode[] = ['day', 'sunset', 'night', 'auto'];
+                      const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
+                      setAtmosphereMode(next);
+                      try {
+                        localStorage.setItem('rxhq_atmosphere_mode', next);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="min-h-[42px] px-2.5 rounded-xl bg-[#1F1A14] border border-[#D6A85A]/25 text-xs font-semibold text-[#FAF6EF] inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                  >
+                    {atmosphereMode === 'sunset' ? (
+                      <Sunset className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                    ) : atmosphereMode === 'night' ? (
+                      <Moon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                    ) : (
+                      <Sun className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {atmosphereMode === 'day'
+                        ? lang === 'sl'
+                          ? 'Dan'
+                          : 'Day'
+                        : atmosphereMode === 'sunset'
+                          ? lang === 'sl'
+                            ? 'Zahod'
+                            : 'Sunset'
+                          : atmosphereMode === 'night'
+                            ? lang === 'sl'
+                              ? 'Noč'
+                              : 'Night'
+                            : lang === 'sl'
+                              ? 'Avto'
+                              : 'Auto'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTap();
+                      setShowRobotLabels((prev) => {
+                        const next = !prev;
+                        try {
+                          localStorage.setItem(LABELS_STORAGE_KEY, next ? '1' : '0');
+                        } catch {
+                          // ignore
+                        }
+                        return next;
+                      });
+                    }}
+                    className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                      !showRobotLabels
+                        ? 'bg-emerald-950/85 border-emerald-400/55 text-emerald-200'
+                        : 'bg-[#1F1A14] border-[#D6A85A]/25 text-stone-200'
+                    }`}
+                  >
+                    {showRobotLabels ? (
+                      <EyeOff className="w-3.5 h-3.5 text-stone-300 shrink-0" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {lang === 'sl'
+                        ? showRobotLabels
+                          ? 'Skrij imena'
+                          : 'Prikaži imena'
+                        : showRobotLabels
+                          ? 'Hide names'
+                          : 'Show names'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTap();
+                      onSelectAgent(null);
+                      setShowMeetingCard((prev) => {
+                        const next = !prev;
+                        if (next) focusMeetingRoomFnRef.current?.();
+                        return next;
+                      });
+                      setMobileToolsOpen(false);
+                    }}
+                    className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                      showMeetingCard || isClockMeetingHour || manualMeetingActive
+                        ? 'bg-amber-950/90 border-amber-400/65 text-amber-200'
+                        : 'bg-[#1F1A14] border-[#D6A85A]/25 text-stone-200'
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span className="truncate">{lang === 'sl' ? 'Sejna soba' : 'Boardroom'}</span>
+                  </button>
+
+                  {onToggleCinemaMode ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        setMobileToolsOpen(false);
+                        onToggleCinemaMode();
+                      }}
+                      className="min-h-[42px] px-2.5 rounded-xl bg-[#1F1A14] border border-violet-400/30 text-xs font-semibold text-violet-200 inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+                      <span className="truncate">{lang === 'sl' ? 'Kino način' : 'Cinema'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playTap();
+                        setDemoWokenIds({});
+                        setPreviewLockedDemo((prev) => !prev);
+                      }}
+                      className={`min-h-[42px] px-2.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                        previewLockedDemo
+                          ? 'bg-indigo-950/90 border-sky-400/65 text-sky-200'
+                          : 'bg-[#1F1A14] border-[#D6A85A]/25 text-stone-200'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                      <span className="truncate">{lang === 'sl' ? 'Temne pisarne' : 'Dark demo'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Inner Core Color */}
+                <div className="pt-1 border-t border-white/8 flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                    {lang === 'sl' ? 'Jedro robotkov' : 'Robot Core'}
+                  </span>
+                  <div className="inline-flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'ivory', label: lang === 'sl' ? 'Bela' : 'White', swatch: '#ebe7de' },
+                        { id: 'roleMain', label: lang === 'sl' ? 'Barva' : 'Color', swatch: '#22c55e' },
+                        { id: 'black', label: lang === 'sl' ? 'Črna' : 'Black', swatch: '#07080b' },
+                      ] as Array<{ id: InnerCoreColorMode; label: string; swatch: string }>
+                    ).map((opt) => {
+                      const active = innerCoreMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            soundEngine.playTap();
+                            onChangeInnerCoreMode(opt.id);
+                          }}
+                          className={`min-h-[34px] px-2 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                            active
+                              ? 'bg-emerald-500/20 text-white border border-emerald-400/70'
+                              : 'bg-white/[0.04] text-stone-300 border border-white/10'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
+                            style={{ backgroundColor: opt.swatch }}
+                          />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Desktop (md+): Refined warm Obsidian & Brushed Brass inline 3D toolbar */}
+          <div className="hidden md:flex fixed bottom-[72px] right-5 z-20 items-center gap-1.5 flex-wrap justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                const order: AtmosphereMode[] = ['day', 'sunset', 'night', 'auto'];
+                const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
+                setAtmosphereMode(next);
+                try {
+                  localStorage.setItem('rxhq_atmosphere_mode', next);
+                } catch {
+                  // ignore
+                }
+              }}
+              title={
+                lang === 'sl'
+                  ? 'Osvetlitev: Dan / Sončni zahod / Kibernetska noč / Avto'
+                  : 'Atmosphere: Day / Sunset / Cyber Night / Auto'
+              }
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                atmosphereMode === 'sunset'
+                  ? 'bg-orange-950/92 border-amber-400/75 text-amber-200'
+                  : atmosphereMode === 'night'
+                    ? 'bg-slate-950/95 border-sky-400/75 text-sky-200'
+                    : 'bg-[#16130F]/95 border-[#D6A85A]/26 text-stone-200 hover:text-white hover:border-[#E6BE73]/60'
+              }`}
+            >
+              {atmosphereMode === 'sunset' ? (
+                <Sunset className="w-3.5 h-3.5 text-amber-400" />
+              ) : atmosphereMode === 'night' ? (
+                <Moon className="w-3.5 h-3.5 text-sky-400" />
+              ) : (
+                <Sun className="w-3.5 h-3.5 text-amber-300" />
+              )}
+              <span>
+                {atmosphereMode === 'day'
+                  ? lang === 'sl'
+                    ? 'Dan'
+                    : 'Day'
+                  : atmosphereMode === 'sunset'
+                    ? lang === 'sl'
+                      ? 'Zahod'
+                      : 'Sunset'
+                    : atmosphereMode === 'night'
+                      ? lang === 'sl'
+                        ? 'Noč'
+                        : 'Night'
+                      : lang === 'sl'
+                        ? 'Avto'
+                        : 'Auto'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundEngine.playTap();
+                setShowRobotLabels((prev) => {
+                  const next = !prev;
+                  try {
+                    localStorage.setItem(LABELS_STORAGE_KEY, next ? '1' : '0');
+                  } catch {
+                    // ignore storage errors
+                  }
+                  return next;
+                });
+              }}
+              title={
+                lang === 'sl'
+                  ? showRobotLabels
+                    ? 'Skrij napise nad glavami robotkov'
+                    : 'Prikaži napise nad glavami robotkov'
+                  : showRobotLabels
+                    ? 'Hide robot nameplates'
+                    : 'Show robot nameplates'
+              }
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                !showRobotLabels
+                  ? 'bg-emerald-950/95 border-emerald-400 text-emerald-200 shadow-lg'
+                  : 'bg-[#16130F]/95 border-[#D6A85A]/26 text-stone-200 hover:text-white hover:border-emerald-400/60'
+              }`}
+            >
+              {showRobotLabels ? (
+                <EyeOff className="w-3.5 h-3.5 text-stone-300" />
+              ) : (
+                <Eye className="w-3.5 h-3.5 text-emerald-400" />
+              )}
+              <span>
+                {lang === 'sl'
+                  ? showRobotLabels
+                    ? 'Skrij imena'
+                    : 'Prikaži imena'
+                  : showRobotLabels
+                    ? 'Hide names'
+                    : 'Show names'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
                 soundEngine.playTap();
                 onSelectAgent(null);
-                focusSpatialWingFnRef.current?.('westWing');
+                setShowMeetingCard((prev) => {
+                  const next = !prev;
+                  if (next) focusMeetingRoomFnRef.current?.();
+                  return next;
+                });
               }}
-              title={lang === 'sl' ? 'Levo krilo: Energija & R&D' : 'Left Wing: Energy & R&D'}
-              className="px-2 py-1 rounded text-[11px] font-medium text-emerald-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              title={
+                lang === 'sl'
+                  ? 'Sejna soba · Vsak dan 09:00–10:00 sestanek robotkov'
+                  : 'Boardroom · Daily 09:00–10:00 team standup'
+              }
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                showMeetingCard || isClockMeetingHour || manualMeetingActive
+                  ? 'bg-amber-950/95 border-amber-400 text-amber-200 shadow-lg'
+                  : 'bg-[#16130F]/95 border-[#D6A85A]/26 text-stone-200 hover:text-white hover:border-amber-400/60'
+              }`}
             >
-              <Zap className="w-3 h-3 text-emerald-400" />
-              <span className="hidden lg:inline">{lang === 'sl' ? 'Levo' : 'West'}</span>
+              <Users className="w-3.5 h-3.5 text-amber-300" />
+              <span>{lang === 'sl' ? 'Sejna soba' : 'Boardroom'}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playTap();
-                onSelectAgent(null);
-                focusSpatialWingFnRef.current?.('skyDeck');
-              }}
-              title={lang === 'sl' ? 'Višinska širitev: Sky-Deck nadstropja' : 'Vertical Expansion: Sky-Deck'}
-              className="px-2 py-1 rounded text-[11px] font-medium text-amber-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <Layers className="w-3 h-3 text-amber-400" />
-              <span className="hidden lg:inline">{lang === 'sl' ? 'Višina' : 'Sky'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playTap();
-                onSelectAgent(null);
-                focusSpatialWingFnRef.current?.('eastWing');
-              }}
-              title={lang === 'sl' ? 'Desno krilo: Logistika & Tovorna ladja' : 'Right Wing: Logistics & Shuttle'}
-              className="px-2 py-1 rounded text-[11px] font-medium text-sky-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <Rocket className="w-3 h-3 text-sky-400" />
-              <span className="hidden lg:inline">{lang === 'sl' ? 'Desno' : 'East'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playTap();
-                onSelectAgent(null);
-                focusCampusFnRef.current?.();
-              }}
-              title={lang === 'sl' ? 'Približaj Severni 3D Kampus' : 'Focus North 3D Campus'}
-              className="px-2 py-1 rounded text-[11px] font-medium text-cyan-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
-            >
-              <Building2 className="w-3 h-3 text-cyan-400" />
-              <span className="hidden sm:inline">{lang === 'sl' ? 'Kampus' : 'Campus'}</span>
-            </button>
-          </div>
 
           <button
             type="button"
@@ -5090,35 +5274,157 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
             <span className="hidden md:inline">{ecoMode ? 'Eco' : 'HD'}</span>
           </button>
 
-          {onToggleCinemaMode && (
             <button
               type="button"
               onClick={() => {
                 soundEngine.playTap();
-                onToggleCinemaMode();
+                setDemoWokenIds({});
+                setPreviewLockedDemo((prev) => !prev);
               }}
               title={
                 lang === 'sl'
-                  ? 'Kino način (skrij ves vmesnik za čist 3D pogled)'
-                  : 'Cinema Mode (hide HUD for pure 3D view)'
+                  ? 'Predogled temnih zaklenjenih pisarn (ne izbriše napredka)'
+                  : 'Preview dark locked offices (keeps your progress)'
               }
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0E131C]/94 border border-white/12 text-[11px] font-medium text-neutral-300 hover:text-white hover:border-emerald-400/50 transition-colors cursor-pointer"
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer ${
+                previewLockedDemo
+                  ? 'bg-indigo-950/95 border-sky-400 text-sky-200 shadow-lg'
+                  : 'bg-[#16130F]/95 border-[#D6A85A]/26 text-stone-200 hover:text-white hover:border-sky-400/60'
+              }`}
             >
-              <Maximize2 className="w-3.5 h-3.5 text-violet-300" />
-              <span className="hidden md:inline">{lang === 'sl' ? 'Kino' : 'Cinema'}</span>
+              <Moon className="w-3.5 h-3.5 text-sky-400" />
+              <span className="hidden xl:inline">
+                {lang === 'sl'
+                  ? previewLockedDemo
+                    ? 'Prikaži moje HQ'
+                    : 'Test temnih pisarn'
+                  : previewLockedDemo
+                    ? 'Show my HQ'
+                    : 'Dark offices demo'}
+              </span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => resetCameraFnRef.current?.()}
-            title={resetViewLabel}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0E131C]/94 border border-white/12 text-[11px] font-medium text-neutral-300 hover:text-white hover:border-emerald-400/50 transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">{resetViewLabel}</span>
-          </button>
-        </div>
+            <div
+              className="inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-[#16130F]/95 border border-[#D6A85A]/26"
+              title={lang === 'sl' ? 'Barva notranjosti robotkov' : 'Robot inner core color'}
+            >
+              {(
+                [
+                  { id: 'ivory', label: lang === 'sl' ? 'Bela' : 'White', swatch: '#ebe7de' },
+                  { id: 'roleMain', label: lang === 'sl' ? 'Barva' : 'Color', swatch: '#22c55e' },
+                  { id: 'black', label: lang === 'sl' ? 'Črna' : 'Black', swatch: '#07080b' },
+                ] as Array<{ id: InnerCoreColorMode; label: string; swatch: string }>
+              ).map((opt) => {
+                const active = innerCoreMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playTap();
+                      onChangeInnerCoreMode(opt.id);
+                    }}
+                    className={`px-2 py-0.5 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-emerald-500/20 text-white border border-emerald-400/70'
+                        : 'text-stone-400 hover:text-white border border-transparent'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
+                      style={{ backgroundColor: opt.swatch }}
+                    />
+                    <span className="hidden lg:inline">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#16130F]/95 border border-[#D6A85A]/30">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  onSelectAgent(null);
+                  focusSpatialWingFnRef.current?.('westWing');
+                }}
+                title={lang === 'sl' ? 'Levo krilo: Energija & R&D' : 'Left Wing: Energy & R&D'}
+                className="px-2 py-1 rounded text-[11px] font-semibold text-emerald-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Zap className="w-3 h-3 text-emerald-400" />
+                <span className="hidden xl:inline">{lang === 'sl' ? 'Levo' : 'West'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  onSelectAgent(null);
+                  focusSpatialWingFnRef.current?.('skyDeck');
+                }}
+                title={lang === 'sl' ? 'Višinska širitev: Sky-Deck nadstropja' : 'Vertical Expansion: Sky-Deck'}
+                className="px-2 py-1 rounded text-[11px] font-semibold text-amber-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Layers className="w-3 h-3 text-amber-400" />
+                <span className="hidden xl:inline">{lang === 'sl' ? 'Višina' : 'Sky'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  onSelectAgent(null);
+                  focusSpatialWingFnRef.current?.('eastWing');
+                }}
+                title={lang === 'sl' ? 'Desno krilo: Logistika & Tovorna ladja' : 'Right Wing: Logistics & Shuttle'}
+                className="px-2 py-1 rounded text-[11px] font-semibold text-sky-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Rocket className="w-3 h-3 text-sky-400" />
+                <span className="hidden xl:inline">{lang === 'sl' ? 'Desno' : 'East'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  onSelectAgent(null);
+                  focusCampusFnRef.current?.();
+                }}
+                title={lang === 'sl' ? 'Približaj Severni 3D Kampus' : 'Focus North 3D Campus'}
+                className="px-2 py-1 rounded text-[11px] font-semibold text-cyan-200 hover:bg-white/10 hover:text-white transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Building2 className="w-3 h-3 text-cyan-400" />
+                <span className="hidden lg:inline">{lang === 'sl' ? 'Kampus' : 'Campus'}</span>
+              </button>
+            </div>
+
+            {onToggleCinemaMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playTap();
+                  onToggleCinemaMode();
+                }}
+                title={
+                  lang === 'sl'
+                    ? 'Kino način (skrij ves vmesnik za čist 3D pogled)'
+                    : 'Cinema Mode (hide HUD for pure 3D view)'
+                }
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16130F]/95 border border-[#D6A85A]/26 text-[11px] font-semibold text-stone-200 hover:text-white hover:border-emerald-400/50 transition-colors cursor-pointer"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-violet-300" />
+                <span className="hidden lg:inline">{lang === 'sl' ? 'Kino' : 'Cinema'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => resetCameraFnRef.current?.()}
+              title={resetViewLabel}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#16130F]/95 border border-[#D6A85A]/26 text-[11px] font-semibold text-stone-200 hover:text-white hover:border-emerald-400/50 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{resetViewLabel}</span>
+            </button>
+          </div>
+        </>
       )}
     </div>
   );

@@ -21,6 +21,102 @@ export { getSavedInnerCoreMode, saveInnerCoreMode, type InnerCoreColorMode };
 export type RobotPose = 'idle' | 'walk' | 'work' | 'coffee' | 'overdrive' | 'rest';
 export type TapEffectMode = 'vortex' | 'pop3x';
 
+export interface RobotStudioAppearanceConfig {
+  accentHex: number | null;
+  shellFinish: RobotShellFinish;
+}
+
+export type RobotAppearanceMap = Partial<Record<AgentId, RobotStudioAppearanceConfig>>;
+
+const ROBOT_APPEARANCES_STORAGE_KEY = 'rxhq_robot_studio_appearances_v1';
+const VALID_SHELL_FINISHES: RobotShellFinish[] = ['ivory', 'titanium', 'obsidian', 'gold', 'mint'];
+const appearanceListeners = new Set<(map: RobotAppearanceMap) => void>();
+
+function normalizeAppearanceConfig(raw: unknown): RobotStudioAppearanceConfig {
+  if (!raw || typeof raw !== 'object') {
+    return { accentHex: null, shellFinish: 'ivory' };
+  }
+  const obj = raw as Record<string, unknown>;
+  const accentHex =
+    typeof obj.accentHex === 'number' && Number.isFinite(obj.accentHex) ? obj.accentHex : null;
+  const shellFinish =
+    typeof obj.shellFinish === 'string' &&
+    VALID_SHELL_FINISHES.includes(obj.shellFinish as RobotShellFinish)
+      ? (obj.shellFinish as RobotShellFinish)
+      : 'ivory';
+  return { accentHex, shellFinish };
+}
+
+export function getSavedRobotAppearances(): RobotAppearanceMap {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(ROBOT_APPEARANCES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: RobotAppearanceMap = {};
+    (['scout', 'oracle', 'manager', 'closer', 'sparky', 'creator'] as AgentId[]).forEach((id) => {
+      if (parsed[id]) {
+        out[id] = normalizeAppearanceConfig(parsed[id]);
+      }
+    });
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function getSavedRobotAppearance(agentId: AgentId): RobotStudioAppearanceConfig {
+  const map = getSavedRobotAppearances();
+  return map[agentId] ?? { accentHex: null, shellFinish: 'ivory' };
+}
+
+function persistAppearances(map: RobotAppearanceMap): RobotAppearanceMap {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(ROBOT_APPEARANCES_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // ignore storage errors
+    }
+  }
+  appearanceListeners.forEach((fn) => fn(map));
+  return map;
+}
+
+export function saveRobotAppearance(
+  agentId: AgentId,
+  config: RobotStudioAppearanceConfig
+): RobotAppearanceMap {
+  const cur = getSavedRobotAppearances();
+  const next: RobotAppearanceMap = {
+    ...cur,
+    [agentId]: normalizeAppearanceConfig(config),
+  };
+  return persistAppearances(next);
+}
+
+export function saveAllRobotAppearances(config: RobotStudioAppearanceConfig): RobotAppearanceMap {
+  const normalized = normalizeAppearanceConfig(config);
+  const next: RobotAppearanceMap = {
+    scout: { ...normalized },
+    oracle: { ...normalized },
+    manager: { ...normalized },
+    closer: { ...normalized },
+    sparky: { ...normalized },
+    creator: { ...normalized },
+  };
+  return persistAppearances(next);
+}
+
+export function subscribeRobotAppearances(
+  fn: (map: RobotAppearanceMap) => void
+): () => void {
+  appearanceListeners.add(fn);
+  return () => {
+    appearanceListeners.delete(fn);
+  };
+}
+
 export interface RoleStyleConfig {
   id: AgentId;
   // Vibrant accent colors (scout is 100% original RAXDEV green!)
@@ -990,6 +1086,10 @@ export function createRxVoxelRobot(
   };
 
   setRobotInnerCoreColor(rig, options?.innerCoreMode ?? getSavedInnerCoreMode());
+  const savedApp = getSavedRobotAppearance(agentId);
+  if (savedApp.accentHex !== null || savedApp.shellFinish !== 'ivory') {
+    setRobotStudioAppearance(rig, savedApp);
+  }
   updateRxRobot(rig, 0, 0.016, 'idle');
   return rig;
 }

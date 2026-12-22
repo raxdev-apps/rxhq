@@ -318,9 +318,9 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       exportTitle: '2. Objava na raxdev-apps.github.io/rxhq/',
       exportSubtitle: 'Prenesi popolnoma samostojno, eno-datotečno verzijo index.html z vgrajenim 60 FPS pogonom in Supabase klientom.',
       downloadSingleFile: 'Prenesi rxhq/index.html',
-      exportStep1: 'V namenskem repozitoriju raxdev-apps/bothq shrani preneseno datoteko v koren kot index.html in vklopi GitHub Pages.',
+      exportStep1: 'V namenskem repozitoriju raxdev-apps/rxhq shrani preneseno datoteko v koren kot index.html in vklopi GitHub Pages.',
       exportStep2: 'Po objavi bo naslov raxdev-apps.github.io/rxhq/ samodejno aktiven in povezan s portalom RAXDEV.',
-      exportReadyToast: 'Datoteka index.html za raxdev-apps/bothq prenesena',
+      exportReadyToast: 'Datoteka index.html za raxdev-apps/rxhq prenesena',
       exportMissingToast: 'Izvozna datoteka ni bila najdena — poskusi ponovno po osvežitvi.',
     },
     studio3d: {
@@ -541,9 +541,9 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       exportTitle: '2. Deploy to raxdev-apps.github.io/rxhq/',
       exportSubtitle: 'Download a completely self-contained single-file index.html bundle with the 60 FPS Canvas engine and Supabase client built in.',
       downloadSingleFile: 'Download rxhq/index.html',
-      exportStep1: 'Save the downloaded file as index.html in the root of your dedicated raxdev-apps/bothq repository and enable GitHub Pages.',
+      exportStep1: 'Save the downloaded file as index.html in the root of your dedicated raxdev-apps/rxhq repository and enable GitHub Pages.',
       exportStep2: 'Once published, raxdev-apps.github.io/rxhq/ goes live automatically with your RAXDEV portal link.',
-      exportReadyToast: 'Downloaded index.html for raxdev-apps/bothq',
+      exportReadyToast: 'Downloaded index.html for raxdev-apps/rxhq',
       exportMissingToast: 'Standalone export bundle not found — please refresh and retry.',
     },
     studio3d: {
