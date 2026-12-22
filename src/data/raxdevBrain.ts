@@ -37,7 +37,7 @@ export interface BrainReply {
 }
 
 const PORTAL_ORIGIN = 'https://raxdev-apps.github.io';
-const CATALOG_CACHE_KEY = 'raxdev_live_catalog_v1';
+const CATALOG_CACHE_KEY = 'raxdev_live_catalog_v2';
 const CATALOG_CACHE_TTL_MS = 60 * 60 * 1000; // 1 ura
 
 export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
@@ -340,6 +340,8 @@ function mergeCatalogWithRemote(remoteProjects: Array<Record<string, any>>): Rax
         shortDescEn: descEn.length > 96 ? `${descEn.slice(0, 93).trimEnd()}…` : descEn,
         url,
         status,
+        // aplikacija, ki je bila »KMALU«, dobi ob objavi pravo oznako
+        ...(existing.status === status ? {} : { badge: badgeForProject(raw.type, status), accent: accentForProject(raw.type, status) }),
       });
     } else {
       const slugToken = `/${rawId.toLowerCase()}`;
