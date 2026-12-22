@@ -465,9 +465,9 @@ export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
   },
   DIAMANT: {
     code: 'DIAMANT',
-    diamonds: 2,
-    replySl: 'Redka najdba! V trezor sem shranil +2 💎 RAX Diamanta.',
-    replyEn: 'Rare find! Stored +2 💎 RAX Diamonds in your vault.',
+    diamonds: 1,
+    replySl: 'Redka najdba! V trezor sem shranil +1 💎 RAX Diamant.',
+    replyEn: 'Rare find! Stored +1 💎 RAX Diamond in your vault.',
   },
   POCKETOS: {
     code: 'POCKETOS',
@@ -480,9 +480,8 @@ export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
     code: 'SLOVENIJA',
     mRx: 400,
     rx: 1,
-    diamonds: 1,
-    replySl: 'Pozdrav domači ekipi! Skriti paket +400 mRX, +1 redki RX in +1 💎 je tvoj!',
-    replyEn: 'Cheers to the home crew! Secret bundle +400 mRX, +1 scarce RX & +1 💎 unlocked!',
+    replySl: 'Pozdrav domači ekipi! Skriti paket +400 mRX in +1 redki RX je tvoj!',
+    replyEn: 'Cheers to the home crew! Secret bundle +400 mRX & +1 scarce RX unlocked!',
   },
 };
 

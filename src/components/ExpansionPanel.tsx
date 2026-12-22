@@ -22,13 +22,13 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import wingWestRdImg from '../assets/images/rxhq_wing_west_rd_1797804931916.jpg';
-import wingEastCargoImg from '../assets/images/rxhq_wing_east_cargo_1797804930545.jpg';
-import wingSkyDeckImg from '../assets/images/rxhq_wing_skydeck_1797804932870.jpg';
-import bannerExpansionImg from '../assets/images/rxhq_banner_expansion_1797804926124.jpg';
-import bannerCityPlotsImg from '../assets/images/rxhq_banner_city_plots_1797851771024.jpg';
-import artFactoryCampusImg from '../assets/images/rxhq_art_factory_campus_1797806719380.jpg';
-import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.jpg';
+import wingWestRdImg from '../assets/images/rxhq_wing_west_rd_1797804931916.webp';
+import wingEastCargoImg from '../assets/images/rxhq_wing_east_cargo_1797804930545.webp';
+import wingSkyDeckImg from '../assets/images/rxhq_wing_skydeck_1797804932870.webp';
+import bannerExpansionImg from '../assets/images/rxhq_banner_expansion_1797804926124.webp';
+import bannerCityPlotsImg from '../assets/images/rxhq_banner_city_plots_1797851771024.webp';
+import artFactoryCampusImg from '../assets/images/rxhq_art_factory_campus_1797806719380.webp';
+import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.webp';
 import { RxFrameCorners } from './RxProductArtwork';
 import { formatCompact } from '../data/agents';
 import {

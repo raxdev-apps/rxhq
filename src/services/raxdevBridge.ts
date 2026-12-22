@@ -1,10 +1,9 @@
 import {
   extractAuthUser,
-  fetchRemoteProfile,
   getSupabaseClient,
   signInWithGoogleOAuth,
+  rpcWalletSync,
   signOutSupabase,
-  syncRemoteProfile,
 } from './supabase';
 import { detectCurrentAppId, RXDEV1_SECRET_CODES, type SecretCodeReward } from '../data/raxdevBrain';
 import {
@@ -59,6 +58,26 @@ export interface RaxdevBridgeState {
   economyVersion?: number;
   founderV1Migrated?: boolean;
   updatedAt: number;
+  /** Zadnje stanje, ki ga je potrdil strežnik (za ta račun). Razlika do rxCoins/raxDiamonds še čaka na pošiljanje. */
+  walletBase?: { uid: string; rx: number; gems: number } | null;
+  /** Poslano, a še nepotrjeno: ob prekinitvi se ponovi z istim ref, zato se nikoli ne šteje dvakrat. */
+  walletInflight?: WalletInflight | null;
+  /** Kovanje RX → 💎, ki še ni bilo poslano strežniku. */
+  walletForge?: { rx: number; gems: number };
+}
+
+interface WalletInflight {
+  uid: string;
+  ref: string;
+  rx: number;
+  gems: number;
+  forgeRx: number;
+  forgeGems: number;
+}
+
+export interface WalletLimits {
+  rxLeftToday: number;
+  gemsLeftToday: number;
 }
 
 export interface RaxdevBridgeApi {
@@ -74,7 +93,18 @@ export interface RaxdevBridgeApi {
     raxDiamonds?: number;
     energy?: number;
     seasonalRxp?: number;
+    /** Popravki stanja, ki jih klicatelj že pozna (getWalletAdj ob zadnjem branju). */
+    adjRx?: number;
+    adjGems?: number;
   }) => RaxdevBridgeState;
+  /** Skupni popravki te strani (strežnik, drugi zavihki). Igra jih prišteje svojemu stanju. */
+  getWalletAdj: () => { rx: number; gems: number };
+  hasStoredWallet: () => boolean;
+  recordForge: (rxCost: number, diamonds: number) => void;
+  setProgress: (xp: number, level: number) => void;
+  getCloudProgress: () => { xp: number; level: number } | null;
+  /** null, dokler strežniška denarnica ni aktivna (gost ali baza brez nadgradnje). */
+  getWalletLimits: () => WalletLimits | null;
   addDelta: (
     delta: {
       mRxCoins?: number;
@@ -139,7 +169,7 @@ function createDefaultState(): RaxdevBridgeState {
   return {
     mRxCoins: 0,
     rxCoins: 0,
-    raxDiamonds: 5,
+    raxDiamonds: 2,
     energy: 35,
     maxEnergy: 100,
     seasonalRxp: 25,
@@ -262,6 +292,9 @@ function normalizeState(raw: Partial<RaxdevBridgeState> | null): RaxdevBridgeSta
     economyVersion: typeof raw.economyVersion === 'number' ? raw.economyVersion : 2,
     founderV1Migrated: Boolean(raw.founderV1Migrated),
     updatedAt: Number(raw.updatedAt ?? Date.now()),
+    walletBase: raw.walletBase ?? null,
+    walletInflight: raw.walletInflight ?? null,
+    walletForge: raw.walletForge ?? { rx: 0, gems: 0 },
   };
 
   // Automatic daily streak advancement when returning on a new day
@@ -279,23 +312,44 @@ function normalizeState(raw: Partial<RaxdevBridgeState> | null): RaxdevBridgeSta
   return merged;
 }
 
+function newWalletRef(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 class RaxdevBridgeController implements RaxdevBridgeApi {
   private state: RaxdevBridgeState;
   private user: AuthUserProfile | null = null;
   private listeners = new Set<(state: RaxdevBridgeState, user: AuthUserProfile | null) => void>();
   private authInitialized = false;
   private syncTimer: number | null = null;
+  private walletTimer: number | null = null;
+  private walletBusy = false;
+  private walletUnavailable = false;
+  private walletLimits: WalletLimits | null = null;
+  private walletAdj = { rx: 0, gems: 0 };
+  private storedAtStart = false;
+  private progress: { xp: number; level: number } | null = null;
+  private progressSentAt = 0;
+  private walletSyncedAt = 0;
+  private cloudProgress: { xp: number; level: number } | null = null;
 
   constructor() {
     this.state = this.readFromStorage();
 
     if (typeof window !== 'undefined') {
+      // Vrnitev na zavihek po več kot minuti: morda je bilo kaj porabljeno na drugi napravi.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || Date.now() - this.walletSyncedAt < 60_000) return;
+        this.walletLimits = null;
+        this.scheduleWalletSync(300);
+      });
       // Cross-tab instant synchronization across open RAXDEV apps on the same domain
       window.addEventListener('storage', (e) => {
         if (e.key === RAXDEV_BRIDGE_STORAGE_KEY && e.newValue) {
           try {
-            const parsed = JSON.parse(e.newValue) as Partial<RaxdevBridgeState>;
-            this.state = normalizeState(parsed);
+            this.adoptState(normalizeState(JSON.parse(e.newValue) as Partial<RaxdevBridgeState>));
             this.emit();
           } catch {
             // ignore malformed storage payload
@@ -310,6 +364,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     try {
       const raw = window.localStorage.getItem(RAXDEV_BRIDGE_STORAGE_KEY);
       if (!raw) return createDefaultState();
+      this.storedAtStart = true;
       return normalizeState(JSON.parse(raw) as Partial<RaxdevBridgeState>);
     } catch {
       return createDefaultState();
@@ -332,26 +387,157 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     }
     this.emit();
     this.scheduleCloudSync();
+    this.scheduleWalletSync();
   }
 
   private emit(): void {
     this.listeners.forEach((fn) => fn(this.state, this.user));
   }
 
-  private scheduleCloudSync(): void {
-    if (!this.user || typeof window === 'undefined') return;
-    if (this.syncTimer !== null) {
-      window.clearTimeout(this.syncTimer);
+  /** Prevzame stanje iz drugega zavihka; razliko v RX/💎 zabeleži kot popravek, da je igra ne povozi. */
+  private adoptState(next: RaxdevBridgeState): void {
+    this.walletAdj.rx += next.rxCoins - this.state.rxCoins;
+    this.walletAdj.gems += next.raxDiamonds - this.state.raxDiamonds;
+    this.state = next;
+  }
+
+  private scheduleWalletSync(delayMs = 1200): void {
+    if (typeof window === 'undefined' || this.walletBusy || this.walletTimer !== null || !this.walletDirty()) return;
+    this.walletTimer = window.setTimeout(() => {
+      this.walletTimer = null;
+      if (this.walletDirty()) void this.syncWallet();
+    }, delayMs);
+  }
+
+  private walletDirty(): boolean {
+    if (!this.user || this.walletUnavailable) return false;
+    const base = this.state.walletBase;
+    const forge = this.state.walletForge;
+    return (
+      !this.walletLimits || // prvo branje v tej seji: sveže stanje in dnevne meje
+      !base ||
+      base.uid !== this.user.id ||
+      Boolean(this.state.walletInflight) ||
+      Math.trunc(this.state.rxCoins - base.rx) !== 0 ||
+      this.state.raxDiamonds !== base.gems ||
+      Boolean(forge && forge.gems > 0) ||
+      Boolean(this.progress && Date.now() - this.progressSentAt > 60_000)
+    );
+  }
+
+  private async syncWallet(): Promise<void> {
+    if (this.walletBusy || !this.user) return;
+    this.walletBusy = true;
+    let retryIn = 0;
+    try {
+      const run = () => this.syncWalletLocked();
+      const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+      // Hkrati pošilja samo en zavihek; ostali dobijo rezultat prek localStorage.
+      retryIn = locks ? await locks.request('raxdev-wallet', run) : await run();
+    } catch {
+      retryIn = 15_000;
+    } finally {
+      this.walletBusy = false;
     }
-    const uid = this.user.id;
+    if (retryIn >= 0) this.scheduleWalletSync(retryIn || 1200);
+  }
+
+  /** Vrne zamik do naslednjega poskusa (ms) ali -1, če strežniške denarnice ni. */
+  private async syncWalletLocked(): Promise<number> {
+    const uid = this.user?.id;
+    if (!uid) return -1;
+    const disk = this.readFromStorage();
+    if (disk.updatedAt > this.state.updatedAt) this.adoptState(disk);
+
+    let base = this.state.walletBase ?? null;
+    if (!base || base.uid !== uid) {
+      const first = await rpcWalletSync({ ref: newWalletRef(), rx: 0, gems: 0, forgeRx: 0, forgeGems: 0 });
+      if (!first.ok) {
+        this.walletUnavailable = first.missing;
+        return first.missing ? -1 : 15_000;
+      }
+      if (this.user?.id !== uid) return 1200;
+      // Drug račun na isti napravi: velja izključno stanje tega računa. Prva prijava gosta: obdrži višje stanje.
+      const switched = Boolean(base);
+      const rx = switched ? first.data.coins : Math.max(this.state.rxCoins, first.data.coins);
+      const gems = switched ? first.data.gems : Math.max(this.state.raxDiamonds, first.data.gems);
+      this.walletAdj.rx += rx - this.state.rxCoins;
+      this.walletAdj.gems += gems - this.state.raxDiamonds;
+      this.state.rxCoins = rx;
+      this.state.raxDiamonds = gems;
+      base = { uid, rx: first.data.coins, gems: first.data.gems };
+      this.state.walletBase = base;
+      this.state.walletInflight = null;
+      this.state.walletForge = { rx: 0, gems: 0 };
+      this.walletLimits = { rxLeftToday: first.data.rxLeftToday, gemsLeftToday: first.data.gemsLeftToday };
+      this.cloudProgress = { xp: first.data.xp, level: first.data.level };
+      this.persist();
+      if (!this.walletDirty()) return 0;
+    }
+
+    let job = this.state.walletInflight;
+    if (!job || job.uid !== uid) {
+      const forge = this.state.walletForge ?? { rx: 0, gems: 0 };
+      job = {
+        uid,
+        ref: newWalletRef(),
+        rx: Math.trunc(this.state.rxCoins - base.rx) + forge.rx,
+        gems: Math.trunc(this.state.raxDiamonds - base.gems) - forge.gems,
+        forgeRx: forge.rx,
+        forgeGems: forge.gems,
+      };
+      this.state.walletForge = { rx: 0, gems: 0 };
+      this.state.walletInflight = job;
+      this.persist();
+    }
+
+    const progress = this.progress;
+    const res = await rpcWalletSync({
+      ref: job.ref,
+      rx: job.rx,
+      gems: job.gems,
+      forgeRx: job.forgeRx,
+      forgeGems: job.forgeGems,
+      xp: progress?.xp,
+      level: progress?.level,
+      app: detectCurrentAppId(),
+    });
+    if (!res.ok) {
+      this.walletUnavailable = res.missing;
+      return res.missing ? -1 : 15_000;
+    }
+    this.progress = null;
+    this.progressSentAt = Date.now();
+    this.walletSyncedAt = Date.now();
+
+    // Novo stanje = strežnik + kar se je na tej napravi zgodilo med pošiljanjem.
+    const sentRx = job.rx - job.forgeRx;
+    const sentGems = job.gems + job.forgeGems;
+    const nextRx = Math.max(0, res.data.coins + (this.state.rxCoins - (base.rx + sentRx)));
+    const nextGems = Math.max(0, res.data.gems + (this.state.raxDiamonds - (base.gems + sentGems)));
+    const clippedRx = job.rx > 0 ? base.rx + sentRx - res.data.coins : 0;
+    const clippedGems = job.gems > 0 ? base.gems + sentGems - res.data.gems : 0;
+    this.walletAdj.rx += nextRx - this.state.rxCoins;
+    this.walletAdj.gems += nextGems - this.state.raxDiamonds;
+    this.state.rxCoins = nextRx;
+    this.state.raxDiamonds = nextGems;
+    this.state.walletBase = { uid, rx: res.data.coins, gems: res.data.gems };
+    this.state.walletInflight = null;
+    this.walletLimits = { rxLeftToday: res.data.rxLeftToday, gemsLeftToday: res.data.gemsLeftToday };
+    this.cloudProgress = { xp: res.data.xp, level: res.data.level };
+    this.persist();
+    if ((clippedRx > 0 || clippedGems > 0) && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('raxdev:wallet-limit'));
+    }
+    return 0;
+  }
+
+  /** Nastavitve in mRX v metapodatke računa: največ enkrat na 30 s (prej ob vsaki spremembi). */
+  private scheduleCloudSync(): void {
+    if (!this.user || typeof window === 'undefined' || this.syncTimer !== null) return;
     this.syncTimer = window.setTimeout(() => {
-      void syncRemoteProfile(uid, {
-        // Economy 2.0: Supabase profiles.coins stores ONLY scarce ecosystem RX!
-        coins: Math.max(0, Math.floor(this.state.rxCoins)),
-        gems: Math.max(0, Math.floor(this.state.raxDiamonds)),
-        xp: Math.floor(this.state.seasonalRxp),
-        level: Math.max(1, Math.floor(this.state.streakDays)),
-      });
+      this.syncTimer = null;
+      if (!this.user) return;
       try {
         const sb = getSupabaseClient();
         void sb.auth.updateUser({
@@ -386,7 +572,7 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
       } catch {
         // ignore transient metadata sync errors
       }
-    }, 1500);
+    }, 30_000);
   }
 
   public getState(): RaxdevBridgeState {
@@ -511,33 +697,19 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
       this.user = extractAuthUser(data.session);
       if (this.user) {
         applySessionMetadata(data.session);
-        const remote = await fetchRemoteProfile(this.user.id);
-        if (remote) {
-          this.state = normalizeState({
-            ...this.state,
-            rxCoins: Math.max(this.state.rxCoins, remote.coins),
-            raxDiamonds: Math.max(this.state.raxDiamonds, remote.gems),
-          });
-          this.persist();
-        }
+        this.scheduleWalletSync(200);
       }
 
       sb.auth.onAuthStateChange((_evt, session) => {
+        const prevId = this.user?.id;
         this.user = extractAuthUser(session);
         this.emit();
-        if (this.user) {
+        // Samo ob dejanski prijavi: USER_UPDATED in ponovljeni SIGNED_IN bi sicer sprožali verigo zahtev.
+        if (this.user && this.user.id !== prevId) {
+          this.walletUnavailable = false;
+          this.walletLimits = null;
           applySessionMetadata(session);
-          void fetchRemoteProfile(this.user.id).then((remote) => {
-            if (!remote) return;
-            // Shrani samo ob dejanski spremembi: persist() -> updateUser() -> USER_UPDATED bi sicer krožil brez konca.
-            if (remote.coins <= this.state.rxCoins && remote.gems <= this.state.raxDiamonds) return;
-            this.state = normalizeState({
-              ...this.state,
-              rxCoins: Math.max(this.state.rxCoins, remote.coins),
-              raxDiamonds: Math.max(this.state.raxDiamonds, remote.gems),
-            });
-            this.persist();
-          });
+          this.scheduleWalletSync(200);
         }
       });
     } catch {
@@ -588,7 +760,44 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     return { awardedEnergy, state: this.state };
   }
 
+  public getWalletAdj(): { rx: number; gems: number } {
+    return { ...this.walletAdj };
+  }
+
+  public hasStoredWallet(): boolean {
+    return this.storedAtStart;
+  }
+
+  public recordForge(rxCost: number, diamonds: number): void {
+    const f = this.state.walletForge ?? { rx: 0, gems: 0 };
+    this.state.walletForge = { rx: f.rx + rxCost, gems: f.gems + diamonds };
+    this.state.rxCoins = Math.max(0, this.state.rxCoins - rxCost);
+    this.state.raxDiamonds += diamonds;
+    this.persist();
+  }
+
+  public setProgress(xp: number, level: number): void {
+    this.progress = { xp: Math.floor(xp), level: Math.floor(level) };
+  }
+
+  public getCloudProgress(): { xp: number; level: number } | null {
+    return this.cloudProgress;
+  }
+
+  public getWalletLimits(): WalletLimits | null {
+    const base = this.state.walletBase;
+    if (!this.user || !this.walletLimits || !base) return null;
+    const pendingRx = Math.max(0, this.state.rxCoins - base.rx + (this.state.walletForge?.rx ?? 0));
+    const pendingGems = Math.max(0, this.state.raxDiamonds - base.gems - (this.state.walletForge?.gems ?? 0));
+    return {
+      rxLeftToday: Math.max(0, Math.floor(this.walletLimits.rxLeftToday - pendingRx)),
+      gemsLeftToday: Math.max(0, Math.floor(this.walletLimits.gemsLeftToday - pendingGems)),
+    };
+  }
+
   public updateWallet(partial: {
+    adjRx?: number;
+    adjGems?: number;
     mRxCoins?: number;
     rxCoins?: number;
     raxDiamonds?: number;
@@ -604,14 +813,14 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
       }
     }
     if (typeof partial.rxCoins === 'number' && Number.isFinite(partial.rxCoins)) {
-      const v = Math.max(0, partial.rxCoins);
+      const v = Math.max(0, partial.rxCoins + (this.walletAdj.rx - (partial.adjRx ?? this.walletAdj.rx)));
       if (Math.abs(v - this.state.rxCoins) >= 0.01) {
         this.state.rxCoins = v;
         changed = true;
       }
     }
     if (typeof partial.raxDiamonds === 'number' && Number.isFinite(partial.raxDiamonds)) {
-      const v = Math.max(0, partial.raxDiamonds);
+      const v = Math.max(0, partial.raxDiamonds + (this.walletAdj.gems - (partial.adjGems ?? this.walletAdj.gems)));
       if (v !== this.state.raxDiamonds) {
         this.state.raxDiamonds = v;
         changed = true;

@@ -1,19 +1,17 @@
 import React, { useMemo } from 'react';
+import { LeagueBoard } from './LeagueBoard';
 import {
   ArrowUpRight,
   Award,
   Building2,
   CalendarClock,
   Check,
-  CheckCircle2,
   ClipboardCheck,
   Factory,
-  Gift,
   Lock,
   Plus,
   RefreshCw,
   ScrollText,
-  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Target,
@@ -23,20 +21,18 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import bannerOfficeCommandImg from '../assets/images/rxhq_banner_office_command_1797851769254.jpg';
-import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.jpg';
-import bannerExpansionImg from '../assets/images/rxhq_banner_expansion_1797804926124.jpg';
-import bannerMissionsLeagueImg from '../assets/images/rxhq_banner_missions_league_1797804931251.jpg';
-import artQuestsDailyImg from '../assets/images/rxhq_art_quests_daily_1797806717765.jpg';
-import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.jpg';
-import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.jpg';
-import artApprovalsDeskImg from '../assets/images/rxhq_art_approvals_desk_1797806720106.jpg';
+import bannerOfficeCommandImg from '../assets/images/rxhq_banner_office_command_1797851769254.webp';
+import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.webp';
+import bannerExpansionImg from '../assets/images/rxhq_banner_expansion_1797804926124.webp';
+import artQuestsDailyImg from '../assets/images/rxhq_art_quests_daily_1797806717765.webp';
+import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.webp';
+import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.webp';
+import artApprovalsDeskImg from '../assets/images/rxhq_art_approvals_desk_1797806720106.webp';
 import {
   AGENT_CONFIGS,
   AGENT_ORDER,
   formatCompact,
   formatRate,
-  generateWeeklyLeague,
   getAgentLpPerSec,
   getAgentRxPerSec,
   getUnlockRequirementStatus,
@@ -89,7 +85,6 @@ import type {
   LeagueTier,
   PlayerState,
   SyncAuthorityMode,
-  WeeklyPoolData,
 } from '../types/bothq';
 import { ExpansionPanel, type ExpansionAction } from './ExpansionPanel';
 import { ProductionMarketPanel } from './ProductionMarketPanel';
@@ -114,7 +109,6 @@ interface CommandDrawerProps {
   isOverdriveActive: boolean;
   isLiveMode: boolean;
   syncMode: SyncAuthorityMode;
-  weeklyPool: WeeklyPoolData | null;
   approvals: ApprovalItem[];
   logs: AgentLogItem[];
   isRefreshing: boolean;
@@ -199,7 +193,6 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
   isOverdriveActive,
   isLiveMode,
   syncMode,
-  weeklyPool,
   approvals,
   logs,
   isRefreshing,
@@ -267,10 +260,6 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
       )
     : 100;
 
-  const leaderboard = useMemo(
-    () => generateWeeklyLeague(playerUsername, player.leaguePoints, player.leagueTier).slice(0, 15),
-    [playerUsername, player.leaguePoints, player.leagueTier]
-  );
 
   const tabMeta: Record<
     Exclude<DrawerTab, null>,
@@ -352,7 +341,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
     },
     league: {
       title: t.league.title,
-      eyebrow: lang === 'sl' ? 'RXHQ · TEDENSKA SEZONSKA LIGA' : 'RXHQ · WEEKLY SEASON LEAGUE',
+      eyebrow: lang === 'sl' ? 'RXHQ · MESEČNA LIGA' : 'RXHQ · MONTHLY LEAGUE',
       subtitle: t.league.subtitle,
       banner: artLeagueArenaImg,
       statLabel: lang === 'sl' ? 'Tvoja liga' : 'Current Tier',
@@ -1037,63 +1026,6 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
           {/* TAB: WEEKLY LEAGUE, MONTHLY SEASON MILESTONES & PRIZE POOL */}
           {tab === 'league' && (
             <>
-              {/* Active Weekly Prize Pool Illustrated Banner */}
-              <section className="rxhq-obsidian-card relative rounded-2xl overflow-hidden border-[#D6A85A]/40">
-                <RxFrameCorners sizeClass="w-2.5 h-2.5" />
-                <img
-                  src={bannerMissionsLeagueImg}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover object-right opacity-55 pointer-events-none select-none"
-                  draggable={false}
-                />
-                <div
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background:
-                      'linear-gradient(95deg, rgba(17,14,11,0.96) 0%, rgba(17,14,11,0.88) 54%, rgba(17,14,11,0.45) 100%)',
-                  }}
-                  aria-hidden="true"
-                />
-                <div className="relative z-10 p-4 sm:p-5 flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-amber-400/16 border border-[#D6A85A]/45 flex items-center justify-center text-amber-300 shrink-0 shadow-[0_0_24px_rgba(214,168,90,0.2)]">
-                      <Gift className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-display text-sm sm:text-base font-bold text-[#FAF6EF]">
-                        {t.league.prizePoolTitle}
-                      </h3>
-                      <p className="text-xs text-amber-200/85 mt-0.5">
-                        {weeklyPool
-                          ? `${t.league.weeklyPoolValue}: ${Math.max(
-                              100,
-                              Math.round(weeklyPool.playerPoolEur * 100)
-                            ).toLocaleString('en-US')} RX (${t.league.poolPlayerShare})`
-                          : t.league.prizePoolSubtitle}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    {syncMode === 'rpc_verified' ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-emerald-300 bg-[#110E0B]/80 border border-emerald-400/35 px-3 py-1.5 rounded-lg">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {t.stage2.modes.rpc_verified}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={onOpenStage2}
-                        className="min-h-[38px] px-3.5 rounded-xl rxhq-btn-brass text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        {t.stage2.openButton}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </section>
-
               {/* Monthly Season Milestones & Reset Countdown */}
               <section className="rxhq-obsidian-card rounded-xl p-4 space-y-3 border-[#D6A85A]/28">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1114,7 +1046,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {MONTHLY_SEASON_MILESTONES.map((ms) => {
-                    const claimed = expansion.claimedSeasonMilestones.includes(ms.id);
+                    const claimed = expansion.claimedSeasonMilestones.includes(`${seasonCountdown.monthKey}:${ms.id}`);
                     const reached = player.leaguePoints >= ms.rxpRequired;
                     return (
                       <div
@@ -1132,7 +1064,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                             {lang === 'sl' ? ms.titleSl : ms.titleEn}
                           </div>
                           <div className="mt-1 font-mono text-[11px] text-stone-300">
-                            +{ms.diamonds} 💎 · +{formatCompact(ms.rx, 0)} RX
+                            +{formatCompact(ms.rx, 0)} mRX{ms.scarceRx ? ` · +${ms.scarceRx} RX` : ''}{ms.diamonds > 0 ? ` · +${ms.diamonds} 💎` : ''}
                           </div>
                         </div>
                         {claimed ? (
@@ -1219,56 +1151,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                 </div>
               </section>
 
-              {/* Weekly Leaderboard */}
-              <section className="rxhq-obsidian-card rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between pb-1">
-                  <h3 className="font-display text-sm font-bold text-[#FAF6EF]">
-                    {t.league.promotionZone}
-                  </h3>
-                  <span className="text-[11px] text-stone-400">
-                    {isLiveMode ? t.modeLive : t.modeSim}
-                  </span>
-                </div>
-                <div className="divide-y divide-white/8">
-                  {leaderboard.map((entry) => (
-                    <div
-                      key={`${entry.username}-${entry.rank}`}
-                      className={`py-2.5 flex items-center justify-between gap-3 ${
-                        entry.isPlayer
-                          ? 'bg-emerald-500/12 -mx-2.5 px-2.5 rounded-lg border border-emerald-400/30'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-6 font-mono tabular-nums text-xs font-bold ${
-                            entry.rank === 1
-                              ? 'text-amber-300'
-                              : entry.rank === 2
-                                ? 'text-stone-200'
-                                : entry.rank === 3
-                                  ? 'text-amber-500'
-                                  : 'text-stone-500'
-                          }`}
-                        >
-                          #{entry.rank}
-                        </span>
-                        <span className="text-sm font-medium text-[#FAF6EF] truncate">
-                          {entry.username}
-                          {entry.isPlayer && (
-                            <span className="ml-2 font-mono text-[10px] text-emerald-400 uppercase">
-                              ({lang === 'sl' ? 'TI' : 'YOU'})
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      <span className="font-mono tabular-nums text-xs font-bold text-violet-300 shrink-0">
-                        {formatCompact(entry.lp, 0)} RXP
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
+              <LeagueBoard lang={lang} isLive={isLiveMode} rxp={player.leaguePoints} />
             </>
           )}
 
@@ -1315,7 +1198,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                           <div className="font-mono tabular-nums text-xs text-right shrink-0">
                             {entry.rxDelta ? (
                               <div className="text-emerald-400 font-semibold">
-                                +{formatCompact(entry.rxDelta, 0)} RX
+                                +{formatCompact(entry.rxDelta, 0)} mRX
                               </div>
                             ) : null}
                             {entry.lpDelta ? (

@@ -20,6 +20,9 @@ const GooglePortalModal = lazy(() =>
 const PocketOsModal = lazy(() =>
   import('./components/PocketOsModal').then((m) => ({ default: m.PocketOsModal }))
 );
+const VipDroneModal = lazy(() =>
+  import('./components/VipDroneModal').then((m) => ({ default: m.VipDroneModal }))
+);
 const RxExchangeModal = lazy(() =>
   import('./components/RxExchangeModal').then((m) => ({ default: m.RxExchangeModal }))
 );
@@ -165,17 +168,13 @@ import {
   extractAuthUser,
   fetchRemoteApprovals,
   fetchRemoteLogs,
-  fetchRemoteProfile,
-  fetchWeeklyPrizePool,
   getSupabaseClient,
-  rpcBootstrapPlayer,
   rpcCollectOfflineEarnings,
   rpcResolveApproval,
   rpcUnlockAgent,
   rpcUpgradeAgent,
   signInWithGoogleOAuth,
   signOutSupabase,
-  syncRemoteProfile,
   updateRemoteApprovalStatus,
 } from './services/supabase';
 import type {
@@ -190,8 +189,18 @@ import type {
   PlayerState,
   SyncAuthorityMode,
   ToastMessage,
-  WeeklyPoolData,
 } from './types/bothq';
+
+/** Diamanti so redki: nov nivo jih prinese samo na vsakih 10 stopenj. */
+function getLevelUpGems(fromLevel: number, toLevel: number): number {
+  return Math.max(0, Math.floor(toLevel / 10) - Math.floor(fromLevel / 10));
+}
+
+/** VIP dron: prvič po 40–70 min igranja, nato vsakih 8–12 ur; na voljo je 45 s. */
+const VIP_DRONE_KEY = 'rxhq_vip_drone_next_v1';
+const VIP_DRONE_VISIBLE_MS = 45_000;
+const VIP_DRONE_ENERGY = 25;
+const minutesFromNow = (min: number, max: number) => Date.now() + (min + Math.random() * (max - min)) * 60_000;
 
 const STORAGE_KEY = 'raxdev_bothq_state_v1';
 const LANG_KEY = 'raxdev_lang';
@@ -226,7 +235,7 @@ function createInitialSimApprovals(lang: Lang): ApprovalItem[] {
           'Scout detected a 38% faster load time opportunity across RAXDEV portals by pre-caching micro-voxel assets.',
         rewardRx: 50,
         rewardLp: 25,
-        rewardGems: 1,
+        rewardGems: 0,
         status: 'pending',
         createdAt: new Date(now - 14 * 60_000).toISOString(),
         source: 'simulation',
@@ -239,7 +248,7 @@ function createInitialSimApprovals(lang: Lang): ApprovalItem[] {
           'Creator drafted an interactive daily quest card that rewards returning players with bonus RX Coins.',
         rewardRx: 65,
         rewardLp: 35,
-        rewardGems: 1,
+        rewardGems: 0,
         status: 'pending',
         createdAt: new Date(now - 52 * 60_000).toISOString(),
         source: 'simulation',
@@ -255,7 +264,7 @@ function createInitialSimApprovals(lang: Lang): ApprovalItem[] {
         'Scout je v nočnem pregledu zaznal 38 % hitrejši zagon RAXDEV aplikacij z optimiziranim predpomnjenjem.',
       rewardRx: 50,
       rewardLp: 25,
-      rewardGems: 1,
+      rewardGems: 0,
       status: 'pending',
       createdAt: new Date(now - 14 * 60_000).toISOString(),
       source: 'simulation',
@@ -265,10 +274,10 @@ function createInitialSimApprovals(lang: Lang): ApprovalItem[] {
       agentId: 'creator',
       title: 'Objavi dnevni izziv za dodatne RX kovance',
       details:
-        'Creator je pripravil osnutek dnevne naloge za uporabnike portala, ki poveča tedensko aktivnost v ligi.',
+        'Creator je pripravil osnutek dnevne naloge za uporabnike portala, ki poveča aktivnost v mesečni ligi.',
       rewardRx: 65,
       rewardLp: 35,
-      rewardGems: 1,
+      rewardGems: 0,
       status: 'pending',
       createdAt: new Date(now - 52 * 60_000).toISOString(),
       source: 'simulation',
@@ -316,7 +325,7 @@ function createInitialLogs(lang: Lang): AgentLogItem[] {
 const SIM_PROPOSAL_POOL: Record<Lang, Array<{ title: string; details: string; rx: number; lp: number }>> = {
   sl: [
     {
-      title: 'Optimiziraj tedenski nagradni cikel lige',
+      title: 'Osveži pravila mesečne lige',
       details: 'Scout predlaga samodejni povzetek napredovanja v Silver Workshop ob nedeljah zvečer.',
       rx: 55,
       lp: 30,
@@ -329,14 +338,14 @@ const SIM_PROPOSAL_POOL: Record<Lang, Array<{ title: string; details: string; rx
     },
     {
       title: 'Sponzorska mini misija: RAXDEV skupnost',
-      details: 'Nova neobvezna naloga polni skupni tedenski sklad (40 % za igralce) brez vložkov.',
+      details: 'Predlog: nova dnevna naloga, ki prinese dodatne RXP za mesečno lestvico.',
       rx: 80,
       lp: 40,
     },
   ],
   en: [
     {
-      title: 'Optimize Weekly League Summary',
+      title: 'Refresh the monthly league rules',
       details: 'Scout recommends an automated Sunday evening promotion recap for Silver Workshop contenders.',
       rx: 55,
       lp: 30,
@@ -356,7 +365,25 @@ const SIM_PROPOSAL_POOL: Record<Lang, Array<{ title: string; details: string; rx
   ],
 };
 
-function loadInitialState(
+/** RX in 💎 so skupni za ves RAXDEV, zato ob zagonu velja stanje mostu; mesečni RXP se 1. v mesecu začne znova. */
+function loadInitialState(lang: Lang): ReturnType<typeof loadSavedState> {
+  const st = loadSavedState(lang);
+  const bridge = getRaxdevBridge();
+  const adj = bridge.getWalletAdj();
+  const month = new Date().toISOString().slice(0, 7);
+  const player: PlayerState = { ...st.player, walletAdjRx: adj.rx, walletAdjGems: adj.gems, rxpMonth: month };
+  if (!st.founderMigrated && bridge.hasStoredWallet()) {
+    player.rxCoins = bridge.getState().rxCoins;
+    player.gems = bridge.getState().raxDiamonds;
+  }
+  if (st.player.rxpMonth && st.player.rxpMonth !== month) {
+    player.leaguePoints = 0;
+    player.leagueTier = getLeagueTierForLp(0);
+  }
+  return { ...st, player };
+}
+
+function loadSavedState(
   lang: Lang
 ): PersistedState & { offlineAwaySec: number; founderMigrated: boolean } {
   const defaultAgents = createInitialAgents();
@@ -543,7 +570,6 @@ export default function App() {
 
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
   const [syncMode, setSyncMode] = useState<SyncAuthorityMode>('simulation');
-  const [weeklyPool, setWeeklyPool] = useState<WeeklyPoolData | null>(null);
   const [showStage2Modal, setShowStage2Modal] = useState(false);
   const [showRobotStudio, setShowRobotStudio] = useState(false);
   const [showPocketOs, setShowPocketOs] = useState(false);
@@ -568,6 +594,8 @@ export default function App() {
   const [musicEnabled, setMusicEnabled] = useState<boolean>(() => soundEngine.isMusicEnabled());
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [goldenCrate, setGoldenCrate] = useState<GoldenCrate | null>(null);
+  const [vipDroneOpen, setVipDroneOpen] = useState(false);
+  const droneSceneReadyRef = useRef(false);
   const [goldenDroneActive, setGoldenDroneActive] = useState<boolean>(false);
   const [vipContract, setVipContract] = useState<VipFlashContract | null>(null);
   const [cinemaMode, setCinemaMode] = useState<boolean>(false);
@@ -877,6 +905,8 @@ export default function App() {
     productionState,
   };
   const miniBotProgressRef = useRef(0);
+
+  droneSceneReadyRef.current = !showWelcomePage && !showRobotStudio;
 
   const persistNow = useCallback(() => {
     try {
@@ -1301,7 +1331,7 @@ export default function App() {
             coins: prev.coins + sumMrx,
             rxCoins: prev.rxCoins + sumScarceRx,
             totalRxMinted: (prev.totalRxMinted ?? 0) + sumScarceRx,
-            gems: prev.gems + sumGems + (xpRes.leveledUp ? 2 : 0),
+            gems: prev.gems + sumGems + getLevelUpGems(prev.level, xpRes.level),
             xp: xpRes.xp,
             level: xpRes.level,
             leaguePoints: nextLp,
@@ -1350,7 +1380,7 @@ export default function App() {
       ];
       const [isoX, isoY] = spots[Math.floor(Math.random() * spots.length)];
       const rewardRx = Math.max(45, Math.round(prod.rxPerSec * (18 + oracleLvl * 2)));
-      const rewardGems = oracleLvl > 0 ? 2 : 1;
+      const rewardGems = 0;
       const rewardLp = Math.max(15, Math.round(prod.lpPerSec * 20));
       const now = Date.now();
 
@@ -1396,14 +1426,36 @@ export default function App() {
   // Korak 8A: Periodic 3D Golden Delivery Drone Sky Event (arrives every 5 minutes, flies for 30s!)
   useEffect(() => {
     let expireTid = 0;
-    const triggerDroneFlight = () => {
-      setGoldenDroneActive(true);
-      window.clearTimeout(expireTid);
-      expireTid = window.setTimeout(() => setGoldenDroneActive(false), 30_000);
+    const readNext = () => {
+      try {
+        return Number(localStorage.getItem(VIP_DRONE_KEY) || 0);
+      } catch {
+        return 0;
+      }
     };
+    const writeNext = (at: number) => {
+      try {
+        localStorage.setItem(VIP_DRONE_KEY, String(Math.round(at)));
+      } catch {
+        // ignore storage errors
+      }
+    };
+    if (!readNext()) writeNext(minutesFromNow(40, 70));
 
-    const FIVE_MINUTES_MS = 5 * 60 * 1000;
-    const interval = window.setInterval(triggerDroneFlight, FIVE_MINUTES_MS);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== 'visible' || !droneSceneReadyRef.current || Date.now() < readNext()) return;
+      writeNext(minutesFromNow(8 * 60, 12 * 60));
+      setGoldenDroneActive(true);
+      soundEngine.playRadar();
+      const isSl = latestStateRef.current.lang === 'sl';
+      pushToast(
+        isSl ? 'VIP dron je tu!' : 'The VIP drone is here!',
+        isSl ? 'Klikni ga nad pisarno v 45 sekundah.' : 'Click it above the office within 45 seconds.',
+        'amber'
+      );
+      window.clearTimeout(expireTid);
+      expireTid = window.setTimeout(() => setGoldenDroneActive(false), VIP_DRONE_VISIBLE_MS);
+    }, 10_000);
 
     return () => {
       window.clearTimeout(expireTid);
@@ -1457,71 +1509,17 @@ export default function App() {
     };
   }, []);
 
-  // Fetch public active weekly prize pool on startup
-  useEffect(() => {
-    void fetchWeeklyPrizePool().then((pool) => {
-      if (pool) setWeeklyPool(pool);
-    });
-  }, []);
-
   // Supabase Auth & Live Data Sync (Auto-upgrades to Stage 2 RPC Anti-Cheat when SQL is installed)
   const syncLiveSupabaseData = useCallback(
     async (user: AuthUserProfile) => {
       setIsRefreshing(true);
       try {
-        const [bootstrap, profile, approvalsData, logsData, poolData] = await Promise.all([
-          rpcBootstrapPlayer(),
-          fetchRemoteProfile(user.id),
+        // RX, 💎 in nivo vodi strežniška denarnica (raxdevBridge); tukaj beremo samo predloge in dnevnik.
+        const [approvalsData, logsData] = await Promise.all([
           fetchRemoteApprovals(user.id),
           fetchRemoteLogs(user.id),
-          fetchWeeklyPrizePool(),
         ]);
-
-        if (poolData) {
-          setWeeklyPool(poolData);
-        }
-
-        if (bootstrap.available && bootstrap.data) {
-          setSyncMode('rpc_verified');
-          const srv = bootstrap.data;
-          setPlayer((prev) => ({
-            ...prev,
-            coins: srv.coins,
-            gems: srv.gems,
-            xp: srv.xp,
-            level: srv.level,
-            leaguePoints: srv.leaguePoints,
-            leagueTier: srv.leagueTier,
-            boostExpiresAt: srv.boostExpiresAt ?? prev.boostExpiresAt,
-          }));
-          if (srv.agents.length > 0) {
-            setAgents((prev) => {
-              const next = { ...prev };
-              for (const row of srv.agents) {
-                next[row.id] = {
-                  ...next[row.id],
-                  unlocked: row.unlocked,
-                  level: row.level,
-                  tasksCompleted: row.tasksCompleted,
-                  status: row.unlocked ? 'working' : 'idle',
-                };
-              }
-              return next;
-            });
-          }
-        } else {
-          setSyncMode('basic_live');
-          if (profile) {
-            setPlayer((prev) => ({
-              ...prev,
-              // Economy 2.0: Supabase `profiles.coins` stores ONLY scarce RX, never working mRX!
-              rxCoins: Math.max(prev.rxCoins, profile.coins),
-              gems: Math.max(prev.gems, profile.gems),
-              xp: Math.max(prev.xp, profile.xp),
-              level: Math.max(prev.level, profile.level),
-            }));
-          }
-        }
+        setSyncMode('basic_live');
 
         if (approvalsData) {
           setRemoteApprovals(approvalsData);
@@ -1538,6 +1536,7 @@ export default function App() {
     [pushToast, t.toasts.syncError]
   );
 
+  const lastSyncedUserRef = useRef<string | null>(null);
   useEffect(() => {
     const sb = getSupabaseClient();
     let active = true;
@@ -1547,6 +1546,8 @@ export default function App() {
       const user = extractAuthUser(data.session);
       setAuthUser(user);
       if (user) {
+        if (lastSyncedUserRef.current === user.id) return;
+        lastSyncedUserRef.current = user.id;
         void syncLiveSupabaseData(user);
       } else {
         setSyncMode('simulation');
@@ -1556,10 +1557,13 @@ export default function App() {
     const { data: listener } = sb.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       const user = extractAuthUser(session);
-      setAuthUser(user);
+      setAuthUser((prev) => (prev && user && prev.id === user.id ? prev : user));
       if (user) {
+        if (lastSyncedUserRef.current === user.id) return;
+        lastSyncedUserRef.current = user.id;
         void syncLiveSupabaseData(user);
       } else {
+        lastSyncedUserRef.current = null;
         setSyncMode('simulation');
         setRemoteApprovals(null);
         setRemoteLogs([]);
@@ -1572,19 +1576,10 @@ export default function App() {
     };
   }, [syncLiveSupabaseData]);
 
-  // Push wallet deltas to Supabase profiles when logged in (Economy 2.0: scarce RX ONLY, never working mRX!)
-  const pushWalletToSupabase = useCallback(
-    (nextWallet: { coins: number; rxCoins?: number; gems: number; xp: number; level: number }) => {
-      if (!authUser) return;
-      void syncRemoteProfile(authUser.id, {
-        coins: Math.max(0, Math.floor(nextWallet.rxCoins ?? 0)),
-        gems: Math.max(0, Math.floor(nextWallet.gems)),
-        xp: Math.max(0, Math.floor(nextWallet.xp)),
-        level: Math.max(1, Math.floor(nextWallet.level)),
-      });
-    },
-    [authUser]
-  );
+  // Nivo in XP potujeta v oblak skupaj z denarnico; RX in 💎 pošilja most kot spremembe.
+  const pushWalletToSupabase = useCallback((next: { xp: number; level: number }) => {
+    getRaxdevBridge().setProgress(next.xp, next.level);
+  }, []);
 
   // Handlers
   const handleToggleLang = () => {
@@ -1604,8 +1599,6 @@ export default function App() {
         setPlayer((prev) => ({
           ...prev,
           coins: prev.coins + pending.mRx,
-          rxCoins: Number((prev.rxCoins + pending.rx).toFixed(2)),
-          gems: prev.gems + pending.diamonds,
         }));
         const parts: string[] = [];
         if (pending.mRx > 0) parts.push(`+${pending.mRx} mRX`);
@@ -1621,6 +1614,23 @@ export default function App() {
 
     applyPendingExternal();
     return bridge.subscribe((st) => {
+      // Popravki RX/💎 iz strežnika ali drugega zavihka; cloud nivo prevzamemo samo, če je višji.
+      const adj = bridge.getWalletAdj();
+      const cloud = bridge.getCloudProgress();
+      setPlayer((prev) => {
+        const dRx = adj.rx - (prev.walletAdjRx ?? 0);
+        const dGems = adj.gems - (prev.walletAdjGems ?? 0);
+        const higher = cloud && (cloud.level > prev.level || (cloud.level === prev.level && cloud.xp > prev.xp));
+        if (dRx === 0 && dGems === 0 && !higher) return prev;
+        return {
+          ...prev,
+          rxCoins: Math.max(0, Number((prev.rxCoins + dRx).toFixed(2))),
+          gems: Math.max(0, prev.gems + dGems),
+          walletAdjRx: adj.rx,
+          walletAdjGems: adj.gems,
+          ...(higher ? { xp: cloud.xp, level: cloud.level } : {}),
+        };
+      });
       setBridgeState({ ...st });
       setInnerCoreMode((prev) => (prev === st.innerCoreMode ? prev : st.innerCoreMode));
       if (st.pendingExternalMrx > 0 || st.pendingExternalRx > 0 || st.pendingExternalDiamonds > 0) {
@@ -1642,8 +1652,23 @@ export default function App() {
       rxCoins: player.rxCoins,
       raxDiamonds: player.gems,
       seasonalRxp: player.leaguePoints,
+      adjRx: player.walletAdjRx ?? 0,
+      adjGems: player.walletAdjGems ?? 0,
     });
-  }, [player.coins, player.rxCoins, player.gems, player.leaguePoints]);
+  }, [player.coins, player.rxCoins, player.gems, player.leaguePoints, player.walletAdjRx, player.walletAdjGems]);
+
+  useEffect(() => {
+    const onLimit = () => {
+      const isSl = latestStateRef.current.lang === 'sl';
+      pushToast(
+        isSl ? 'Dnevna meja dosežena' : 'Daily limit reached',
+        isSl ? 'Presežek RX ali 💎 se danes ne šteje. Jutri se meja ponastavi.' : 'Extra RX or 💎 does not count today. The limit resets tomorrow.',
+        'neutral'
+      );
+    };
+    window.addEventListener('raxdev:wallet-limit', onLimit);
+    return () => window.removeEventListener('raxdev:wallet-limit', onLimit);
+  }, [pushToast]);
 
   useEffect(() => {
     const unlockedCount = AGENT_ORDER.filter((id) => agents[id].unlocked).length;
@@ -1697,14 +1722,18 @@ export default function App() {
       setPlayer((prev) => {
         const xpRes = applyXpGain(prev.xp, prev.level, 1);
         if (xpRes.leveledUp) {
-          pushToast(`${t.toasts.levelUp} · HQ ${xpRes.level}`, '+2 Gems', 'amber');
+          pushToast(
+            `${t.toasts.levelUp} · HQ ${xpRes.level}`,
+            xpRes.level % 10 === 0 ? '+1 💎' : undefined,
+            'amber'
+          );
         }
         return {
           ...prev,
           coins: prev.coins + gain,
           xp: xpRes.xp,
           level: xpRes.level,
-          gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
           totalTaps: prev.totalTaps + 1,
         };
       });
@@ -1777,7 +1806,7 @@ export default function App() {
           coins: Math.max(0, prev.coins - cost),
           xp: xpRes.xp,
           level: xpRes.level,
-          gems: prev.gems + (xpRes.leveledUp ? 2 : 0) + (hitOverclock ? 1 : 0),
+          gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
         };
         pushWalletToSupabase(updated);
         return updated;
@@ -1876,7 +1905,7 @@ export default function App() {
             xp: res.data!.xp,
           }));
           triggerPulse(id, `${t.agents[id].name} ONLINE`, '#4ADE80');
-          pushToast(t.toasts.unlocked, `${t.agents[id].name} · +2 💎`, 'emerald');
+          pushToast(t.toasts.unlocked, t.agents[id].name, 'emerald');
           persistNow();
           return;
         }
@@ -1896,14 +1925,14 @@ export default function App() {
           coins: Math.max(0, prev.coins - cfg.unlockCost),
           xp: xpRes.xp,
           level: xpRes.level,
-          gems: prev.gems + 2 + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
         };
         pushWalletToSupabase(updated);
         return updated;
       });
 
       triggerPulse(id, `${t.agents[id].name} ONLINE`, '#4ADE80');
-      pushToast(t.toasts.unlocked, `${t.agents[id].name} · +2 💎`, 'emerald');
+      pushToast(t.toasts.unlocked, t.agents[id].name, 'emerald');
       appendLocalLog({
         agentId: id,
         title: `${t.agents[id].name} ${t.toasts.unlocked.toLowerCase()}`,
@@ -2042,7 +2071,7 @@ export default function App() {
           leagueTier: getLeagueTierForLp(prev.leaguePoints + lpGain),
           xp: xpRes.xp,
           level: xpRes.level,
-          gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
           offlineVaultRx: 0,
           offlineVaultLp: 0,
           offlineSecondsAccumulated: 0,
@@ -2134,7 +2163,7 @@ export default function App() {
           coins: prev.coins + target.rewardRx,
           leaguePoints: prev.leaguePoints + target.rewardLp,
           leagueTier: getLeagueTierForLp(prev.leaguePoints + target.rewardLp),
-          gems: prev.gems + target.rewardGems + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + target.rewardGems + getLevelUpGems(prev.level, xpRes.level),
           xp: xpRes.xp,
           level: xpRes.level,
         };
@@ -2215,7 +2244,7 @@ export default function App() {
       details: template.details,
       rewardRx: template.rx,
       rewardLp: template.lp,
-      rewardGems: 1,
+      rewardGems: 0,
       status: 'pending',
       createdAt: new Date().toISOString(),
       source: 'simulation',
@@ -2245,7 +2274,7 @@ export default function App() {
         const updated: PlayerState = {
           ...prev,
           coins: prev.coins + rewardRx,
-          gems: prev.gems + rewardGems + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + rewardGems + getLevelUpGems(prev.level, xpRes.level),
           leaguePoints: prev.leaguePoints + rewardLp,
           leagueTier: getLeagueTierForLp(prev.leaguePoints + rewardLp),
           xp: xpRes.xp,
@@ -2258,7 +2287,7 @@ export default function App() {
 
       pushToast(
         t.toasts.crateClaimed,
-        `+${formatCompact(rewardRx, 1)} mRX · +${rewardGems} Gems · +${rewardLp} LP`,
+        `+${formatCompact(rewardRx, 1)} mRX · +${rewardLp} RXP`,
         'amber'
       );
       appendLocalLog({
@@ -2287,6 +2316,18 @@ export default function App() {
   const handleClaimGoldenDrone = useCallback(() => {
     if (!goldenDroneActive) return;
     setGoldenDroneActive(false);
+    setVipDroneOpen(true);
+  }, [goldenDroneActive]);
+
+  const getVipDroneMrx = () => {
+    const snap = latestStateRef.current;
+    const expMult = getExpansionGlobalMultiplier(snap.expansion);
+    const prod = getTotalProduction(snap.agents, false, snap.bridgeState.ownedShopItems, false, expMult.additiveBonus);
+    return Math.max(450, Math.round(prod.rxPerSec * 75));
+  };
+
+  const handleVipDroneReward = useCallback((adWatched: boolean) => {
+    setVipDroneOpen(false);
     soundEngine.playCrate();
 
     const bState = latestStateRef.current.bridgeState;
@@ -2299,8 +2340,9 @@ export default function App() {
       expMult.additiveBonus
     );
     const rewardRx = Math.max(450, Math.round(prod.rxPerSec * 75));
-    const rewardGems = 4;
-    const rewardEnergy = 25;
+    const rewardGems = adWatched ? 1 : 0;
+    const rewardEnergy = VIP_DRONE_ENERGY;
+    const gemPart = rewardGems > 0 ? ` · +${rewardGems} 💎` : '';
     const rewardLp = Math.max(60, Math.round(prod.lpPerSec * 60));
 
     const bridge = getRaxdevBridge();
@@ -2313,7 +2355,7 @@ export default function App() {
       const updated: PlayerState = {
         ...prev,
         coins: prev.coins + rewardRx,
-        gems: prev.gems + rewardGems + (xpRes.leveledUp ? 2 : 0),
+        gems: prev.gems + rewardGems + getLevelUpGems(prev.level, xpRes.level),
         leaguePoints: prev.leaguePoints + rewardLp,
         leagueTier: getLeagueTierForLp(prev.leaguePoints + rewardLp),
         xp: xpRes.xp,
@@ -2324,15 +2366,15 @@ export default function App() {
       return updated;
     });
 
-    triggerPulse('scout', `+${formatCompact(rewardRx, 1)} mRX · +${rewardGems}💎`, '#FBBF24');
+    triggerPulse('scout', `+${formatCompact(rewardRx, 1)} mRX${gemPart}`, '#FBBF24');
     pushToast(
-      lang === 'sl' ? 'Zlati dron prestrežen!' : 'Golden Drone Captured!',
-      `+${formatCompact(rewardRx, 1)} mRX · +${rewardGems} 💎 · +${rewardEnergy} ⚡`,
+      lang === 'sl' ? 'VIP dron razložen!' : 'VIP drone unloaded!',
+      `+${formatCompact(rewardRx, 1)} mRX${gemPart} · +${rewardEnergy} ⚡`,
       'amber'
     );
     appendLocalLog({
       agentId: 'scout',
-      title: lang === 'sl' ? 'Zlati dron dostave' : 'Golden Delivery Drone',
+      title: lang === 'sl' ? 'VIP dron' : 'Golden Delivery Drone',
       details: lang === 'sl' ? 'Bonus paket na 3D Kampusu' : 'Bonus 3D Campus sky drop',
       rxDelta: rewardRx,
       lpDelta: rewardLp,
@@ -2343,7 +2385,6 @@ export default function App() {
   }, [
     appendLocalLog,
     bumpQuestMetric,
-    goldenDroneActive,
     lang,
     persistNow,
     pushToast,
@@ -2368,7 +2409,7 @@ export default function App() {
         const updated: PlayerState = {
           ...prev,
           coins: prev.coins + rewardRx,
-          gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
           leaguePoints: prev.leaguePoints + rewardLp,
           leagueTier: getLeagueTierForLp(prev.leaguePoints + rewardLp),
           xp: xpRes.xp,
@@ -2569,6 +2610,17 @@ export default function App() {
       if (wholeRx < 1) return;
       const neededMrx = wholeRx * MRX_PER_RX;
       if (latestStateRef.current.player.coins < neededMrx) return;
+      const limits = getRaxdevBridge().getWalletLimits();
+      if (limits && wholeRx > limits.rxLeftToday) {
+        pushToast(
+          lang === 'sl' ? 'Dnevna meja kovanja' : 'Daily minting limit',
+          lang === 'sl'
+            ? `Danes lahko dobiš še ${limits.rxLeftToday} RX. mRX ti ostanejo.`
+            : `You can still earn ${limits.rxLeftToday} RX today. Your mRX are safe.`,
+          'neutral'
+        );
+        return;
+      }
 
       soundEngine.playExchange();
       setPlayer((prev) => {
@@ -2613,6 +2665,7 @@ export default function App() {
       if (latestStateRef.current.player.rxCoins < cleanRxCost) return;
 
       soundEngine.playExchange();
+      getRaxdevBridge().recordForge(cleanRxCost, cleanDiamonds);
       setPlayer((prev) => {
         if (prev.rxCoins < cleanRxCost) return prev;
         const entry = {
@@ -3376,7 +3429,7 @@ export default function App() {
       });
       pushToast(
         lang === 'sl' ? milestone.titleSl : milestone.titleEn,
-        `+${milestone.diamonds} 💎 · +${formatCompact(milestone.rx, 0)} mRX${bonusScarceRx > 0 ? ` · +${bonusScarceRx} RX` : ''}`,
+        `${milestone.diamonds > 0 ? `+${milestone.diamonds} 💎 · ` : ''}+${formatCompact(milestone.rx, 0)} mRX${bonusScarceRx > 0 ? ` · +${bonusScarceRx} RX` : ''}`,
         'amber'
       );
       persistNow();
@@ -3521,7 +3574,7 @@ export default function App() {
     });
     pushToast(
       lang === 'sl' ? 'Dnevni mojstrski bonus!' : 'Daily Master Bonus!',
-      `+${formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} mRX${scarceBonus > 0 ? ` · +${scarceBonus} RX` : ''} · +${DAILY_MASTER_BONUS.rewardDiamonds} 💎`,
+      `+${formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} mRX${scarceBonus > 0 ? ` · +${scarceBonus} RX` : ''}${DAILY_MASTER_BONUS.rewardDiamonds > 0 ? ` · +${DAILY_MASTER_BONUS.rewardDiamonds} 💎` : ''}`,
       'amber'
     );
     persistNow();
@@ -3560,7 +3613,7 @@ export default function App() {
       const copy = getQuestText(ach, lang);
       pushToast(
         copy.title,
-        `+${formatCompact(ach.rewardRx, 0)} mRX · +${ach.rewardDiamonds} 💎 · +${ach.rewardRxp} RXP`,
+        `+${formatCompact(ach.rewardRx, 0)} mRX${ach.rewardDiamonds > 0 ? ` · +${ach.rewardDiamonds} 💎` : ''} · +${ach.rewardRxp} RXP`,
         'amber'
       );
       persistNow();
@@ -3689,7 +3742,7 @@ export default function App() {
           coins: prev.coins + totalMrx,
           xp: xpRes.xp,
           level: xpRes.level,
-          gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
+          gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
           leaguePoints: nextLp,
           leagueTier: getLeagueTierForLp(nextLp),
         };
@@ -3781,7 +3834,7 @@ export default function App() {
         coins: prev.coins + totalMrx,
         xp: xpRes.xp,
         level: xpRes.level,
-        gems: prev.gems + (xpRes.leveledUp ? 2 : 0),
+        gems: prev.gems + getLevelUpGems(prev.level, xpRes.level),
         leaguePoints: nextLp,
         leagueTier: getLeagueTierForLp(nextLp),
       };
@@ -4321,7 +4374,6 @@ export default function App() {
           isOverdriveActive={isOverdriveActive}
           isLiveMode={isLiveMode}
           syncMode={syncMode}
-          weeklyPool={weeklyPool}
           approvals={activeApprovals}
           logs={combinedLogs}
           isRefreshing={isRefreshing}
@@ -4397,6 +4449,7 @@ export default function App() {
           mRxCoins={player.coins}
           rxCoins={player.rxCoins}
           gems={player.gems}
+          rxLeftToday={getRaxdevBridge().getWalletLimits()?.rxLeftToday ?? null}
           totalRxMinted={player.totalRxMinted ?? 0}
           history={player.exchangeHistory ?? []}
           onConvertMrxToRx={handleConvertMrxToRx}
@@ -4465,6 +4518,17 @@ export default function App() {
             setShowExchangeModal(true);
           }}
           onClose={() => setShowPocketOs(false)}
+        />
+      )}
+
+      {vipDroneOpen && (
+        <VipDroneModal
+          lang={lang}
+          mrxLabel={`${formatCompact(getVipDroneMrx(), 1)} mRX`}
+          energy={VIP_DRONE_ENERGY}
+          diamondAvailable={(getRaxdevBridge().getWalletLimits()?.gemsLeftToday ?? 1) > 0}
+          onTakeBasic={() => handleVipDroneReward(false)}
+          onAdCompleted={() => handleVipDroneReward(true)}
         />
       )}
 

@@ -4,13 +4,15 @@ import { formatCompact } from '../data/agents';
 import { MRX_PER_RX, RX_PER_DIAMOND, RX_TO_DIAMOND_PACKS } from '../data/economyV2';
 import type { ExchangeLedgerEntry, Lang } from '../types/bothq';
 import { RxFrameCorners } from './RxProductArtwork';
-import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.jpg';
+import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.webp';
 
 interface RxExchangeModalProps {
   lang: Lang;
   mRxCoins: number;
   rxCoins: number;
   gems: number;
+  /** Koliko RX je danes še mogoče zaslužiti; null = ni meje (gost). */
+  rxLeftToday: number | null;
   totalRxMinted: number;
   history: ExchangeLedgerEntry[];
   onConvertMrxToRx: (rxAmount: number) => void;
@@ -23,6 +25,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
   mRxCoins,
   rxCoins,
   gems,
+  rxLeftToday,
   totalRxMinted,
   history,
   onConvertMrxToRx,
@@ -30,7 +33,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
   onClose,
 }) => {
   const sl = lang === 'sl';
-  const maxConvertibleRx = Math.floor(mRxCoins / MRX_PER_RX);
+  const maxConvertibleRx = Math.min(Math.floor(mRxCoins / MRX_PER_RX), rxLeftToday ?? Infinity);
   const progressTowardNext = Math.min(100, Math.round(((mRxCoins % MRX_PER_RX) / MRX_PER_RX) * 100));
   const mRxNeededForNext = Math.max(0, MRX_PER_RX - Math.floor(mRxCoins % MRX_PER_RX));
 
@@ -195,6 +198,13 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
                 </span>
               </button>
             </div>
+            {rxLeftToday !== null && (
+              <p className="text-[11px] text-stone-400">
+                {sl
+                  ? `Danes lahko zaslužiš še ${rxLeftToday} RX (meja je 15 na dan).`
+                  : `You can still earn ${rxLeftToday} RX today (the limit is 15 a day).`}
+              </p>
+            )}
           </div>
 
           {/* Stage 2: RX -> 💎 RAX Diamonds (One-way ecosystem RX sink) */}

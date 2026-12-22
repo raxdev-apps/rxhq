@@ -4721,7 +4721,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         >
           <span>✦</span>
           <span>
-            {lang === 'sl' ? 'ZLATI DRON · +RX & 💎' : 'GOLDEN DRONE · +RX & 💎'}
+            {lang === 'sl' ? 'VIP DRON · klikni' : 'VIP DRONE · click'}
           </span>
         </button>
 

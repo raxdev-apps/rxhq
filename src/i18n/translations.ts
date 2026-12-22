@@ -253,8 +253,8 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       empty: 'Dnevnik še nima zapisov.',
     },
     league: {
-      title: 'Tedenska liga',
-      subtitle: 'Zbiraj League Points (LP) za napredovanje in delež nagradnega sklada.',
+      title: 'Mesečna liga',
+      subtitle: 'Zbiraj RXP in se primerjaj z resničnimi igralci. 1. v mesecu se začne znova.',
       yourRank: 'Tvoje mesto',
       promotionZone: 'Napredovanje (Top 15)',
       prizePoolTitle: 'Model A · Tedenski nagradni sklad',
@@ -264,10 +264,10 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       weeklyPoolValue: 'Ocenjeni tedenski sklad',
       rewardGemsTier: 'Nagrada za Top uvrstitev',
       tiers: {
-        bronze: { name: 'Bronze Garage', perk: 'Top 15 napreduje v Silver Workshop' },
-        silver: { name: 'Silver Workshop', perk: 'Top 15 napreduje v Gold Lab' },
+        bronze: { name: 'Bronze Garage', perk: 'Silver Workshop pri 1.200 RXP' },
+        silver: { name: 'Silver Workshop', perk: 'Gold Lab pri 6.000 RXP' },
         gold: { name: 'Gold Lab', perk: 'Top 10 napreduje · Top 3 prejmejo Reward Gems' },
-        diamond: { name: 'Diamond HQ', perk: 'Elitna liga · Top 10 si deli tedenski sklad' },
+        diamond: { name: 'Diamond HQ', perk: 'Najvišja liga' },
       },
     },
     toasts: {
@@ -476,8 +476,8 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       empty: 'No log entries recorded yet.',
     },
     league: {
-      title: 'Weekly League',
-      subtitle: 'Earn League Points (LP) to climb divisions and share the weekly prize pool.',
+      title: 'Monthly League',
+      subtitle: 'Earn RXP and compete with real players. Resets on the 1st of each month.',
       yourRank: 'Your Rank',
       promotionZone: 'Promotion Zone (Top 15)',
       prizePoolTitle: 'Model A · Weekly Prize Pool',
@@ -487,10 +487,10 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
       weeklyPoolValue: 'Estimated Weekly Pool',
       rewardGemsTier: 'Top Placement Reward',
       tiers: {
-        bronze: { name: 'Bronze Garage', perk: 'Top 15 promote to Silver Workshop' },
-        silver: { name: 'Silver Workshop', perk: 'Top 15 promote to Gold Lab' },
+        bronze: { name: 'Bronze Garage', perk: 'Silver Workshop at 1,200 RXP' },
+        silver: { name: 'Silver Workshop', perk: 'Gold Lab at 6,000 RXP' },
         gold: { name: 'Gold Lab', perk: 'Top 10 promote · Top 3 earn Reward Gems' },
-        diamond: { name: 'Diamond HQ', perk: 'Elite division · Top 10 share the weekly pool' },
+        diamond: { name: 'Diamond HQ', perk: 'Top division' },
       },
     },
     toasts: {

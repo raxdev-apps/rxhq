@@ -248,10 +248,10 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
         id: 'day1_first_build',
         titleSl: 'Začni 1. zunanjo parcelo ali 3D krilo',
         titleEn: 'Start your 1st City Plot or 3D Wing',
-        rewardMrx: 0,
+        rewardMrx: 300,
         rewardRx: 0,
-        rewardGems: 2,
-        rewardLabel: '+2 💎',
+        rewardGems: 0,
+        rewardLabel: '+300 mRX',
         completed: hasStartedBuild,
         onGo: () => onSelectTab('expansion'),
       },
@@ -355,18 +355,18 @@ export const RxGuideAssistant: React.FC<RxGuideAssistantProps> = ({
         tag: sl ? 'Bonus v 3D' : '3D Bonus',
         title: goldenDroneActive
           ? sl
-            ? 'Zlati dron leti nad HQ!'
-            : 'Golden Drone flying overhead!'
+            ? 'VIP dron leti nad HQ!'
+            : 'VIP drone flying overhead!'
           : sl
             ? 'Zlati zaboj v pisarni!'
             : 'Golden Crate spawned!',
         body: goldenDroneActive
           ? sl
-            ? 'Klikni zlati dron na nebu nad pisarno za velik paket mRX kovancev in diamantov!'
-            : 'Click the Golden Drone flying above HQ for a massive mRX & Diamond drop!'
+            ? 'Klikni VIP dron nad pisarno. Pride le nekajkrat na dan in edini lahko prinese diamant!'
+            : 'Click the VIP drone above HQ. It comes only a few times a day and can bring a diamond!'
           : sl
-            ? 'Poglej po tleh 3D pisarne in klikni zlati zaboj za takojšnjo nagrado mRX + 💎!'
-            : 'Spot the glowing Golden Crate on the 3D floor and tap it for instant mRX + 💎!',
+            ? 'Poglej po tleh 3D pisarne in klikni zlati zaboj za takojšnjo nagrado mRX!'
+            : 'Spot the glowing Golden Crate on the 3D floor and tap it for instant mRX!',
         ctaLabel: sl ? 'Odpri Misije' : 'Open Quests',
         tone: 'brass',
         urgent: true,

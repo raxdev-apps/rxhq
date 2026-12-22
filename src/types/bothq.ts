@@ -81,6 +81,11 @@ export interface PlayerState {
   exchangeHistory?: ExchangeLedgerEntry[];
   /** Total RX minted via RX Exchange */
   totalRxMinted?: number;
+  /** Že upoštevani popravki RX/💎 iz raxdevBridge (samo za to sejo). */
+  walletAdjRx?: number;
+  walletAdjGems?: number;
+  /** Mesec (YYYY-MM), za katerega velja leaguePoints. */
+  rxpMonth?: string;
 }
 
 export interface ApprovalItem {

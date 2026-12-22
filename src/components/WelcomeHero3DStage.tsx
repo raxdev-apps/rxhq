@@ -2851,8 +2851,8 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
                       : 'Real 3D glass offices with open sliding doors, live screens, and a patrolling baby robot (click for Vortex).'
                     : mode === 'campus'
                       ? isSl
-                        ? 'Resnični 3D severni kampus: nebotičnik, tovarna z baby robotki, podatkovni center in Zlati dron.'
-                        : 'Real 3D Northern Campus: skyscraper, baby-robot factory, data park, and Golden Drone.'
+                        ? 'Resnični 3D severni kampus: nebotičnik, tovarna z baby robotki, podatkovni center in VIP dron.'
+                        : 'Real 3D Northern Campus: skyscraper, baby-robot factory, data park, and VIP drone.'
                       : `${t.agents[spotlightAgent].name} — ${t.agents[spotlightAgent].role}`}
           </p>
 

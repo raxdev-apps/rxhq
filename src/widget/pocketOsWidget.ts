@@ -63,7 +63,7 @@ const HQ_URL = (() => {
   return 'https://raxdev-apps.github.io/rxhq/';
 })();
 const SDK_FILES = [
-  'raxdev-brain-core.js?v=3', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
+  'raxdev-brain-core.js?v=4', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)
   'raxdev-engine.js?v=4',
   'raxdev-brain.js?v=2',
   'raxdev-brain-apps.js?v=1',

@@ -64,9 +64,9 @@ import {
   RxRawMaterialArtwork,
   RxVehicleArtwork,
 } from './RxProductArtwork';
-import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.jpg';
-import bannerLogisticsHighwayImg from '../assets/images/rxhq_banner_logistics_highway_1797851771663.jpg';
-import bannerRdLabImg from '../assets/images/rxhq_banner_rd_lab_1797851770361.jpg';
+import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.webp';
+import bannerLogisticsHighwayImg from '../assets/images/rxhq_banner_logistics_highway_1797851771663.webp';
+import bannerRdLabImg from '../assets/images/rxhq_banner_rd_lab_1797851770361.webp';
 
 interface ProductionMarketPanelProps {
   lang: Lang;

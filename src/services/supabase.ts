@@ -41,18 +41,32 @@ function readSharedToken(): string | null {
 }
 
 /** Ko glavna prijava strani (portal/RXCloud) spremeni sejo, jo prevzamemo tudi tukaj. */
+/** Samo žetona: supabase-js ob vsakem setSession() zapiše sejo malo drugače (expires_in, user), zato primerjava celote kroži. */
+function sessionKeyOf(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const t = JSON.parse(raw);
+    const s = t?.currentSession ?? t;
+    return `${s?.access_token ?? ''}|${s?.refresh_token ?? ''}`;
+  } catch {
+    return raw;
+  }
+}
+
 function startSharedSessionWatch(sb: SupabaseClient) {
-  lastSharedToken = readSharedToken();
+  lastSharedToken = sessionKeyOf(readSharedToken());
   const sync = async () => {
     const raw = readSharedToken();
-    if (raw === lastSharedToken) return;
-    lastSharedToken = raw;
+    const key = sessionKeyOf(raw);
+    if (key === lastSharedToken) return;
+    lastSharedToken = key;
     try {
       if (raw) {
         const t = JSON.parse(raw);
         const at = t?.access_token || t?.currentSession?.access_token;
         const rt = t?.refresh_token || t?.currentSession?.refresh_token;
         if (at && rt) await sb.auth.setSession({ access_token: at, refresh_token: rt });
+        lastSharedToken = sessionKeyOf(readSharedToken());
       } else {
         const { data } = await sb.auth.getSession();
         if (data.session) await sb.auth.signOut({ scope: 'local' });
@@ -188,24 +202,76 @@ export async function fetchRemoteProfile(userId: string): Promise<RemoteProfileW
   }
 }
 
-export async function syncRemoteProfile(
-  userId: string,
-  wallet: { coins: number; gems: number; xp: number; level: number }
-): Promise<boolean> {
+// ============================================================================
+// STREŽNIŠKA DENARNICA (Ekonomija 3.0): brskalnik pošlje samo spremembo, strežnik vrne pravo stanje.
+// ============================================================================
+export interface WalletSyncRequest {
+  ref: string;
+  rx: number;
+  gems: number;
+  forgeRx: number;
+  forgeGems: number;
+  xp?: number;
+  level?: number;
+  app?: string;
+}
+
+export interface WalletSyncResult {
+  coins: number;
+  gems: number;
+  xp: number;
+  level: number;
+  rxLeftToday: number;
+  gemsLeftToday: number;
+}
+
+export async function rpcWalletSync(
+  req: WalletSyncRequest
+): Promise<{ ok: true; data: WalletSyncResult } | { ok: false; missing: boolean }> {
   try {
-    const sb = getSupabaseClient();
-    const { error } = await sb
-      .from('profiles')
-      .update({
-        ...(remoteEconomyReady ? { coins: Math.floor(wallet.coins) } : {}),
-        gems: Math.floor(wallet.gems),
-        xp: Math.floor(wallet.xp),
-        level: Math.floor(wallet.level),
-      })
-      .eq('id', userId);
-    return !error;
+    const { data, error } = await getSupabaseClient().rpc('rx_wallet_sync', {
+      p_ref: req.ref,
+      p_rx: req.rx,
+      p_gems: req.gems,
+      p_forge_rx: req.forgeRx,
+      p_forge_gems: req.forgeGems,
+      p_xp: req.xp ?? null,
+      p_level: req.level ?? null,
+      p_app: req.app ?? 'raxdev',
+    });
+    if (error || !data) return { ok: false, missing: isMissingRpcError(error) };
+    const d = data as Record<string, unknown>;
+    return {
+      ok: true,
+      data: {
+        coins: Number(d.coins ?? 0),
+        gems: Number(d.gems ?? 0),
+        xp: Number(d.xp ?? 0),
+        level: Math.max(1, Number(d.level ?? 1)),
+        rxLeftToday: Number(d.rx_left_today ?? 0),
+        gemsLeftToday: Number(d.gems_left_today ?? 0),
+      },
+    };
   } catch {
-    return false;
+    return { ok: false, missing: false };
+  }
+}
+
+export interface LeagueBoardData {
+  month: string;
+  players: number;
+  rows: Array<{ rank: number; nick: string; rxp: number; me: boolean }>;
+}
+
+export async function rpcLeagueSync(rxp: number, nick?: string): Promise<LeagueBoardData | null> {
+  try {
+    const { data, error } = await getSupabaseClient().rpc('rxhq_league_sync', {
+      p_rxp: Math.max(0, Math.floor(rxp)),
+      p_nick: nick ?? null,
+    });
+    return error || !data ? null : (data as LeagueBoardData);
+  } catch {
+    return null;
   }
 }
 

@@ -13,7 +13,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.jpg';
+import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.webp';
 import { formatCompact, formatDuration } from '../data/agents';
 import {
   RAXDEV_SHOP_ITEMS,
@@ -145,8 +145,8 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
                 </h3>
                 <p className="text-[11px] text-stone-300">
                   {lang === 'sl'
-                    ? '7. dan prinese zaključni bonus +15 💎 RAX Diamantov!'
-                    : 'Day 7 awards the grand +15 💎 RAX Diamonds bonus!'}
+                    ? '7. dan prinese +3 RX in redek +1 💎!'
+                    : 'Day 7 awards +3 RX and a rare +1 💎!'}
                 </p>
               </div>
             </div>

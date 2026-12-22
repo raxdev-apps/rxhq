@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Award, Check, Flame, Gift, Sparkles, Target, Trophy } from 'lucide-react';
-import artQuestsDailyImg from '../assets/images/rxhq_art_quests_daily_1797806717765.jpg';
-import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.jpg';
+import artQuestsDailyImg from '../assets/images/rxhq_art_quests_daily_1797806717765.webp';
+import artLeagueArenaImg from '../assets/images/rxhq_art_league_arena_1797806717722.webp';
 import { formatCompact } from '../data/agents';
 import type { ExpansionState } from '../data/expansionPhases';
 import {
@@ -162,13 +162,13 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
                 </div>
                 <div className="text-xs text-stone-300 flex flex-wrap items-center gap-2 font-mono tabular-nums">
                   <span className="text-emerald-400 font-bold">
-                    +{formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} RX
+                    +{formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} mRX
                   </span>
                   <span aria-hidden="true" className="text-stone-600">
                     ·
                   </span>
                   <span className="text-amber-300 font-bold">
-                    +{DAILY_MASTER_BONUS.rewardDiamonds} RAX 💎
+                    +{DAILY_MASTER_BONUS.scarceRx ?? 0} RX
                   </span>
                   <span aria-hidden="true" className="text-stone-600">
                     ·
@@ -280,7 +280,7 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
                   <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/8">
                     <div className="text-xs font-mono tabular-nums text-stone-300 flex flex-wrap items-center gap-1.5">
                       <span className="text-emerald-400 font-semibold">
-                        +{formatCompact(q.rewardRx, 0)} RX
+                        +{formatCompact(q.rewardRx, 0)} mRX
                       </span>
                       {q.rewardDiamonds > 0 && (
                         <>
@@ -440,13 +440,13 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
                   <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/8">
                     <div className="text-xs font-mono tabular-nums text-stone-300 flex flex-wrap items-center gap-1.5">
                       <span className="text-emerald-400 font-semibold">
-                        +{formatCompact(ach.rewardRx, 0)} RX
+                        +{formatCompact(ach.rewardRx, 0)} mRX
                       </span>
                       <span aria-hidden="true" className="text-stone-600">
                         ·
                       </span>
                       <span className="text-amber-300 font-semibold">
-                        +{ach.rewardDiamonds} 💎
+                        {ach.rewardDiamonds > 0 ? `+${ach.rewardDiamonds} 💎` : '—'}
                       </span>
                       <span aria-hidden="true" className="text-stone-600">
                         ·

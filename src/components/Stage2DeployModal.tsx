@@ -10,8 +10,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
-import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.jpg';
-import artPortalHomeImg from '../assets/images/rxhq_art_portal_home_1797806891571.jpg';
+import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.webp';
+import artPortalHomeImg from '../assets/images/rxhq_art_portal_home_1797806891571.webp';
 import { STAGE2_SUPABASE_SQL } from '../data/stage2Sql';
 import type { TranslationPack } from '../i18n/translations';
 import { probeSupabaseHealth, SUPABASE_PUBLIC_URL } from '../services/supabase';

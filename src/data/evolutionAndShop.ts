@@ -191,11 +191,11 @@ export interface StreakDayReward {
 export const SEVEN_DAY_STREAK_REWARDS: StreakDayReward[] = [
   { day: 1, rx: 0, mRx: 180, diamonds: 0, energy: 15, labelSl: '+180 mRX · +15 ⚡', labelEn: '+180 mRX · +15 ⚡' },
   { day: 2, rx: 0, mRx: 320, diamonds: 0, energy: 25, labelSl: '+320 mRX · +25 ⚡', labelEn: '+320 mRX · +25 ⚡' },
-  { day: 3, rx: 1, mRx: 450, diamonds: 1, energy: 25, labelSl: '+450 mRX · +1 RX · +1 💎', labelEn: '+450 mRX · +1 RX · +1 💎' },
-  { day: 4, rx: 1, mRx: 650, diamonds: 1, energy: 35, labelSl: '+650 mRX · +1 RX · +35 ⚡', labelEn: '+650 mRX · +1 RX · +35 ⚡' },
-  { day: 5, rx: 1, mRx: 950, diamonds: 2, energy: 35, labelSl: '+950 mRX · +1 RX · +2 💎', labelEn: '+950 mRX · +1 RX · +2 💎' },
-  { day: 6, rx: 2, mRx: 1400, diamonds: 3, energy: 50, labelSl: '+1.4K mRX · +2 RX · +3 💎', labelEn: '+1.4K mRX · +2 RX · +3 💎' },
-  { day: 7, rx: 3, mRx: 2500, diamonds: 8, energy: 100, labelSl: '+2.5K mRX · +3 RX · +8 💎', labelEn: '+2.5K mRX · +3 RX · +8 💎' },
+  { day: 3, rx: 1, mRx: 450, diamonds: 0, energy: 25, labelSl: '+450 mRX · +1 RX', labelEn: '+450 mRX · +1 RX' },
+  { day: 4, rx: 1, mRx: 650, diamonds: 0, energy: 35, labelSl: '+650 mRX · +1 RX · +35 ⚡', labelEn: '+650 mRX · +1 RX · +35 ⚡' },
+  { day: 5, rx: 1, mRx: 950, diamonds: 0, energy: 35, labelSl: '+950 mRX · +1 RX', labelEn: '+950 mRX · +1 RX' },
+  { day: 6, rx: 2, mRx: 1400, diamonds: 0, energy: 50, labelSl: '+1.4K mRX · +2 RX', labelEn: '+1.4K mRX · +2 RX' },
+  { day: 7, rx: 3, mRx: 2500, diamonds: 1, energy: 100, labelSl: '+2.5K mRX · +3 RX · +1 💎', labelEn: '+2.5K mRX · +3 RX · +1 💎' },
 ];
 
 // ---------------------------------------------------------------------------

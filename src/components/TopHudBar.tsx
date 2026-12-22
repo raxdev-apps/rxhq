@@ -26,6 +26,7 @@ import { formatCompact, formatRate } from '../data/agents';
 import { formatLongDuration, MRX_PER_RX, type PowerGridSummary } from '../data/economyV2';
 import { MUSIC_MOODS, soundEngine, type MusicMoodId } from '../services/sound';
 import type { TranslationPack } from '../i18n/translations';
+import { SHOW_DEV_TOOLS } from '../utils/devTools';
 import type { AuthUserProfile, Lang, PlayerState } from '../types/bothq';
 import {
   PROFILE_BADGE_META,
@@ -443,8 +444,8 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           valueLabel: `${formatCompact(player.leaguePoints, 0)} RXP · ${tierInfo.name}`,
           accentClass: 'text-violet-300',
           what: sl
-            ? 'Sezonske točke ugleda, ki te uvrščajo v tedensko lestvico RXHQ poveljnikov.'
-            : 'Seasonal reputation points ranking you on the weekly RXHQ commander leaderboard.',
+            ? 'Sezonske točke ugleda, ki te uvrščajo v mesečno lestvico RXHQ poveljnikov.'
+            : 'Seasonal reputation points ranking you on the monthly RXHQ commander leaderboard.',
           howToEarn: sl
             ? 'Roboti sproti zbirajo RXP, velike skoke pa prinesejo B2B dostave in odobritve.'
             : 'Earned passively by robots plus big bursts from B2B deliveries and approvals.',
@@ -693,6 +694,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             <span className="hidden lg:inline">{t.studio3d.openButton}</span>
           </button>
 
+          {SHOW_DEV_TOOLS && (
           <button
             type="button"
             onClick={onOpenStage2}
@@ -702,6 +704,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
             <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span className="hidden 2xl:inline">SQL &amp; Izvoz</span>
           </button>
+          )}
 
           <button
             type="button"
@@ -831,6 +834,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
 
+                {SHOW_DEV_TOOLS && (
                 <button
                   type="button"
                   onClick={() => {
@@ -845,6 +849,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
                   </span>
                   <ArrowUpRight className="w-3.5 h-3.5 text-stone-400" />
                 </button>
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <button

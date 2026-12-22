@@ -542,14 +542,9 @@ export function getNextPrestigeMultiplier(currentPrestigeCount: number): number 
   return Number((5.0 + (currentPrestigeCount - table.length + 1) * 0.8).toFixed(2));
 }
 
-export function getPrestigeDiamondReward(exp: ExpansionState, coins: number): number {
-  const coinBonus = Math.floor(Math.log10(Math.max(50_000, coins)) * 3);
-  const structureBonus =
-    Math.floor((exp.hiredEngineers + exp.hiredManagers) * 0.5) +
-    exp.assemblyLines +
-    exp.quantumUnits * 2 +
-    exp.megaprojectStage * 3;
-  return Math.max(15, 12 + coinBonus + structureBonus + exp.prestigeCount * 6);
+/** Prestiž je vrhunec igre: 1–2 diamanta (dnevna meja denarnice je 2). */
+export function getPrestigeDiamondReward(exp: ExpansionState, _coins: number): number {
+  return exp.prestigeCount >= 2 || exp.megaprojectStage >= 3 ? 2 : 1;
 }
 
 /**
@@ -673,7 +668,7 @@ export const MONTHLY_SEASON_MILESTONES: SeasonMilestoneReward[] = [
   {
     id: 'm1',
     rxpRequired: 500,
-    diamonds: 2,
+    diamonds: 0,
     rx: 400,
     scarceRx: 1,
     titleSl: 'Sezonski Zagon (500 RXP)',
@@ -682,20 +677,20 @@ export const MONTHLY_SEASON_MILESTONES: SeasonMilestoneReward[] = [
   {
     id: 'm2',
     rxpRequired: 5_000,
-    diamonds: 6,
+    diamonds: 1,
     rx: 1_800,
     scarceRx: 3,
-    titleSl: 'Top 15 Kandidat (5K RXP)',
-    titleEn: 'Top 15 Contender (5K RXP)',
+    titleSl: 'Izkušen poveljnik (5K RXP)',
+    titleEn: 'Seasoned Commander (5K RXP)',
   },
   {
     id: 'm3',
     rxpRequired: 25_000,
-    diamonds: 14,
+    diamonds: 2,
     rx: 6_500,
     scarceRx: 8,
-    titleSl: 'Top 3 Elita (25K RXP)',
-    titleEn: 'Top 3 Elite (25K RXP)',
+    titleSl: 'Elita RXHQ (25K RXP)',
+    titleEn: 'RXHQ Elite (25K RXP)',
   },
 ];
 

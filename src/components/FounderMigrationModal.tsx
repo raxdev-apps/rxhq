@@ -3,7 +3,7 @@ import { Award, CheckCircle2, Coins, Sparkles } from 'lucide-react';
 import { FOUNDER_V1_BONUS_RX, FOUNDER_V1_START_MRX } from '../data/economyV2';
 import type { Lang } from '../types/bothq';
 import { RxFrameCorners } from './RxProductArtwork';
-import artWelcomeBgImg from '../assets/images/rxhq_art_welcome_hero_bg_1797806720824.jpg';
+import artWelcomeBgImg from '../assets/images/rxhq_art_welcome_hero_bg_1797806720824.webp';
 
 interface FounderMigrationModalProps {
   lang: Lang;

@@ -1,5 +1,5 @@
 import type { RaxdevBridgeState } from '../services/raxdevBridge';
-import type { AgentConfig, AgentId, AgentState, Lang, LeagueEntry, LeagueTier, PlayerState } from '../types/bothq';
+import type { AgentConfig, AgentId, AgentState, Lang, LeagueTier, PlayerState } from '../types/bothq';
 import { ECONOMY_VERSION } from './economyV2';
 import {
   getEvolutionMilestone,
@@ -193,7 +193,7 @@ export function createInitialPlayer(): PlayerState {
   return {
     coins: 120, // mRX working balance
     rxCoins: 0, // scarce ecosystem RX
-    gems: 5,
+    gems: 2,
     leaguePoints: 25,
     xp: 20,
     level: 1,
@@ -427,55 +427,3 @@ export function formatDuration(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-const SIM_LEAGUE_HANDLES = [
-  'Nika.dev', 'LukaVoxel', 'KlaraAI', 'Tadej_HQ', 'MajaCraft',
-  'ZanPulse', 'EmaNodes', 'RokByte', 'SaraCloud', 'VidBot',
-  'AnaMatrix', 'JureCore', 'TiaSynth', 'MihaFlow', 'PiaLogic',
-  'GregaOps', 'NezaLab', 'BineLoop', 'UrskaRX', 'TimStack',
-  'KajaGrid', 'LanVector', 'EvaSpark', 'ZigaMesh', 'NeliPort',
-  'AljazRun', 'MancaHub', 'FilipBot', 'TanjaDev', 'MarkoNet',
-  'PetraAI', 'UrbanVox', 'HanaCode', 'DavidRX', 'KatjaSim',
-  'OskarLab', 'InesData', 'BorNodes', 'LaraCore', 'SvitOps',
-  'NikoFlow', 'ZojaTech', 'AnejBit', 'KarmenRX', 'LovroHQ',
-  'NusaDev', 'GalPulse', 'TesaBot', 'JakaAI',
-];
-
-export function buildSimulatedLeague(playerLp: number, playerName: string): LeagueEntry[] {
-  const tier = getLeagueTierForLp(playerLp);
-  const tierBase =
-    tier === 'diamond' ? 25000 : tier === 'gold' ? 6000 : tier === 'silver' ? 1200 : 80;
-  const tierSpan =
-    tier === 'diamond' ? 42000 : tier === 'gold' ? 17500 : tier === 'silver' ? 4500 : 1100;
-
-  const entries: LeagueEntry[] = SIM_LEAGUE_HANDLES.map((handle, index) => {
-    const ratio = (SIM_LEAGUE_HANDLES.length - index) / SIM_LEAGUE_HANDLES.length;
-    const deterministicOffset = ((index * 173 + 31) % 97) / 100;
-    const lp = Math.round(tierBase + tierSpan * Math.pow(ratio, 1.45) * (0.88 + deterministicOffset * 0.18));
-    return {
-      rank: 0,
-      username: handle,
-      lp,
-      isPlayer: false,
-      tier: getLeagueTierForLp(lp),
-    };
-  });
-
-  entries.push({
-    rank: 0,
-    username: playerName,
-    lp: Math.floor(playerLp),
-    isPlayer: true,
-    tier,
-  });
-
-  entries.sort((a, b) => b.lp - a.lp);
-  return entries.map((entry, idx) => ({ ...entry, rank: idx + 1 }));
-}
-
-export function generateWeeklyLeague(
-  playerName: string,
-  playerLp: number,
-  _tier?: LeagueTier
-): LeagueEntry[] {
-  return buildSimulatedLeague(playerLp, playerName);
-}

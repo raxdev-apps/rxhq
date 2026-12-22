@@ -10,11 +10,11 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.jpg';
-import artPortalHomeImg from '../assets/images/rxhq_art_portal_home_1797806891571.jpg';
-import artPortalToolsImg from '../assets/images/rxhq_art_portal_tools_1797806891309.jpg';
-import artPortalGamesImg from '../assets/images/rxhq_art_portal_games_1797806892519.jpg';
-import artWelcomeHeroBgImg from '../assets/images/rxhq_art_welcome_hero_bg_1797806720824.jpg';
+import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.webp';
+import artPortalHomeImg from '../assets/images/rxhq_art_portal_home_1797806891571.webp';
+import artPortalToolsImg from '../assets/images/rxhq_art_portal_tools_1797806891309.webp';
+import artPortalGamesImg from '../assets/images/rxhq_art_portal_games_1797806892519.webp';
+import artWelcomeHeroBgImg from '../assets/images/rxhq_art_welcome_hero_bg_1797806720824.webp';
 import {
   askRaxdevBrain,
   detectCurrentAppId,

@@ -14,11 +14,11 @@ import {
   Target,
   VolumeX,
 } from 'lucide-react';
-import artWelcomeHeroBgImg from '../assets/images/rxhq_art_welcome_hero_bg_1797806720824.jpg';
-import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.jpg';
-import wingSkyDeckImg from '../assets/images/rxhq_wing_skydeck_1797804932870.jpg';
-import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.jpg';
-import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.jpg';
+import artWelcomeHeroBgImg from '../assets/images/rxhq_art_welcome_hero_bg_1797806720824.webp';
+import bannerProductionImg from '../assets/images/rxhq_banner_production_1797804927848.webp';
+import wingSkyDeckImg from '../assets/images/rxhq_wing_skydeck_1797804932870.webp';
+import artShopVaultImg from '../assets/images/rxhq_art_shop_vault_1797806718651.webp';
+import artPocketOsBannerImg from '../assets/images/rxhq_art_pocketos_banner_1797806891098.webp';
 import { AGENT_ORDER, formatCompact, formatRate } from '../data/agents';
 import type { TranslationPack } from '../i18n/translations';
 import type { InnerCoreColorMode } from '../three/rxVoxelRobot';
@@ -179,8 +179,8 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
       eyebrow: isSl ? 'Misije & Trgovina' : 'Quests & Shop',
       title: isSl ? '7-dnevni niz, skini in sezonska liga' : '7-Day Streak, Skins & Season League',
       desc: isSl
-        ? 'Opravljaj dnevne naloge, zbiraj RAX diamante, odkleni teme pisarne in napreduj po tedenski lestvici.'
-        : 'Finish daily quests, collect RAX diamonds, unlock HQ themes, and climb the weekly league.',
+        ? 'Opravljaj dnevne naloge, zbiraj RAX diamante, odkleni teme pisarne in napreduj po mesečni lestvici.'
+        : 'Finish daily quests, collect RAX diamonds, unlock HQ themes, and climb the monthly league.',
       icon: <Target className="w-4 h-4 text-amber-300" />,
     },
     {
@@ -557,12 +557,12 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
                 <div>
                   <h3 className="font-display text-base sm:text-lg font-bold text-[#FAF6EF]">
-                    {isSl ? 'Severni kampus, tovarna & Zlati dron' : 'Northern Campus, Factory & Drone'}
+                    {isSl ? 'Severni kampus, tovarna & VIP dron' : 'Northern Campus, Factory & Drone'}
                   </h3>
                   <p className="mt-2 text-sm text-stone-300 leading-relaxed">
                     {isSl
-                      ? 'RAXDEV stolpnica, tekoči trak za izdelavo baby voxel robotkov in podatkovni kampus. Vsakih 5 minut čez nebo prileti Zlati dron z bogatim paketom nagrad.'
-                      : 'The RAXDEV Skyscraper, automated baby-robot conveyor bay, and Data Park — plus a Golden Delivery Drone crossing the sky every 5 minutes.'}
+                      ? 'RAXDEV stolpnica, tekoči trak za izdelavo baby voxel robotkov in podatkovni kampus. Nekajkrat na dan prileti VIP dron z redkim paketom.'
+                      : 'The RAXDEV Skyscraper, automated baby-robot conveyor bay, and Data Park — plus a rare VIP drone that visits only a few times a day.'}
                   </p>
                 </div>
                 <button

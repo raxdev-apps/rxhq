@@ -531,7 +531,7 @@ export function generateCustomerOrder(
     items,
     bonusMultiplier,
     rewardRxp: hasQuantum ? 120 : hasVoxel ? 65 : 30 + items.length * 14,
-    rewardDiamonds: hasQuantum ? 2 : hasVoxel && Math.random() < 0.45 ? 1 : 0,
+    rewardDiamonds: 0,
     rewardScarceRx: hasQuantum ? 1 + megaBonus : hasVoxel && items.length >= 2 ? 1 : 0,
     createdAt: Date.now(),
   };
