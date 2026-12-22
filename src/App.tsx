@@ -9,6 +9,7 @@ import type { VipFlashContract } from './components/RxHqOffice3D';
 import { ToastStack } from './components/ToastStack';
 import { TopHudBar } from './components/TopHudBar';
 import { WelcomeBackModal } from './components/WelcomeBackModal';
+import { ActivityReport } from './components/ActivityReport';
 import { WelcomeLandingView } from './components/WelcomeLandingView';
 
 const CommandDrawer = lazy(() =>
@@ -4674,6 +4675,18 @@ export default function App() {
           onClose={() => setWelcomeBackAwaySec(0)}
         />
       )}
+
+      {/* Poročilo robotkov: dnevna nagrada za aktivnost v vseh RAXDEV igrah */}
+      <ActivityReport
+        lang={lang}
+        signedIn={Boolean(authUser)}
+        canPopUp={!showWelcomePage && !cinemaMode && !showRobotStudio && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)}
+        onReward={(mrx) => {
+          setPlayer((prev) => ({ ...prev, coins: prev.coins + mrx }));
+          pushToast(lang === 'sl' ? 'Nagrada za aktivnost' : 'Activity reward', `+${mrx} mRX`);
+        }}
+        onSignIn={() => void getRaxdevBridge().signInWithGoogle()}
+      />
 
       {/* Bottom Ergonomic Command Dock (hidden in Cinema Mode) */}
       {!cinemaMode && (

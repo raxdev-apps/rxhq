@@ -14,6 +14,7 @@ import {
   type DailyQuestProgressState,
 } from '../data/questsAndAchievements';
 import type { AgentId, AgentState, Lang, PlayerState } from '../types/bothq';
+import { ACTIVITY_OPEN_EVENT } from '../services/activity';
 import { RxFrameCorners } from './RxProductArtwork';
 
 interface QuestsPanelProps {
@@ -65,6 +66,18 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
 
   return (
     <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event(ACTIVITY_OPEN_EVENT))}
+        className="w-full min-h-[56px] px-4 py-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/16 border border-emerald-400/35 flex items-center justify-between gap-3 text-left cursor-pointer"
+      >
+        <span>
+          <span className="block text-sm font-bold text-[#FAF9F5]">{lang === 'sl' ? 'Poročilo robotkov' : 'Your robots’ report'}</span>
+          <span className="block text-xs text-neutral-300">{lang === 'sl' ? 'Dnevni mRX za aktivnost v vseh RAXDEV igrah' : 'Daily mRX for being active in every RAXDEV game'}</span>
+        </span>
+        <span className="text-sm font-bold text-emerald-400 whitespace-nowrap">{lang === 'sl' ? 'do 8.900 mRX' : 'up to 8,900 mRX'}</span>
+      </button>
+
       {/* Top Segmented Filter Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#16130F] border border-[#D6A85A]/30">
