@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LoaderCircle } from 'lucide-react';
-import { retryGlNow, useGl3d } from '../three/gl3d';
+import { RXHQ_VERSION } from '../version';
+import { glGpuName, glLevel, retryGlNow, useGl3d } from '../three/gl3d';
 import { ROBOT_STILLS } from '../three/robotStills';
 import type { AgentId, Lang } from '../types/bothq';
 import type { WelcomeStageMode } from './WelcomeHero3DStage';
@@ -11,16 +12,18 @@ import heroMeeting from '../assets/fallback/hero-meeting.webp';
 import heroOffices from '../assets/fallback/hero-offices.webp';
 import officeStill from '../assets/fallback/office-still.webp';
 
+const SLOW_MS = 5000;
+
 /** Stanje, dokler brskalnik ne da 3D. Poskusi tečejo sami; pomoč se pokaže šele, če traja. */
 export const Gl3dStatus: React.FC<{ lang: Lang }> = ({ lang }) => {
   const sl = lang === 'sl';
-  const { reason } = useGl3d();
-  const [slow, setSlow] = useState(false);
+  const { reason, since } = useGl3d();
+  const [slow, setSlow] = useState(() => Date.now() - since > SLOW_MS);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
-    const id = window.setTimeout(() => setSlow(true), 6000);
+    const id = window.setTimeout(() => setSlow(true), Math.max(0, SLOW_MS - (Date.now() - since)));
     return () => window.clearTimeout(id);
-  }, []);
+  }, [since]);
 
   if (!slow) {
     return (
@@ -48,7 +51,7 @@ export const Gl3dStatus: React.FC<{ lang: Lang }> = ({ lang }) => {
           className="rxhq-btn-secondary"
           onClick={() => {
             navigator.clipboard
-              ?.writeText(`RXHQ 3D: ${reason}\n${navigator.userAgent}`)
+              ?.writeText(`RXHQ ${RXHQ_VERSION} 3D: ${reason}\nGPU: ${glGpuName() || '-'} · stopnja ${glLevel()}\n${navigator.userAgent}`)
               .then(() => setCopied(true))
               .catch(() => undefined);
           }}

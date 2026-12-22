@@ -1,38 +1,41 @@
 import * as THREE from 'three';
-import { reportGlFailure, reportGlRunning } from './gl3d';
+import { openGlContext, reportGlFailure, reportGlRunning, glLevel } from './gl3d';
+
+export interface StartedRenderer {
+  renderer: THREE.WebGLRenderer;
+  /** Brskalnik riše s procesorjem namesto z grafično kartico. */
+  isSoftwareGl: boolean;
+}
 
 /**
- * Zažene WebGL ali vrne null in to sporoči v gl3d, ki sam poskuša znova.
- * Napaka grafike ne sme nikoli podreti cele igre.
+ * Zažene 3D z eno samo grafično povezavo. Če ne gre, vrne null in to sporoči v gl3d,
+ * ki sam poskuša znova. Napaka grafike ne sme nikoli podreti cele igre.
  */
-export function createSafeRenderer(
-  _container: HTMLElement,
-  params: THREE.WebGLRendererParameters
-): THREE.WebGLRenderer | null {
+export function startRenderer(params: THREE.WebGLRendererParameters): StartedRenderer | null {
   let error = '';
-  for (const p of [
-    params,
-    { ...params, antialias: false, powerPreference: 'default' as const },
-    { alpha: params.alpha, antialias: false, powerPreference: 'low-power' as const, precision: 'mediump' as const },
-  ]) {
+  const opened = openGlContext({
+    alpha: Boolean(params.alpha),
+    antialias: Boolean(params.antialias),
+    powerPreference: params.powerPreference,
+  });
+  if (opened) {
     try {
-      const renderer = new THREE.WebGLRenderer(p);
-      const canvas = renderer.domElement;
+      const { canvas, gl, software } = opened;
+      const renderer = new THREE.WebGLRenderer({ ...params, canvas, context: gl });
       let timer = 0;
       canvas.addEventListener('webglcontextlost', () => {
         timer = window.setTimeout(() => {
-          if (canvas.isConnected) reportGlFailure('context lost');
-        }, 4000);
+          if (canvas.isConnected) reportGlFailure(`context lost (level ${glLevel()})`, true);
+        }, 2500);
       });
       canvas.addEventListener('webglcontextrestored', () => window.clearTimeout(timer));
       reportGlRunning();
-      return renderer;
+      return { renderer, isSoftwareGl: software };
     } catch (err) {
-      error = String(err);
-      // naslednji poskus z manj zahtevnimi nastavitvami
+      error = `renderer: ${String(err)}`;
     }
   }
   // Po trenutnem izrisu Reacta, da prizor lahko mirno zaključi zagon.
-  window.setTimeout(() => reportGlFailure(error), 0);
+  window.setTimeout(() => reportGlFailure(error, Boolean(error)), 0);
   return null;
 }

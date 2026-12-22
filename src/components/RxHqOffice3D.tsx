@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { createSafeRenderer } from '../three/safeRenderer';
+import { glLevel } from '../three/gl3d';
+import { startRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -924,7 +925,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   innerCoreModeRef.current = innerCoreMode;
 
   const applyEcoModeFnRef = useRef<((enabled: boolean) => void) | null>(null);
-  const [ecoMode, setEcoMode] = useState<boolean>(() => getSavedEcoMode());
+  const [ecoMode, setEcoMode] = useState<boolean>(() => getSavedEcoMode() || glLevel() >= 2);
   const ecoModeRef = useRef<boolean>(ecoMode);
   ecoModeRef.current = ecoMode;
 
@@ -1016,34 +1017,17 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const container = mountRef.current;
     if (!container) return;
 
-    let isSoftwareGl = false;
-    try {
-      const probe = document.createElement('canvas');
-      const glProbe = probe.getContext('webgl2') || probe.getContext('webgl');
-      if (glProbe) {
-        const dbg = glProbe.getExtension('WEBGL_debug_renderer_info');
-        const rendererStr = dbg
-          ? String(glProbe.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '')
-          : String(glProbe.getParameter(glProbe.RENDERER) || '');
-        isSoftwareGl = /swiftshader|llvmpipe|software|mesa offscreen|microsoft basic/i.test(
-          rendererStr
-        );
-        glProbe.getExtension('WEBGL_lose_context')?.loseContext();
-      }
-    } catch {
-      isSoftwareGl = false;
-    }
-
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
 
     const initialEco = ecoModeRef.current;
-    const renderer = createSafeRenderer(container, {
-      antialias: !isSoftwareGl && !initialEco,
+    const started = startRenderer({
+      antialias: !initialEco,
       alpha: false,
       powerPreference: initialEco ? 'low-power' : 'high-performance',
     });
-    if (!renderer) return;
+    if (!started) return;
+    const { renderer, isSoftwareGl } = started;
     const applyEcoSettings = (enabled: boolean) => {
       const targetRatio =
         isSoftwareGl || enabled ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);

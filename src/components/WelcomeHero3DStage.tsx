@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { createSafeRenderer } from '../three/safeRenderer';
+import { startRenderer } from '../three/safeRenderer';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Sparkles, RotateCw, Coffee, Cpu, Zap, Play } from 'lucide-react';
 import { AGENT_ORDER } from '../data/agents';
@@ -23,7 +23,7 @@ import {
   type RxVoxelRobotRig,
 } from '../three/rxVoxelRobot';
 import { Gl3dStatus, HeroStill } from './No3D';
-import { useGl3d } from '../three/gl3d';
+import { glLevel, useGl3d } from '../three/gl3d';
 import { seedRobotPortraits } from '../three/robotPortraitCache';
 import { soundEngine } from '../services/sound';
 import { getSavedEcoMode } from '../utils/ecoMode';
@@ -411,27 +411,14 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     const width = Math.max(320, container.clientWidth);
     const height = Math.max(280, container.clientHeight);
 
-    const isSoftwareGl = (() => {
-      try {
-        const gl = document.createElement('canvas').getContext('webgl2');
-        if (!gl) return true;
-        const ext = gl.getExtension('WEBGL_debug_renderer_info');
-        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-        const gpu = String(gl.getParameter(param));
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-      } catch {
-        return false;
-      }
-    })();
-
-    const isEco = getSavedEcoMode();
-    const renderer = createSafeRenderer(container, {
-      antialias: !isSoftwareGl && !isEco,
+    const isEco = getSavedEcoMode() || glLevel() >= 2;
+    const started = startRenderer({
+      antialias: !isEco,
       powerPreference: isEco ? 'low-power' : 'high-performance',
       alpha: true,
     });
-    if (!renderer) return;
+    if (!started) return;
+    const { renderer, isSoftwareGl } = started;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;

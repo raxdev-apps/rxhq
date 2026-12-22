@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Gl3dStatus } from './No3D';
 import { useGl3d } from '../three/gl3d';
 import { ROBOT_STILLS } from '../three/robotStills';
-import { createSafeRenderer } from '../three/safeRenderer';
+import { startRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RxHqVoxelLogo, drawRxHqVoxelLogoCanvas } from './RxHqVoxelLogo';
@@ -459,27 +459,16 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     if (!container) return;
 
     // 1. Software WebGL detection (tunes rendering cost without altering scene fidelity)
-    let isSoftwareGl = false;
-    try {
-      const probeCanvas = document.createElement('canvas');
-      const glProbe = probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
-      const dbg = glProbe?.getExtension('WEBGL_debug_renderer_info');
-      const rendererName = dbg ? String(glProbe?.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
-      isSoftwareGl = /swiftshader|llvmpipe|software|microsoft basic render|warp/i.test(rendererName);
-      glProbe?.getExtension('WEBGL_lose_context')?.loseContext();
-    } catch {
-      isSoftwareGl = false;
-    }
-
     let viewportW = Math.max(container.clientWidth, 320);
     let viewportH = Math.max(container.clientHeight, 320);
 
-    const renderer = createSafeRenderer(container, {
-      antialias: !isSoftwareGl,
+    const started = startRenderer({
+      antialias: true,
       alpha: true,
       powerPreference: 'high-performance',
     });
-    if (!renderer) return;
+    if (!started) return;
+    const { renderer, isSoftwareGl } = started;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(viewportW, viewportH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;

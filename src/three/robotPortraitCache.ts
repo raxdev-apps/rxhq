@@ -9,6 +9,7 @@ import {
   createRxVoxelRobot,
   createVoxelGeometryCache,
   disposeRxRobot,
+  getSavedRobotAppearances,
   subscribeRobotAppearances,
   type InnerCoreColorMode,
 } from './rxVoxelRobot';
@@ -53,6 +54,8 @@ function generatePortraitsOffscreen(mode: InnerCoreColorMode): void {
 
   const existing = portraitCacheByMode[mode];
   if (existing && AGENT_ORDER.every((id) => Boolean(existing[id]))) return;
+
+  if (mode === 'roleMain' && Object.keys(getSavedRobotAppearances()).length === 0) return;
 
   pendingModes.add(mode);
 
