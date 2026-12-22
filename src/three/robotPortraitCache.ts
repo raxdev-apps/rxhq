@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isGlOk } from './gl3d';
+import { ROBOT_STILLS } from './robotStills';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { AGENT_ORDER } from '../data/agents';
@@ -47,7 +49,7 @@ export function seedRobotPortraits(
 
 function generatePortraitsOffscreen(mode: InnerCoreColorMode): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  if (pendingModes.has(mode)) return;
+  if (pendingModes.has(mode) || !isGlOk()) return;
 
   const existing = portraitCacheByMode[mode];
   if (existing && AGENT_ORDER.every((id) => Boolean(existing[id]))) return;
@@ -127,6 +129,7 @@ function generatePortraitsOffscreen(mode: InnerCoreColorMode): void {
       envTarget?.dispose();
       pmrem?.dispose();
       renderer?.dispose();
+      renderer?.forceContextLoss();
       pendingModes.delete(mode);
     }
   }, 60);
@@ -156,5 +159,5 @@ export function useRobotPortraits(mode: InnerCoreColorMode = 'ivory'): RobotPort
     };
   }, [mode]);
 
-  return portraits;
+  return useMemo(() => ({ ...ROBOT_STILLS, ...portraits }), [portraits]);
 }

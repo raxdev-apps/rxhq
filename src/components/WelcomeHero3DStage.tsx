@@ -22,6 +22,8 @@ import {
   type RobotPose,
   type RxVoxelRobotRig,
 } from '../three/rxVoxelRobot';
+import { HeroStill, No3DChip } from './No3D';
+import { useGl3d } from '../three/gl3d';
 import { seedRobotPortraits } from '../three/robotPortraitCache';
 import { soundEngine } from '../services/sound';
 import { getSavedEcoMode } from '../utils/ecoMode';
@@ -2743,6 +2745,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
     };
   }, [innerCoreMode, isSl]);
 
+  const gl3d = useGl3d();
   const bannerAgentInfo = activeBotBanner ? t.agents[activeBotBanner] : null;
 
   return (
@@ -2811,9 +2814,10 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
 
       {/* Live 3D Interactive WebGL Canvas */}
       <div className="relative w-full aspect-[16/9] min-h-[320px] sm:min-h-[450px] bg-[#181410]">
+        <HeroStill lang={lang} mode={mode} agent={spotlightAgent} chip={false} />
         <div
           ref={mountRef}
-          className="w-full h-full cursor-pointer"
+          className="relative w-full h-full cursor-pointer"
           aria-label={isSl ? 'Interaktivni 3D prikaz RXHQ robotkov' : 'Interactive 3D RXHQ robot showcase'}
         />
 
@@ -2821,6 +2825,8 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#14100D]/90 via-[#14100D]/30 to-transparent"
           aria-hidden="true"
         />
+
+        {!gl3d.ok && <No3DChip lang={lang} />}
 
         {bannerAgentInfo &&
           (mode === 'entrance' || mode === 'meeting' || mode === 'squad' || mode === 'spotlight') && (

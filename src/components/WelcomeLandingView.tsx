@@ -1,3 +1,8 @@
+import cardCampus from '../assets/fallback/card-campus.webp';
+import cardOffice from '../assets/fallback/card-office.webp';
+import cardRobots from '../assets/fallback/card-robots.webp';
+import { useGl3d } from '../three/gl3d';
+import { ROBOT_STILLS } from '../three/robotStills';
 import { rxInk } from '../theme/uiTheme';
 import React, { useCallback, useState } from 'react';
 import {
@@ -87,6 +92,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
   const [musicActive, setMusicActive] = useState<boolean>(
     () => soundEngine.isMusicEnabled() && !soundEngine.isMuted()
   );
+  const gl3d = useGl3d();
   const [snapshots, setSnapshots] = useState<CapturedHqSnapshots>({
     officeUrl: '',
     campusUrl: '',
@@ -418,6 +424,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               <RxFrameCorners />
               <div className="rxhq-brass-hairline h-[2px] w-full mb-1.5 rounded-full" aria-hidden="true" />
               <WelcomeHero3DStage
+                key={`gl-${gl3d.epoch}`}
                 lang={lang}
                 t={t}
                 mode={stageMode}
@@ -496,9 +503,9 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               <RxFrameCorners sizeClass="w-2.5 h-2.5" />
               <div className="rxhq-brass-hairline h-[1.5px] w-full shrink-0" aria-hidden="true" />
               <div className="relative aspect-[16/10] w-full bg-[#14110E] overflow-hidden border-b border-[#D6A85A]/18">
-                {snapshots.officeUrl ? (
+                {(
                   <img
-                    src={snapshots.officeUrl}
+                    src={snapshots.officeUrl || cardOffice}
                     alt={
                       isSl
                         ? 'Resnični 3D stekleni pisarni RXHQ z monitorji, komodami in baby robotkom pri drsnih vratih'
@@ -506,10 +513,6 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
                     }
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-[#1C1712] text-xs text-stone-400">
-                    {isSl ? '3D Pisarne RXHQ' : '3D RXHQ Offices'}
-                  </div>
                 )}
               </div>
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
@@ -539,9 +542,9 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               <RxFrameCorners sizeClass="w-2.5 h-2.5" />
               <div className="rxhq-brass-hairline h-[1.5px] w-full shrink-0" aria-hidden="true" />
               <div className="relative aspect-[16/10] w-full bg-[#141821] overflow-hidden border-b border-[#D6A85A]/18">
-                {snapshots.campusUrl ? (
+                {(
                   <img
-                    src={snapshots.campusUrl}
+                    src={snapshots.campusUrl || cardCampus}
                     alt={
                       isSl
                         ? 'Oster 3D posnetek severnega kampusa RXHQ s stolpnico, tovarno baby robotkov in zlatim dronom'
@@ -549,10 +552,6 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
                     }
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-[#19202B] text-xs text-stone-400">
-                    {isSl ? '3D Severni Kampus' : '3D Northern Campus'}
-                  </div>
                 )}
               </div>
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
@@ -582,9 +581,9 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               <RxFrameCorners sizeClass="w-2.5 h-2.5" />
               <div className="rxhq-brass-hairline h-[1.5px] w-full shrink-0" aria-hidden="true" />
               <div className="relative aspect-[16/10] w-full bg-[#16120E] overflow-hidden border-b border-[#D6A85A]/18">
-                {snapshots.robotsCloseUrl ? (
+                {(
                   <img
-                    src={snapshots.robotsCloseUrl}
+                    src={snapshots.robotsCloseUrl || cardRobots}
                     alt={
                       isSl
                         ? 'Oster 3D posnetek vseh šestih RX voxel robotkov in baby robotkov na lesenem odru'
@@ -592,10 +591,6 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
                     }
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-[#1C1712] text-xs text-stone-400">
-                    {isSl ? 'Naši RX Robotki' : 'Our RX Robots'}
-                  </div>
                 )}
               </div>
               <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
@@ -650,7 +645,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
               const info = t.agents[id];
               const st = agents[id];
               const accent = AGENT_ACCENT_HEX[id];
-              const portraitUrl = snapshots.agentPortraits[id];
+              const portraitUrl = snapshots.agentPortraits[id] || ROBOT_STILLS[id];
               const isUnlocked = Boolean(st?.unlocked);
               const level = st?.level ?? 0;
               const progressPct = isUnlocked

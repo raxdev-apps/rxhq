@@ -1,5 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { No3DChip } from './No3D';
+import { useGl3d } from '../three/gl3d';
+import { ROBOT_STILLS } from '../three/robotStills';
 import { createSafeRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -298,6 +301,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
   onClose,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const gl3d = useGl3d();
   const [selectedAgent, setSelectedAgent] = useState<AgentId>(initialAgentId);
   const [pose, setPose] = useState<RobotPose>('work');
   const [viewMode, setViewMode] = useState<StudioViewMode>('single');
@@ -1323,6 +1327,13 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
               <p className="text-xs text-emerald-400/90">{t.studio3d.cornerHint} ↘</p>
             </div>
           </div>
+        </div>
+      )}
+
+      {!gl3d.ok && viewMode !== 'corner' && (
+        <div className="rx-studio-still">
+          <img src={ROBOT_STILLS[selectedAgent]} alt={t.agents[selectedAgent].name} />
+          <No3DChip lang={lang} />
         </div>
       )}
 

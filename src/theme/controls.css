@@ -170,3 +170,22 @@ html[data-rxdone] .rxhq-modal-frame .overflow-y-auto { padding-bottom: 96px; }
   .rx-step-done { left: auto; right: 14px; translate: none; bottom: 8px; min-height: 42px; font-size: 13px; padding: 0 14px; }
   .rx-studio-panel { max-height: 45dvh; overflow-y: auto; }
 }
+
+/* ---------- Kadar brskalnik ne da 3D ---------- */
+.rx-hero-still { position: absolute; inset: 0; background: #181410; }
+.rx-hero-still img { width: 100%; height: 100%; object-fit: cover; }
+.rx-hero-still .rx-hero-robot { object-fit: contain; padding: 5%; }
+.rx-no3d { position: absolute; z-index: 6; top: 12px; right: 12px; display: grid; justify-items: end; max-width: calc(100% - 24px); }
+.rx-no3d-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+.rx-no3d-card { position: relative; width: 320px; max-width: 100%; padding: 16px; border-radius: 16px; background: var(--rx-s0); color: var(--rx-ink2); border: 2px solid var(--rx-line); box-shadow: var(--rx-pop); font-size: 14px; line-height: 1.45; }
+.rx-no3d-card b { display: block; padding-right: 34px; font-size: 16px; color: var(--rx-ink1); }
+.rx-no3d-card p { margin: 6px 0; }
+.rx-no3d-card > .rxhq-btn-emerald { width: 100%; min-height: 44px; margin-top: 6px; cursor: pointer; }
+.rx-no3d-x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; color: var(--rx-ink2); }
+.rx-2d-events { position: absolute; z-index: 20; top: 66px; right: 12px; display: grid; justify-items: end; gap: 8px; }
+.rx-2d-events .rx-no3d { position: static; }
+.rx-2d-events > button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; font-size: 13px; cursor: pointer; }
+.rx-studio-still { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1311; }
+.rx-studio-still > img { height: 56dvh; max-width: 90vw; object-fit: contain; }
+.rx-studio-still .rx-no3d { top: 66px; }
+@media (max-width: 639px) { .rx-2d-events { top: 108px; } }

@@ -2,6 +2,8 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { ThemeTestStrip } from './components/ThemeTestStrip';
 import { BottomCommandDock } from './components/BottomCommandDock';
 import { type CanvasPulseEvent } from './components/IsometricWorkshopCanvas';
+import { Office2D } from './components/No3D';
+import { useGl3d } from './three/gl3d';
 import type { OnboardingStepReward } from './components/RxGuideAssistant';
 import type { VipFlashContract } from './components/RxHqOffice3D';
 import { ToastStack } from './components/ToastStack';
@@ -584,6 +586,7 @@ export default function App() {
   const [showFounderMigration, setShowFounderMigration] = useState<boolean>(
     () => initialBundle.founderMigrated
   );
+  const gl3d = useGl3d();
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() =>
     getRaxdevBridge().getState()
   );
@@ -4217,8 +4220,44 @@ export default function App() {
       {/* Main Full-Viewport 60 FPS Multi-Room 3D RXHQ Headquarters (unmounted when 3D Studio or Welcome 3D Stage is open to keep 1 WebGL context) */}
       <Suspense fallback={null}>
         <main className="w-full h-full">
-          {!showRobotStudio && !showWelcomePage && (
+          {!showRobotStudio && !showWelcomePage && !gl3d.ok && (
+            <Office2D
+              lang={lang}
+              agents={agents}
+              coins={player.coins}
+              selectedAgentId={selectedAgentId}
+              pendingApprovalsCount={pendingApprovalsCount}
+              isOverdriveActive={isOverdriveActive}
+              goldenCrate={goldenCrate}
+              pulseEvent={pulseEvent}
+              resetViewLabel={t.canvasHints.resetView}
+              unlockLabel={t.canvasHints.unlockAt}
+              goldenCrateLabel={t.canvasHints.goldenCrate}
+              agentLabels={{
+                scout: t.agents.scout.name,
+                oracle: t.agents.oracle.name,
+                manager: t.agents.manager.name,
+                closer: t.agents.closer.name,
+                sparky: t.agents.sparky.name,
+                creator: t.agents.creator.name,
+              }}
+              vipContract={vipContract}
+              goldenDroneActive={goldenDroneActive}
+              dailyMeetingClaimed={dailyMeetingClaimed}
+              onCompleteVipContract={handleCompleteVipContract}
+              onClaimGoldenDrone={handleClaimGoldenDrone}
+              onClaimDailyMeetingBonus={handleClaimDailyMeetingBonus}
+              onSelectAgent={(id) => {
+                setSelectedAgentId(id);
+                if (id) setActiveTab(null);
+              }}
+              onTapAgent={handleTapAgent}
+              onCollectCrate={handleCollectCrate}
+            />
+          )}
+          {!showRobotStudio && !showWelcomePage && gl3d.ok && (
           <RxHqOffice3D
+            key={`gl-${gl3d.epoch}`}
             agents={agents}
             agentLabels={{
               scout: t.agents.scout.name,
@@ -4601,6 +4640,7 @@ export default function App() {
           }
         >
           <RxRobotStudio3D
+            key={`gl-${gl3d.epoch}`}
             t={t}
             lang={lang}
             initialAgentId={selectedAgentId ?? 'scout'}
