@@ -22,7 +22,7 @@ import {
   type RobotPose,
   type RxVoxelRobotRig,
 } from '../three/rxVoxelRobot';
-import { HeroStill, No3DChip } from './No3D';
+import { Gl3dStatus, HeroStill } from './No3D';
 import { useGl3d } from '../three/gl3d';
 import { seedRobotPortraits } from '../three/robotPortraitCache';
 import { soundEngine } from '../services/sound';
@@ -2814,7 +2814,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
 
       {/* Live 3D Interactive WebGL Canvas */}
       <div className="relative w-full aspect-[16/9] min-h-[320px] sm:min-h-[450px] bg-[#181410]">
-        <HeroStill lang={lang} mode={mode} agent={spotlightAgent} chip={false} />
+        <HeroStill lang={lang} mode={mode} agent={spotlightAgent} />
         <div
           ref={mountRef}
           className="relative w-full h-full cursor-pointer"
@@ -2826,7 +2826,7 @@ export const WelcomeHero3DStage: React.FC<WelcomeHero3DStageProps> = ({
           aria-hidden="true"
         />
 
-        {!gl3d.ok && <No3DChip lang={lang} />}
+        {!gl3d.ok && <Gl3dStatus lang={lang} />}
 
         {bannerAgentInfo &&
           (mode === 'entrance' || mode === 'meeting' || mode === 'squad' || mode === 'spotlight') && (

@@ -171,21 +171,17 @@ html[data-rxdone] .rxhq-modal-frame .overflow-y-auto { padding-bottom: 96px; }
   .rx-studio-panel { max-height: 45dvh; overflow-y: auto; }
 }
 
-/* ---------- Kadar brskalnik ne da 3D ---------- */
+/* ---------- Dokler se 3D ne zažene ---------- */
 .rx-hero-still { position: absolute; inset: 0; background: #181410; }
 .rx-hero-still img { width: 100%; height: 100%; object-fit: cover; }
 .rx-hero-still .rx-hero-robot { object-fit: contain; padding: 5%; }
-.rx-no3d { position: absolute; z-index: 6; top: 12px; right: 12px; display: grid; justify-items: end; max-width: calc(100% - 24px); }
-.rx-no3d-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; font-size: 13px; cursor: pointer; }
-.rx-no3d-card { position: relative; width: 320px; max-width: 100%; padding: 16px; border-radius: 16px; background: var(--rx-s0); color: var(--rx-ink2); border: 2px solid var(--rx-line); box-shadow: var(--rx-pop); font-size: 14px; line-height: 1.45; }
-.rx-no3d-card b { display: block; padding-right: 34px; font-size: 16px; color: var(--rx-ink1); }
-.rx-no3d-card p { margin: 6px 0; }
-.rx-no3d-card > .rxhq-btn-emerald { width: 100%; min-height: 44px; margin-top: 6px; cursor: pointer; }
-.rx-no3d-x { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; color: var(--rx-ink2); }
-.rx-2d-events { position: absolute; z-index: 20; top: 66px; right: 12px; display: grid; justify-items: end; gap: 8px; }
-.rx-2d-events .rx-no3d { position: static; }
-.rx-2d-events > button { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px; font-size: 13px; cursor: pointer; }
+.rx-gl { position: absolute; z-index: 21; left: 50%; translate: -50% 0; background: var(--rx-s0); color: var(--rx-ink1); border: 2px solid var(--rx-line); box-shadow: var(--rx-pop); }
+.rx-gl-wait { top: 45%; display: inline-flex; align-items: center; gap: 9px; padding: 11px 18px; border-radius: 999px; font-size: 15px; font-weight: 700; }
+.rx-gl-card { top: 24%; width: 380px; max-width: calc(100% - 24px); padding: 18px; border-radius: 18px; font-size: 14px; line-height: 1.45; }
+.rx-gl-card b { font-size: 17px; }
+.rx-gl-card p { margin: 6px 0 10px; color: var(--rx-ink2); }
+.rx-gl-card code { display: block; max-height: 76px; overflow-y: auto; margin-bottom: 12px; padding: 8px 10px; border-radius: 10px; background: var(--rx-well); color: var(--rx-ink3); font: 12px/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+.rx-gl-card div { display: flex; flex-wrap: wrap; gap: 9px; }
+.rx-gl-card button { flex: 1; min-height: 44px; padding: 0 12px; white-space: nowrap; cursor: pointer; }
 .rx-studio-still { position: fixed; inset: 0; display: grid; place-items: center; background: #0b1311; }
 .rx-studio-still > img { height: 56dvh; max-width: 90vw; object-fit: contain; }
-.rx-studio-still .rx-no3d { top: 66px; }
-@media (max-width: 639px) { .rx-2d-events { top: 108px; } }

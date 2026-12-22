@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { reportGlFailure } from './gl3d';
+import { reportGlFailure, reportGlRunning } from './gl3d';
 
 /**
- * Zažene WebGL ali vrne null in to sporoči v gl3d, ki preklopi na 2D prikaz.
+ * Zažene WebGL ali vrne null in to sporoči v gl3d, ki sam poskuša znova.
  * Napaka grafike ne sme nikoli podreti cele igre.
  */
 export function createSafeRenderer(
   _container: HTMLElement,
   params: THREE.WebGLRendererParameters
 ): THREE.WebGLRenderer | null {
+  let error = '';
   for (const p of [
     params,
     { ...params, antialias: false, powerPreference: 'default' as const },
@@ -20,16 +21,18 @@ export function createSafeRenderer(
       let timer = 0;
       canvas.addEventListener('webglcontextlost', () => {
         timer = window.setTimeout(() => {
-          if (canvas.isConnected) reportGlFailure(true);
-        }, 1800);
+          if (canvas.isConnected) reportGlFailure('context lost');
+        }, 4000);
       });
       canvas.addEventListener('webglcontextrestored', () => window.clearTimeout(timer));
+      reportGlRunning();
       return renderer;
-    } catch {
+    } catch (err) {
+      error = String(err);
       // naslednji poskus z manj zahtevnimi nastavitvami
     }
   }
   // Po trenutnem izrisu Reacta, da prizor lahko mirno zaključi zagon.
-  window.setTimeout(() => reportGlFailure(false), 0);
+  window.setTimeout(() => reportGlFailure(error), 0);
   return null;
 }

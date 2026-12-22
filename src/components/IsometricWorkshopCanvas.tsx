@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import { AGENT_CONFIGS, AGENT_ORDER, formatCompact, getOverclockTier } from '../data/agents';
-import { ROBOT_STILLS } from '../three/robotStills';
 import type { AgentId, AgentState, GoldenCrate } from '../types/bothq';
 
 export interface CanvasPulseEvent {
@@ -22,7 +21,6 @@ interface IsometricWorkshopCanvasProps {
   resetViewLabel: string;
   unlockLabel: string;
   goldenCrateLabel: string;
-  agentLabels: Record<AgentId, string>;
   onSelectAgent: (id: AgentId | null) => void;
   onTapAgent: (id: AgentId) => void;
   onCollectCrate: (crateId: string) => void;
@@ -74,7 +72,6 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
   resetViewLabel,
   unlockLabel,
   goldenCrateLabel,
-  agentLabels,
   onSelectAgent,
   onTapAgent,
   onCollectCrate,
@@ -92,7 +89,6 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
     goldenCrate,
     unlockLabel,
     goldenCrateLabel,
-    agentLabels,
   });
   propsRef.current = {
     agents,
@@ -103,7 +99,6 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
     goldenCrate,
     unlockLabel,
     goldenCrateLabel,
-    agentLabels,
   };
 
   const cameraRef = useRef({
@@ -388,29 +383,6 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
       ctx.restore();
     };
 
-    const labelQueue: Array<() => void> = [];
-
-    // Pravi RX robotki: portreti iz 3D sveta
-    const sprites = {} as Record<AgentId, HTMLImageElement>;
-    for (const id of AGENT_ORDER) {
-      sprites[id] = new Image();
-      sprites[id].src = ROBOT_STILLS[id];
-    }
-    const drawSprite = (id: AgentId, x: number, footY: number, h: number, locked = false): boolean => {
-      const img = sprites[id];
-      if (!img.complete || !img.naturalWidth) return false;
-      const w = (h * img.naturalWidth) / img.naturalHeight;
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(x, footY - h * 0.02, w * 0.3, w * 0.11, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(40, 20, 6, 0.32)';
-      ctx.fill();
-      if (locked) ctx.globalAlpha = 0.5;
-      ctx.drawImage(img, x - w / 2, footY - h, w, h);
-      ctx.restore();
-      return true;
-    };
-
     // Draw our signature hybrid Cozy-Tactile + RAXDEV Micro-Voxel RX Bot
     const drawRobot = (
       sx: number,
@@ -427,24 +399,6 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
       const phase = time * 3.1 * speedMult + agentId.length * 1.7;
       const bob = Math.sin(phase) * 2.4 * scale;
       const scatterOffset = scatter > 0 ? Math.sin(scatter * Math.PI) * 9 * scale : 0;
-
-      const hop = Math.abs(bob) * 0.7 + scatterOffset;
-      if (drawSprite(agentId, sx, sy + 16 * scale - hop, 78 * scale)) {
-        if (extra?.alertBadge) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(sx + 24 * scale, sy - 56 * scale, 10 * scale, 0, Math.PI * 2);
-          ctx.fillStyle = '#ffc53d';
-          ctx.fill();
-          ctx.fillStyle = '#3a2404';
-          ctx.font = `800 ${Math.round(13 * scale)}px "Plus Jakarta Sans", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('!', sx + 24 * scale, sy - 55.5 * scale);
-          ctx.restore();
-        }
-        return;
-      }
 
       ctx.save();
       ctx.translate(sx, sy + bob);
@@ -694,37 +648,61 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
       ctx.stroke();
       ctx.setLineDash([]);
 
-      drawSprite(agentId, center.x, center.y + 10 * scale, 70 * scale, true);
+      // Translucent voxel hologram silhouette
+      ctx.globalAlpha = 0.28 + 0.1 * pulse;
+      drawIsoBox(
+        proj,
+        ix,
+        iy,
+        z + 2,
+        0.58,
+        0.48,
+        16,
+        canAfford ? '#4ADE80' : '#CBD5E1',
+        canAfford ? '#22C55E' : '#94A3B8',
+        canAfford ? '#15803D' : '#64748B',
+        'rgba(255,255,255,0.4)'
+      );
+      drawIsoBox(
+        proj,
+        ix,
+        iy,
+        z + 20 + Math.sin(time * 2.5) * 3,
+        0.28,
+        0.28,
+        16,
+        '#FAF9F5',
+        baseColor,
+        '#1E293B',
+        'rgba(255,255,255,0.5)'
+      );
+      ctx.globalAlpha = 1;
 
-      // Napisi se izrišejo po robotkih, da jih ti ne prekrijejo
-      labelQueue.push(() => {
-        ctx.save();
-        // Ime in cena
-        const badgeY = center.y + 24 * scale;
-        const name = propsRef.current.agentLabels[agentId];
-        const price = `${canAfford ? `${unlockText} · ` : ''}${formatCompact(unlockCost, 1)} mRX`;
-        const f1 = Math.max(11, Math.round(11 * scale));
-        const f2 = Math.max(11, Math.round(10.5 * scale));
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `600 ${f2}px "Plus Jakarta Sans", sans-serif`;
-        const w2 = ctx.measureText(price).width;
-        ctx.font = `800 ${f1}px "Plus Jakarta Sans", sans-serif`;
-        const bw = Math.max(w2, ctx.measureText(name).width) + 18;
-        const bh = f1 + f2 + 12;
-        drawRoundedRect(center.x - bw / 2, badgeY - bh / 2, bw, bh, 8);
-        ctx.fillStyle = canAfford ? 'rgba(21, 128, 61, 0.96)' : 'rgba(17, 24, 22, 0.92)';
-        ctx.fill();
-        ctx.strokeStyle = canAfford ? '#6ee7a0' : 'rgba(255, 255, 255, 0.26)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(name, center.x, badgeY - f2 / 2 - 1);
-        ctx.font = `600 ${f2}px "Plus Jakarta Sans", sans-serif`;
-        ctx.fillStyle = canAfford ? '#dcfce7' : '#c3cec8';
-        ctx.fillText(price, center.x, badgeY + f1 / 2 + 2);
-        ctx.restore();
-      });
+      // Floating unlock badge
+      const badgeY = center.y - 44 * scale;
+      const label = `${agentId.toUpperCase()} · ${formatCompact(unlockCost, 1)} RX`;
+      ctx.font = `600 ${Math.max(10, Math.round(10.5 * scale))}px "JetBrains Mono", monospace`;
+      const textW = ctx.measureText(label).width;
+      const bw = textW + 18 * scale;
+      const bh = 22 * scale;
+
+      drawRoundedRect(center.x - bw / 2, badgeY - bh / 2, bw, bh, 6 * scale);
+      ctx.fillStyle = canAfford ? 'rgba(13, 34, 20, 0.92)' : 'rgba(13, 15, 18, 0.88)';
+      ctx.fill();
+      ctx.strokeStyle = canAfford ? '#22C55E' : 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = (canAfford ? 1.5 : 1) * scale;
+      ctx.stroke();
+
+      ctx.fillStyle = canAfford ? '#4ADE80' : '#D1D5DB';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, center.x, badgeY + 0.5);
+
+      if (canAfford) {
+        ctx.font = `600 ${Math.max(9, Math.round(9 * scale))}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#86EFAC';
+        ctx.fillText(unlockText, center.x, badgeY - bh / 2 - 8 * scale);
+      }
 
       ctx.restore();
       return { cx: center.x, cy: center.y - 18 * scale };
@@ -1107,11 +1085,11 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
 
       // Crisp small name + level tag beneath station
       const tagPos = proj(ix, iy + 0.56, z);
-      const tagText = `${propsRef.current.agentLabels[id]} · Lv.${state.level}`;
-      ctx.font = `800 ${Math.max(11, Math.round(11 * scale))}px "Plus Jakarta Sans", sans-serif`;
+      const tagText = `${id.toUpperCase()} · L${state.level}`;
+      ctx.font = `600 ${Math.max(9.5, Math.round(10 * scale))}px "JetBrains Mono", monospace`;
       const tw = ctx.measureText(tagText).width;
       const bw = tw + 14 * scale;
-      const bh = Math.max(20, 19 * scale);
+      const bh = 18 * scale;
       drawRoundedRect(tagPos.x - bw / 2, tagPos.y - bh / 2, bw, bh, 5 * scale);
       ctx.fillStyle = isSelected ? 'rgba(20, 42, 28, 0.95)' : 'rgba(10, 12, 15, 0.82)';
       ctx.fill();
@@ -1156,10 +1134,7 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
       } = propsRef.current;
 
       // 1. Pure OLED #000000 backdrop
-      const sky = ctx.createLinearGradient(0, 0, 0, viewportH);
-      sky.addColorStop(0, '#1c3b34');
-      sky.addColorStop(1, '#0e1a17');
-      ctx.fillStyle = sky;
+      ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, viewportW, viewportH);
 
       // Responsive auto-fit scale
@@ -1375,8 +1350,6 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
         }
       }
 
-      labelQueue.splice(0).forEach((draw) => draw());
-
       // 6. Render Interactive Golden Voxel Crate (if spawned)
       if (crate) {
         const bobZ = 16 + Math.sin(time * 4.2) * 5.5;
@@ -1577,7 +1550,7 @@ export const IsometricWorkshopCanvas: React.FC<IsometricWorkshopCanvasProps> = (
         x: hit.cx + (Math.random() - 0.5) * 18,
         y: hit.cy - 34,
         vy: -34,
-        text: `+${tapValue} mRX`,
+        text: `+${tapValue} RX`,
         color: propsRef.current.isOverdriveActive ? '#FDE047' : '#4ADE80',
         life: 0.95,
         maxLife: 0.95,

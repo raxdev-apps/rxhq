@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { No3DChip } from './No3D';
+import { Gl3dStatus } from './No3D';
 import { useGl3d } from '../three/gl3d';
 import { ROBOT_STILLS } from '../three/robotStills';
 import { createSafeRenderer } from '../three/safeRenderer';
@@ -1333,7 +1333,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
       {!gl3d.ok && viewMode !== 'corner' && (
         <div className="rx-studio-still">
           <img src={ROBOT_STILLS[selectedAgent]} alt={t.agents[selectedAgent].name} />
-          <No3DChip lang={lang} />
+          <Gl3dStatus lang={lang} />
         </div>
       )}
 

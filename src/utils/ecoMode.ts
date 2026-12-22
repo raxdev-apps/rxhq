@@ -3,8 +3,6 @@
  * uporabnik pa ga lahko kadarkoli preklopi v 3D orodni vrstici brez ponovnega nalaganja.
  */
 
-import { wasGlStrained } from '../three/gl3d';
-
 const ECO_STORAGE_KEY = 'rxhq_eco_3d_v1';
 
 export function detectDefaultEcoMode(): boolean {
@@ -32,7 +30,7 @@ export function getSavedEcoMode(): boolean {
   } catch {
     // ignore storage errors
   }
-  return detectDefaultEcoMode() || wasGlStrained();
+  return detectDefaultEcoMode();
 }
 
 export function saveEcoMode(enabled: boolean): void {

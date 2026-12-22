@@ -1,26 +1,23 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Stanje 3D grafike (WebGL). Če je brskalnik ne da, igra takoj preklopi na 2D pisarno in slike,
- * v ozadju pa sama preverja in se vrne na 3D, brez osveževanja strani.
+ * Skrbi, da se 3D zažene sam. Če ga brskalnik zavrne ali med igro izgubi,
+ * poskušamo v ozadju znova in prizor zgradimo na novo, brez osveževanja strani.
  */
 interface GlState {
   ok: boolean;
-  /** Poveča se ob vsaki vrnitvi 3D, da se prizori zgradijo na novo. */
+  /** Poveča se ob vsakem novem zagonu 3D, da se prizori zgradijo na novo. */
   epoch: number;
+  /** Točen razlog, kot ga sporoči brskalnik. */
+  reason: string;
 }
 
-const STRAIN_KEY = 'rxhq_gl_lost_at';
-const RETRY_MS = [1500, 3000, 6000, 12000, 25000];
-const RETRY_SLOW_MS = 60000;
-/** Preizkus uspe, prizor pa vseeno pade: po toliko poskusih ne poskušamo več sami. */
-const MAX_FAILS = 4;
+const RETRY_MS = [700, 1500, 2500, 4000, 6000, 10000];
+const RETRY_SLOW_MS = 20000;
 
-let state: GlState = { ok: true, epoch: 0 };
+let state: GlState = { ok: true, epoch: 0, reason: '' };
 let timer = 0;
 let attempt = 0;
-let fails = 0;
-let recoveredAt = 0;
 const listeners = new Set<() => void>();
 
 function set(next: GlState): void {
@@ -28,79 +25,72 @@ function set(next: GlState): void {
   listeners.forEach((l) => l());
 }
 
-function probe(): boolean {
+/** Preizkusi, ali brskalnik da 3D; razlog zavrnitve vrne kot besedilo, uspeh kot null. */
+function whyNot(): string | null {
+  let message = '';
   try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl || gl.isContextLost()) return false;
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return true;
-  } catch {
+    const canvas = document.createElement('canvas');
+    canvas.addEventListener('webglcontextcreationerror', (e) => {
+      message = (e as WebGLContextEvent).statusMessage || '';
+    });
+    const gl = canvas.getContext('webgl2');
+    if (gl && !gl.isContextLost()) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return null;
+    }
+    return message || (window.WebGL2RenderingContext ? 'getContext(webgl2) = null' : 'WebGL2 ni podprt');
+  } catch (err) {
+    return message || String(err);
+  }
+}
+
+function tryStart(): boolean {
+  if (state.ok) return true;
+  const reason = whyNot();
+  if (reason !== null) {
+    if (reason !== state.reason) set({ ...state, reason });
     return false;
   }
+  window.clearTimeout(timer);
+  set({ ok: true, epoch: state.epoch + 1, reason: '' });
+  return true;
 }
 
 function schedule(): void {
   window.clearTimeout(timer);
-  if (state.ok || fails >= MAX_FAILS) return;
+  if (state.ok) return;
   timer = window.setTimeout(() => {
     attempt += 1;
-    if (!document.hidden && tryRecover()) return;
-    schedule();
+    if (document.hidden || !tryStart()) schedule();
   }, RETRY_MS[attempt] ?? RETRY_SLOW_MS);
 }
 
-function tryRecover(): boolean {
-  if (state.ok) return true;
-  if (!probe()) return false;
-  window.clearTimeout(timer);
-  recoveredAt = Date.now();
-  set({ ok: true, epoch: state.epoch + 1 });
-  return true;
-}
-
-/** Prizor se ni zagnal ali je med igro izgubil grafiko. */
-export function reportGlFailure(lost: boolean): void {
+export function reportGlFailure(reason: string): void {
   if (!state.ok) return;
-  fails = recoveredAt && Date.now() - recoveredAt < 60000 ? fails + 1 : 1;
-  attempt = 0;
-  if (lost) {
-    try {
-      localStorage.setItem(STRAIN_KEY, String(Date.now()));
-    } catch {
-      // brez shrambe
-    }
-  }
-  set({ ok: false, epoch: state.epoch });
+  set({ ...state, ok: false, reason: whyNot() || reason });
   schedule();
 }
 
-/** Ročni poskus; vrne, ali je uspelo. */
+/** Prizor teče; naslednja morebitna težava začne s hitrimi poskusi. */
+export function reportGlRunning(): void {
+  window.setTimeout(() => {
+    if (state.ok) attempt = 0;
+  }, 15000);
+}
+
 export function retryGlNow(): boolean {
-  fails = 0;
   attempt = 0;
-  const ok = tryRecover();
+  const ok = tryStart();
   if (!ok) schedule();
   return ok;
 }
 
-/** Grafika je v zadnjem dnevu odpovedala: privzeto začni z varčnim prikazom. */
-export function wasGlStrained(): boolean {
-  try {
-    return Date.now() - Number(localStorage.getItem(STRAIN_KEY) || 0) < 86400000;
-  } catch {
-    return false;
-  }
-}
-
 if (typeof window !== 'undefined') {
-  // Ko igralec zapre druge zavihke in se vrne, poskusi takoj.
   const onBack = () => {
-    if (!state.ok && !document.hidden && fails < MAX_FAILS) tryRecover();
+    if (!state.ok && !document.hidden) tryStart();
   };
   window.addEventListener('focus', onBack);
   document.addEventListener('visibilitychange', onBack);
-  // Preveri že ob zagonu, da se 2D pokaže brez vmesnega praznega zaslona.
-  if (!probe()) reportGlFailure(false);
 }
 
 export function useGl3d(): GlState {
