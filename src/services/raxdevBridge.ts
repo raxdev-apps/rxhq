@@ -166,12 +166,21 @@ function daysBetween(dayA: string, dayB: string): number {
   return Math.round((b - a) / 86_400_000);
 }
 
+/** Začetno darilo na novi napravi. Nov račun dobi enako na strežniku, zato se ob prijavi ne sme prišteti še enkrat. */
+const START_GEMS = 2;
+
+/** Prva prijava gosta: šteje samo, kar je gost res zaslužil nad začetnim darilom, in nikoli več, kot je imel. */
+export function mergeGuestGems(guest: number, account: number): number {
+  const earned = Math.max(0, guest - START_GEMS);
+  return Math.min(account + earned, Math.max(account, guest));
+}
+
 function createDefaultState(): RaxdevBridgeState {
   const today = getTodayKey();
   return {
     mRxCoins: 0,
     rxCoins: 0,
-    raxDiamonds: 2,
+    raxDiamonds: START_GEMS,
     energy: 35,
     maxEnergy: 100,
     seasonalRxp: 25,
@@ -459,10 +468,10 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
         return first.missing ? -1 : 15_000;
       }
       if (this.user?.id !== uid) return 1200;
-      // Drug račun na isti napravi: velja izključno stanje tega računa. Prva prijava gosta: obdrži višje stanje.
+      // Drug račun na isti napravi: velja izključno stanje tega računa. Prva prijava gosta: obdrži višje stanje RX in zaslužene 💎.
       const switched = Boolean(base);
       const rx = switched ? first.data.coins : Math.max(this.state.rxCoins, first.data.coins);
-      const gems = switched ? first.data.gems : Math.max(this.state.raxDiamonds, first.data.gems);
+      const gems = switched ? first.data.gems : mergeGuestGems(this.state.raxDiamonds, first.data.gems);
       this.walletAdj.rx += rx - this.state.rxCoins;
       this.walletAdj.gems += gems - this.state.raxDiamonds;
       this.state.rxCoins = rx;
