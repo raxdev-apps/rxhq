@@ -345,3 +345,6 @@ a:focus-visible {
     transform: none;
   }
 }
+
+/* Višina igre je vidni del zaslona: na telefonu 100vh sega pod naslovno vrstico brskalnika in skrije spodnje gumbe. */
+.rxhq-okvir { height: 100vh; height: 100dvh; }

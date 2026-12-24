@@ -3648,7 +3648,7 @@ export default function App() {
 
   return (
     <div
-      className={`relative w-screen h-screen ${rootThemeBgClass} text-[#FAF9F5] overflow-hidden transition-colors`}
+      className={`relative rxhq-okvir w-full ${rootThemeBgClass} text-[#FAF9F5] overflow-hidden transition-colors`}
     >
       {/* Main Full-Viewport 60 FPS Multi-Room 3D RXHQ Headquarters (unmounted when 3D Studio or Welcome 3D Stage is open to keep 1 WebGL context) */}
       <Suspense fallback={null}>
