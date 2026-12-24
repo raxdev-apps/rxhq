@@ -9,7 +9,7 @@ import { WelcomeBackModal } from './components/WelcomeBackModal';
 import { ActivityReport } from './components/ActivityReport';
 import { ACTIVITY_OPEN_EVENT, oznaciNapredek } from './services/activity';
 import { SiSeTu } from './components/SiSeTu';
-import { OglasDron, OGLAS_NAGRADA, type OglasNagrada } from './components/OglasDron';
+import { OglasDron, OGLAS_NAGRADA, ZABOJ_MIN, type OglasNagrada, type OglasVir } from './components/OglasDron';
 import { buyPermanent, spendOnce, watchOwned } from './services/serverShop';
 import { dodajNagrado, izplacajNagrade, prijavljenVTrgovini } from './services/nagrade';
 import { rpcLeagueSync } from './services/supabase';
@@ -640,8 +640,9 @@ export default function App() {
   const [goldenCrate, setGoldenCrate] = useState<GoldenCrate | null>(null);
   const droneSceneReadyRef = useRef(false);
   const [goldenDroneActive, setGoldenDroneActive] = useState<boolean>(false);
-  const [oglas, setOglas] = useState(false);
-  const oglasRef = useRef(false);
+  const [oglas, setOglas] = useState<OglasVir | null>(null);
+  const oglasRef = useRef<OglasVir | null>(null);
+  const zabojRef = useRef<GoldenCrate | null>(null);
   oglasRef.current = oglas;
   const [vipContract, setVipContract] = useState<VipFlashContract | null>(null);
   const [cinemaMode, setCinemaMode] = useState<boolean>(false);
@@ -1053,7 +1054,7 @@ export default function App() {
     const naslednji = (ms: number) => {
       tid = window.setTimeout(() => {
         const now = Date.now();
-        if (document.visibilityState === 'visible' && G.barv(vas) > 0) {
+        if (document.visibilityState === 'visible' && G.barv(vas) > 0 && !oglasRef.current) {
           const spots: Array<[number, number]> = [[-0.75, 0.85], [0.85, 0.95], [0.05, 0.35], [-1.15, -0.55]];
           const [isoX, isoY] = spots[Math.floor(Math.random() * spots.length)];
           setGoldenCrate({ id: `crate-${now}`, isoX, isoY, rewardRx: 0, rewardGems: 0, rewardLp: 15, spawnedAt: now, expiresAt: now + 45_000 });
@@ -1731,13 +1732,20 @@ export default function App() {
     }
   }, [authUser, handleGenerateSimProposal, syncLiveSupabaseData]);
 
-  const handleCollectCrate = useCallback(
-    (crateId: string) => {
-      if (!goldenCrate || goldenCrate.id !== crateId) return;
+  /** Klik na zlati zaboj odpre kratko reklamo; nagrado izplača vzemiZaboj. */
+  const handleCollectCrate = useCallback((crateId: string) => {
+    if (!goldenCrate || goldenCrate.id !== crateId || oglasRef.current) return;
+    soundEngine.playTap();
+    zabojRef.current = goldenCrate;
+    setGoldenCrate(null);
+    setOglas('zaboj');
+  }, [goldenCrate]);
+
+  const vzemiZaboj = useCallback(
+    (zaboj: GoldenCrate) => {
       soundEngine.playCrate();
-      const { rewardRx, rewardGems, rewardLp } = goldenCrate;
-      const dobil = kosi(G.darilo(vas, 10));
-      setGoldenCrate(null);
+      const { rewardRx, rewardGems, rewardLp } = zaboj;
+      const dobil = kosi(G.darilo(vas, ZABOJ_MIN));
 
       setPlayer((prev) => {
         const xpRes = applyXpGain(prev.xp, prev.level, 30);
@@ -1775,7 +1783,7 @@ export default function App() {
       agents.oracle.unlocked,
       appendLocalLog,
       bumpQuestMetric,
-      goldenCrate,
+      kosi,
       persistNow,
       pushToast,
       pushWalletToSupabase,
@@ -1788,16 +1796,23 @@ export default function App() {
     if (!goldenDroneActive) return;
     soundEngine.playTap();
     setGoldenDroneActive(false);
-    setOglas(true);
+    setOglas('dron');
   }, [goldenDroneActive]);
 
   /** Konec reklame: brez nagrade dron še malo počaka, da lahko igralec poskusi znova. */
   const handleKonecOglasa = useCallback((n: OglasNagrada | null) => {
-    setOglas(false);
+    const vir = oglasRef.current;
+    setOglas(null);
+    if (vir === 'zaboj') {
+      const z = zabojRef.current; zabojRef.current = null;
+      if (!z) return;
+      if (n) vzemiZaboj(z); else setGoldenCrate({ ...z, expiresAt: Date.now() + 45_000 });
+      return;
+    }
     if (n) { vipDroneRewardRef.current(n); return; }
     setGoldenDroneActive(true);
     window.setTimeout(() => setGoldenDroneActive(false), VIP_DRONE_VISIBLE_MS);
-  }, []);
+  }, [vzemiZaboj]);
 
   const handleVipDroneReward = useCallback((velikost: OglasNagrada) => {
     soundEngine.playCrate();
@@ -3741,7 +3756,7 @@ export default function App() {
           sestanekOk={dailyMeetingClaimed}
           muted={muted}
           glasba={musicEnabled}
-          zakrito={Boolean(activeTab) || showExchangeModal || showPocketOs || showGooglePortal || showStage2Modal || oglas}
+          zakrito={Boolean(activeTab) || showExchangeModal || showPocketOs || showGooglePortal || showStage2Modal || Boolean(oglas)}
           igra={igraVasi}
           pogled={pogled}
           okno={okno}
@@ -4047,7 +4062,7 @@ export default function App() {
       {/* Toast Feedback Stack */}
       <ToastStack toasts={toasts} />
       <SiSeTu lang={lang} />
-      {oglas && <OglasDron lang={lang} onKonec={handleKonecOglasa} />}
+      {oglas && <OglasDron key={oglas} lang={lang} vir={oglas} onKonec={handleKonecOglasa} />}
       {import.meta.env.VITE_RX_THEME_TEST && Preizkus ? <Suspense fallback={null}><Preizkus /></Suspense> : null}
     </div>
   );

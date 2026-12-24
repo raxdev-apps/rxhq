@@ -62,8 +62,8 @@ function build(): boolean {
   scene.add(key);
 
   camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 40);
-  camera.position.set(0.15, 1.05, 4.6);
-  camera.lookAt(0, 0.86, 0);
+  camera.position.set(0.15, 1.12, 5.1);
+  camera.lookAt(0, 0.98, 0);
 
   // Podloga: zelen sij + svetleč obroč (kot pri velikem robotku)
   const gc = document.createElement('canvas');

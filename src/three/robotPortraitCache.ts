@@ -99,8 +99,9 @@ function generatePortraitsOffscreen(mode: InnerCoreColorMode): void {
       scene.add(rim);
 
       const cam = new THREE.PerspectiveCamera(30, 220 / 260, 0.1, 30);
-      cam.position.set(0.42, 0.98, 3.45);
-      cam.lookAt(0, 0.84, 0);
+      // Dovolj prostora nad glavo tudi za anteno in Arhitektov oblak kock
+      cam.position.set(0.44, 1.2, 4.5);
+      cam.lookAt(0, 1.08, 0);
 
       const result: RobotPortraitMap = { ...(portraitCacheByMode[mode] ?? {}) };
 

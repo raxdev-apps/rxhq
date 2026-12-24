@@ -502,6 +502,8 @@ export function detectCurrentAppId(href?: string): string {
 export function getAppDisplayName(appId: string, lang: BrainLang): string {
   const found = getActiveRaxdevCatalog().find((a) => a.id === appId);
   if (found) return found.name;
+  // igra v izdelavi še ni v katalogu: pokažemo vsaj njeno ime iz oznake
+  if (appId) return appId.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   return lang === 'sl' ? 'RAXDEV Aplikacija' : 'RAXDEV App';
 }
 
