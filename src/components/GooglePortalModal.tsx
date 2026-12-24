@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { turboOdprt } from '../services/turboOdprt';
 import {
   ArrowRightLeft,
   ArrowUpRight,
@@ -364,6 +365,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
 }) => {
   const sl = lang === 'sl';
   const bridge = getRaxdevBridge();
+  const energija = turboOdprt();
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() => bridge.getState());
   const [tab, setTab] = useState<'portal' | 'pocket'>(initialTab);
   const [inputVal, setInputVal] = useState('');
@@ -682,7 +684,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                 </div>
 
                 {/* Compact secondary resources: Diamonds + Energy + Guardrail */}
-                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-white/8">
+                <div className={`grid gap-2 pt-1 border-t border-white/8 ${energija ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-amber-400/20">
                     <span className="text-[11px] text-stone-300 inline-flex items-center gap-1.5">
                       <Gem className="max-[400px]:hidden w-3.5 h-3.5 text-amber-300" />
@@ -692,7 +694,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                       {Math.floor(gems).toLocaleString('en-US')} 💎
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-sky-400/20">
+                  {energija && <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-sky-400/20">
                     <span className="text-[11px] text-stone-300 inline-flex items-center gap-1.5">
                       <Zap className="max-[400px]:hidden w-3.5 h-3.5 text-sky-400" />
                       <span>{sl ? 'Energija' : 'Energy'}</span>
@@ -700,7 +702,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                     <span className="font-mono tabular-nums text-xs font-bold text-sky-300 whitespace-nowrap">
                       {Math.floor(bridgeState.energy)}/{bridgeState.maxEnergy} ⚡
                     </span>
-                  </div>
+                  </div>}
                 </div>
               </div>
 

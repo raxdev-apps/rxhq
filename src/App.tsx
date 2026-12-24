@@ -9,6 +9,7 @@ import { WelcomeBackModal } from './components/WelcomeBackModal';
 import { ActivityReport } from './components/ActivityReport';
 import { ACTIVITY_OPEN_EVENT, oznaciNapredek } from './services/activity';
 import { SiSeTu } from './components/SiSeTu';
+import { OglasDron, OGLAS_NAGRADA, type OglasNagrada } from './components/OglasDron';
 import { buyPermanent, spendOnce, watchOwned } from './services/serverShop';
 import { dodajNagrado, izplacajNagrade, prijavljenVTrgovini } from './services/nagrade';
 import { rpcLeagueSync } from './services/supabase';
@@ -209,10 +210,9 @@ const NOVO: Record<number, [string, string]> = {
   75: ['Polica in nov mali robotek, proizvodnja je dvojna', 'A shelf and a new mini robot, output doubled'],
 };
 
-/** VIP dron: prvič po 40–70 min igranja, nato vsakih 8–12 ur; na voljo je 45 s. */
+/** VIP dron: prvič po 40–70 min igranja, nato vsakih 8–12 ur; na voljo je 45 s. Klik odpre reklamo (OglasDron). */
 const VIP_DRONE_KEY = 'rxhq_vip_drone_next_v1';
 const VIP_DRONE_VISIBLE_MS = 45_000;
-const VIP_DRONE_ENERGY = 25;
 const minutesFromNow = (min: number, max: number) => Date.now() + (min + Math.random() * (max - min)) * 60_000;
 
 const STORAGE_KEY = 'rxhq_igra_v1';
@@ -640,6 +640,9 @@ export default function App() {
   const [goldenCrate, setGoldenCrate] = useState<GoldenCrate | null>(null);
   const droneSceneReadyRef = useRef(false);
   const [goldenDroneActive, setGoldenDroneActive] = useState<boolean>(false);
+  const [oglas, setOglas] = useState(false);
+  const oglasRef = useRef(false);
+  oglasRef.current = oglas;
   const [vipContract, setVipContract] = useState<VipFlashContract | null>(null);
   const [cinemaMode, setCinemaMode] = useState<boolean>(false);
   const [skipWelcomeOnNextVisit, setSkipWelcomeOnNextVisit] = useState<boolean>(() => {
@@ -1090,7 +1093,7 @@ export default function App() {
     if (!readNext()) writeNext(minutesFromNow(40, 70));
 
     const interval = window.setInterval(() => {
-      if (document.visibilityState !== 'visible' || !droneSceneReadyRef.current || Date.now() < readNext() || G.barv(vas) === 0) return;
+      if (document.visibilityState !== 'visible' || !droneSceneReadyRef.current || oglasRef.current || Date.now() < readNext() || G.barv(vas) === 0) return;
       writeNext(minutesFromNow(8 * 60, 12 * 60));
       setGoldenDroneActive(true);
       soundEngine.playRadar();
@@ -1203,15 +1206,14 @@ export default function App() {
 
     const applyPendingExternal = () => {
       const pending = bridge.consumeExternalRewards();
-      if (pending.mRx > 0 || pending.rx > 0 || pending.diamonds > 0) {
+      // RX in 💎 pripiše strežnik in se vidita v denarnici; tu javimo samo mRX, ki se res prišteje zdaj.
+      if (pending.mRx > 0) {
         setPlayer((prev) => ({
           ...prev,
           coins: prev.coins + pending.mRx,
         }));
         const parts: string[] = [];
         if (pending.mRx > 0) parts.push(`+${pending.mRx} mRX`);
-        if (pending.rx > 0) parts.push(`+${pending.rx} RX`);
-        if (pending.diamonds > 0) parts.push(`+${pending.diamonds} 💎`);
         pushToast(
           lang === 'sl' ? 'Pocket OS prenos' : 'Pocket OS Sync',
           parts.join(' · '),
@@ -1439,6 +1441,7 @@ export default function App() {
       bumpQuestMetric('upgradesToday', 1);
       igraRef.current?.poc(G.ROB[i].x + 1.7, 1.5, -39.6, G.ROB[i].c, 14);
       const k = Object.keys(NOVO).map(Number).filter((v) => v > n && v <= z).pop();
+      if (i === 0 && n < 10 && z >= 10) pushToast(sl ? 'Odprl se je 2× Turbo' : '2× Turbo unlocked', sl ? 'Za 35 ⚡ energije robotki 2 uri delajo dvojno. Najdeš ga v Več.' : 'For 35 ⚡ energy the robots work double for 2 hours. Find it in More.', 'emerald');
       if (Math.floor(z / 100) > Math.floor(n / 100)) pushToast(`${sl ? 'Raven' : 'Level'} ${Math.floor(z / 100) * 100}`, sl ? 'Hiška je zrasla!' : 'The house has grown!', 'amber');
       else if (k) pushToast(`${sl ? 'Raven' : 'Level'} ${k}`, NOVO[k][sl ? 0 : 1], 'emerald');
       else if (Math.floor(z / 25) > Math.floor(n / 25)) pushToast(`${sl ? 'Raven' : 'Level'} ${Math.floor(z / 25) * 25}`, sl ? 'Dvojna proizvodnja!' : 'Double output!', 'amber');
@@ -1780,19 +1783,28 @@ export default function App() {
     ]
   );
 
-  const vipDroneRewardRef = useRef<() => void>(() => undefined);
+  const vipDroneRewardRef = useRef<(n: OglasNagrada) => void>(() => undefined);
   const handleClaimGoldenDrone = useCallback(() => {
     if (!goldenDroneActive) return;
+    soundEngine.playTap();
     setGoldenDroneActive(false);
-    vipDroneRewardRef.current();
+    setOglas(true);
   }, [goldenDroneActive]);
 
-  const handleVipDroneReward = useCallback(() => {
+  /** Konec reklame: brez nagrade dron še malo počaka, da lahko igralec poskusi znova. */
+  const handleKonecOglasa = useCallback((n: OglasNagrada | null) => {
+    setOglas(false);
+    if (n) { vipDroneRewardRef.current(n); return; }
+    setGoldenDroneActive(true);
+    window.setTimeout(() => setGoldenDroneActive(false), VIP_DRONE_VISIBLE_MS);
+  }, []);
+
+  const handleVipDroneReward = useCallback((velikost: OglasNagrada) => {
     soundEngine.playCrate();
 
     const bState = latestStateRef.current.bridgeState;
-    const dobil = kosi(G.darilo(vas, 60));
-    const rewardEnergy = VIP_DRONE_ENERGY;
+    const dobil = kosi(G.darilo(vas, OGLAS_NAGRADA[velikost].min));
+    const rewardEnergy = OGLAS_NAGRADA[velikost].energija;
     const rewardLp = 60;
 
     const bridge = getRaxdevBridge();
@@ -3729,7 +3741,7 @@ export default function App() {
           sestanekOk={dailyMeetingClaimed}
           muted={muted}
           glasba={musicEnabled}
-          zakrito={Boolean(activeTab) || showExchangeModal || showPocketOs || showGooglePortal || showStage2Modal}
+          zakrito={Boolean(activeTab) || showExchangeModal || showPocketOs || showGooglePortal || showStage2Modal || oglas}
           igra={igraVasi}
           pogled={pogled}
           okno={okno}
@@ -4035,6 +4047,7 @@ export default function App() {
       {/* Toast Feedback Stack */}
       <ToastStack toasts={toasts} />
       <SiSeTu lang={lang} />
+      {oglas && <OglasDron lang={lang} onKonec={handleKonecOglasa} />}
       {import.meta.env.VITE_RX_THEME_TEST && Preizkus ? <Suspense fallback={null}><Preizkus /></Suspense> : null}
     </div>
   );

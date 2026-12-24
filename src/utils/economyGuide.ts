@@ -11,14 +11,14 @@ const RXHQ_LINES = {
     'Z mRX nadgrajuješ pisarne, vas pa gradiš s kockami.',
     'V RX Menjalnici 1.000 mRX zamenjaš za 1 RX in 100 RX za 1 💎.',
     'Na ravni 100 lahko začneš Novo mesto: 300 💎, zlat robotek in 5 % več mRX za vedno.',
-    'Zlati zaboj in VIP dron prineseta material in energijo.',
+    'Zlati zaboj prinese material. VIP dron po kratki reklami prinese material in energijo za Turbo.',
   ],
   en: [
     'The Mint makes mRX even while you are away. The vault holds 8 hours.',
     'Upgrade offices with mRX and build the village with cubes.',
     'In the RX Exchange 1,000 mRX becomes 1 RX and 100 RX becomes 1 💎.',
     'At level 100 you can start a New city: 300 💎, a golden robot and 5% more mRX forever.',
-    'The golden crate and VIP drone bring materials and energy.',
+    'The golden crate brings materials. After a short ad the VIP drone brings materials and Turbo energy.',
   ],
 };
 

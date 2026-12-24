@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { turboOdprt } from '../services/turboOdprt';
 import {
   ArrowRightLeft,
   Compass,
@@ -91,6 +92,7 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
 }) => {
   const bridge = getRaxdevBridge();
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() => bridge.getState());
+  const energija = turboOdprt();
   const effectiveRx = rxCoins ?? bridgeState.rxCoins ?? 0;
   const [tab, setTab] = useState<'chat' | 'pocket' | 'shop'>('pocket');
   const [appFilter, setAppFilter] = useState<'all' | RaxdevAppCategory>('all');
@@ -434,8 +436,8 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rxhq-obsidian-card rounded-xl p-2.5 border-sky-400/24">
+                <div className={`grid gap-2 ${energija ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                  {energija && <div className="rxhq-obsidian-card rounded-xl p-2.5 border-sky-400/24">
                     <div className="text-[10px] uppercase tracking-wider text-stone-400 flex items-center gap-1">
                       <Zap className="w-3 h-3 text-sky-400" />
                       <span>{lang === 'sl' ? 'Energija' : 'Energy'}</span>
@@ -443,7 +445,7 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                     <div className="font-mono tabular-nums text-sm font-bold text-sky-300 mt-0.5">
                       {Math.floor(bridgeState.energy)}/{bridgeState.maxEnergy} ⚡
                     </div>
-                  </div>
+                  </div>}
                   <div className="rxhq-obsidian-card rounded-xl p-2.5 border-[#D6A85A]/30">
                     <div className="text-[10px] uppercase tracking-wider text-stone-400">
                       {lang === 'sl' ? 'Diamanti' : 'Diamonds'}
@@ -461,6 +463,13 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                     </div>
                   </div>
                 </div>
+                {energija && (
+                  <p className="text-[12px] leading-snug text-stone-300 px-1">
+                    {lang === 'sl'
+                      ? 'Energija je gorivo za 2× Turbo: 35 ⚡ in robotki 2 uri delajo dvojno. Najdeš ga v Več.'
+                      : 'Energy fuels 2× Turbo: 35 ⚡ and the robots work double for 2 hours. Find it in More.'}
+                  </p>
+                )}
               </div>
 
               {/* RAXDEV Portal App Switcher (all live & upcoming apps synced with catalog.json) */}
@@ -469,7 +478,7 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                 const discoveredCount = liveNonPortal.filter(
                   (a) => a.id === currentAppId || bridgeState.visitedAppsAllTime.includes(a.id)
                 ).length;
-                const canStillEarnEnergyToday = bridgeState.visitedAppsToday.length < 3;
+                const canStillEarnEnergyToday = bridgeState.visitedAppsToday.length < 3 && energija;
                 const filteredApps = catalogApps.filter((a) =>
                   appFilter === 'all' ? true : a.category === appFilter
                 );
@@ -487,11 +496,11 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                           ? `Ekosistem (${discoveredCount}/${liveNonPortal.length})`
                           : `Ecosystem (${discoveredCount}/${liveNonPortal.length})`}
                       </span>
-                      <span className="font-mono text-sky-300">
+                      {energija && <span className="font-mono text-sky-300">
                         {lang === 'sl'
                           ? `Danes: ${bridgeState.visitedAppsToday.length}/3 (+⚡)`
                           : `Today: ${bridgeState.visitedAppsToday.length}/3 (+⚡)`}
-                      </span>
+                      </span>}
                     </div>
 
                     <div className="flex flex-wrap gap-1.5 mb-2.5">
