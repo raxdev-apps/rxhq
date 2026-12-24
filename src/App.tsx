@@ -938,6 +938,8 @@ export default function App() {
     setLocalLogs((prev) => [
       {
         ...entry,
+        // robotek, ki še spi, ne more delati: zanj to opravi Mojster
+        agentId: vas.pis[G.ROB.findIndex((r) => r.id === entry.agentId)] ? entry.agentId : 'scout',
         id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString(),
         source: 'simulation',

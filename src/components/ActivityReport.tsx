@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import robotManager from '../assets/fallback/robot-manager.webp';
+import { ROBOT_STILLS } from '../three/robotStills';
+import { vas } from '../vas/stanje';
 import { getAppDisplayName } from '../data/raxdevBrain';
 import {
   ACTIVITY_APP_BONUS, ACTIVITY_OPEN_EVENT, ACTIVITY_TIERS, claimActivity, loadActivityReport, startActivityPing, type ActivityReport as Report,
@@ -77,7 +78,8 @@ export const ActivityReport: React.FC<Props> = ({ lang, signedIn, canPopUp, onRe
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <div className="w-full max-w-md my-auto rounded-2xl bg-[#0D1017] border border-emerald-400/35 shadow-2xl overflow-hidden animate-panel-in" role="dialog" aria-modal="true" aria-labelledby="akt-h">
         <div className="flex items-center gap-3 pl-5 pr-3 pt-4 pb-3 border-b border-white/8">
-          <img src={robotManager} alt="" className="w-16 h-[76px] object-contain shrink-0" />
+          {/* Nagrado izplača Bankir, dokler spi, pa zeleni Mojster */}
+          <img src={ROBOT_STILLS[vas.pis[2] ? 'manager' : 'scout']} alt="" className="w-16 h-[76px] object-contain shrink-0" />
           <h2 id="akt-h" className="flex-1 font-display text-lg font-bold text-[#FAF9F5]">{sl ? 'Poročilo robotkov' : 'Your robots’ report'}</h2>
           <button type="button" onClick={() => setOpen(false)} aria-label={sl ? 'Zapri' : 'Close'} className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-neutral-300 hover:text-white hover:bg-white/8 cursor-pointer">
             <X className="w-5 h-5" />
