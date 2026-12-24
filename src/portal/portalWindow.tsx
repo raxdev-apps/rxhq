@@ -19,7 +19,8 @@ interface PortalOptions {
   signIn?: () => void;
   signOut?: () => void;
   statusText?: () => string;
-  sync?: () => void;
+  statusState?: () => string;
+  sync?: () => void | Promise<unknown>;
   deleteAccount?: () => void;
   onClose?: () => void;
 }
@@ -108,6 +109,7 @@ const PortalHost: React.FC = () => {
       onOpenShop={() => (hooks?.shop ? hooks.shop() : window.location.assign(RXHQ))}
       onOpenFullPocketOs={openPocket}
       syncText={opts.statusText?.()}
+      syncState={opts.statusState?.()}
       onSync={opts.sync}
       onDeleteAccount={opts.deleteAccount && (() => { close(); opts.deleteAccount!(); })}
       onClose={close}

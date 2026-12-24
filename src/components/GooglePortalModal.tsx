@@ -331,7 +331,8 @@ interface GooglePortalModalProps {
   ownMrx?: boolean;
   /** Stanje shranjevanja v oblak in upravljanje računa (kjer ju stran podpira). */
   syncText?: string;
-  onSync?: () => void;
+  syncState?: string;
+  onSync?: () => void | Promise<unknown>;
   onDeleteAccount?: () => void;
 }
 
@@ -340,6 +341,33 @@ interface EmbeddedChatMsg {
   who: 'bot' | 'user';
   text: string;
 }
+
+/** Stanje shranjevanja in ročno shranjevanje. Igra shranjuje sama; gumb je za mirno vest pred menjavo naprave. */
+const Shranjevanje: React.FC<{ sl: boolean; text: string; state?: string; onSync: () => void | Promise<unknown> }> = ({ sl, text, state, onSync }) => {
+  const [faza, setFaza] = useState<'mir' | 'dela' | 'konec'>('mir');
+  const slabo = state === 'offline', prazno = state === 'idle', ime = faza === 'dela' || state === 'saving' ? (sl ? 'Shranjujem …' : 'Saving …') : faza === 'konec' && state === 'saved' ? (sl ? 'Shranjeno' : 'Saved') : sl ? 'Shrani zdaj' : 'Save now';
+  useEffect(() => { if (faza !== 'konec') return; const id = window.setTimeout(() => setFaza('mir'), 2500); return () => window.clearTimeout(id); }, [faza]);
+  const shrani = async () => {
+    if (faza === 'dela') return;
+    setFaza('dela');
+    try { await Promise.all([onSync(), new Promise((r) => window.setTimeout(r, 700))]); setFaza('konec'); } catch { setFaza('mir'); }
+  };
+  return (
+    <div className={`rounded-2xl border p-3 pl-3.5 flex items-center justify-between gap-3 ${slabo ? 'bg-[#1d1710] border-amber-400/45' : 'bg-[#111914] border-emerald-400/35'}`}>
+      <div className="min-w-0 flex items-center gap-2.5" role="status">
+        <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full shrink-0 ${slabo ? 'bg-amber-400' : prazno ? 'bg-stone-400' : 'bg-emerald-400'}`} />
+        <div className="min-w-0">
+          <div className="text-[13px] font-bold text-[#FAF6EF] leading-snug">{prazno ? (sl ? 'Napredka še ni' : 'No progress yet') : text}</div>
+          <div className="text-[12px] text-stone-300 leading-snug">{slabo ? (sl ? 'Pošlje se, ko bo povezava.' : 'It will be sent once you are online.') : prazno ? (sl ? 'Ko začneš igrati, se shrani samo.' : 'It saves by itself once you play.') : sl ? 'Igra shranjuje sama.' : 'The game saves by itself.'}</div>
+        </div>
+      </div>
+      <button type="button" disabled={prazno} onClick={() => void shrani()} className="min-h-[44px] min-w-[124px] px-3.5 rounded-xl bg-emerald-500/16 hover:bg-emerald-500/26 border border-emerald-400/45 text-[13px] font-bold text-emerald-100 inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-default">
+        {faza === 'konec' && state === 'saved' && <CheckCircle2 className="w-4 h-4 text-emerald-300" />}
+        <span>{ime}</span>
+      </button>
+    </div>
+  );
+};
 
 export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   lang,
@@ -360,6 +388,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   external = false,
   ownMrx = false,
   syncText,
+  syncState,
   onSync,
   onDeleteAccount,
 }) => {
@@ -599,6 +628,8 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                 )}
               </div>
 
+              {authUser && syncText && onSync && <Shranjevanje sl={sl} text={syncText} state={syncState} onSync={onSync} />}
+
               {/* Dual-Currency Economy 2.0 Wallet (Scarce RX + Working mRX + 💎 + ⚡) */}
               <div className="rxhq-obsidian-card rounded-2xl border-[#D6A85A]/30 p-3.5 sm:p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -786,12 +817,6 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
 
               {/* Oblak, zasebnost in račun */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-0.5 text-[12px] text-stone-400">
-                {authUser && syncText && <span className="mr-auto">{syncText}</span>}
-                {authUser && onSync && (
-                  <button type="button" onClick={onSync} className="min-h-[36px] underline underline-offset-4 hover:text-white cursor-pointer">
-                    {sl ? 'Shrani zdaj' : 'Save now'}
-                  </button>
-                )}
                 <a href="https://raxdev-apps.github.io/zasebnost.html" className="min-h-[36px] inline-flex items-center underline underline-offset-4 hover:text-white">
                   {sl ? 'Zasebnost' : 'Privacy'}
                 </a>
