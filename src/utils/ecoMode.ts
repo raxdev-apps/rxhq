@@ -1,9 +1,9 @@
 /**
- * Eco 3D način za RXHQ: samodejno se vklopi na telefonih in varčnih napravah,
+ * Eco 3D način za RXHQ: samodejno se vklopi samo ob varčevanju s podatki ali zmanjšanem gibanju,
  * uporabnik pa ga lahko kadarkoli preklopi v 3D orodni vrstici brez ponovnega nalaganja.
  */
 
-const ECO_STORAGE_KEY = 'rxhq_eco_3d_v1';
+const ECO_STORAGE_KEY = 'rxhq_eco_3d_v2';
 
 export function detectDefaultEcoMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -12,10 +12,8 @@ export function detectDefaultEcoMode(): boolean {
     if (reduced) return true;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (conn?.saveData) return true;
-    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
-    const narrow = window.innerWidth < 768;
-    const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4;
-    return Boolean(narrow || (coarse && lowCores));
+    // Telefon začne z ostro sliko; 3D prizor jo sam zniža samo, če naprava ne dohaja.
+    return false;
   } catch {
     return false;
   }

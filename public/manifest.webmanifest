@@ -1,7 +1,7 @@
 {
   "name": "RXHQ · RAXDEV",
   "short_name": "RXHQ",
-  "description": "3D voxel pisarna RAXDEV s 6 AI robotki, skupno ekonomijo in tedensko ligo.",
+  "description": "Zgradi mesto robotkov, ki dela tudi, ko te ni.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

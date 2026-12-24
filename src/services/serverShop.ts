@@ -5,7 +5,7 @@
 import { RAXDEV_SHOP_ITEMS } from '../data/evolutionAndShop';
 
 export type BuyResult = 'bought' | 'owned' | 'insufficient' | 'unknown' | 'signin' | 'busy' | 'error';
-interface ShopApp { owned: (item: string) => boolean; buy: (item: string) => Promise<BuyResult>; onChange: (f: () => void) => void; refresh: () => Promise<boolean> }
+interface ShopApp { owned: (item: string) => boolean; buy: (item: string) => Promise<BuyResult>; onChange: (f: () => void) => void; refresh: () => Promise<boolean>; use?: (item: string) => Promise<BuyResult | 'spent'>; used?: (item: string) => void }
 
 function shop(): ShopApp | null {
   const s = (window as unknown as { RXShop?: { app?: (id: string) => ShopApp } }).RXShop;
@@ -25,4 +25,13 @@ export function watchOwned(cb: (ids: string[]) => void): void {
   s.onChange(pull);
   pull();
   void s.refresh();
+}
+
+/** Enkratni pospešek: strežnik odšteje RX, šele nato ga igra podeli. Ponovitev po napaki ne stane še enkrat. */
+export async function spendOnce(itemId: string, give: () => void): Promise<BuyResult | 'spent'> {
+  const s = shop();
+  if (!s?.use || !s.used) return 'error';
+  const r = await s.use(itemId);
+  if (r === 'spent') { give(); s.used(itemId); }
+  return r;
 }

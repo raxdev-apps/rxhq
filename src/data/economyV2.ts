@@ -4,14 +4,14 @@ import type { AgentId, AgentState, Lang } from '../types/bothq';
  * RXHQ 2.0 — Core Dual-Currency Constants, City Plots, Research Tree,
  * Delivery Fleet, Power Grid (OpEx), and Orbital Megaproject.
  *
- * Fixed conversion anchor: 1,000 mRX (mini RXcoin) = 1 RX (RXcoin), 10 RX = 1 💎 RAX Diamond.
+ * Fixed conversion anchor: 1,000 mRX (mini RXcoin) = 1 RX (RXcoin), 100 RX = 1 💎 RAX Diamond.
  * INTERNAL balancing anchor ONLY (NEVER mention EUR/euros in user-facing UI):
  * 1 RX = 0.01 EUR (1 euro cent) -> 100 RX = 1 EUR, 1,000 RX = 10 EUR.
  */
 
 export const ECONOMY_VERSION = 3;
 export const MRX_PER_RX = 1000;
-export const RX_PER_DIAMOND = 10;
+export const RX_PER_DIAMOND = 100;
 /** Internal balancing anchor only (1 RX = 1 euro cent -> 100 RX = 1 EUR). NEVER display EUR in UI. */
 export const INTERNAL_RX_PER_EUR = 100;
 export const FOUNDER_V1_BONUS_RX = 5;
@@ -32,24 +32,24 @@ export interface RxToDiamondPack {
 export const RX_TO_DIAMOND_PACKS: readonly RxToDiamondPack[] = [
   {
     id: 'diamond_1',
-    rxCost: 10,
+    rxCost: 100,
     diamonds: 1,
     bonusLabelSl: 'Osnovni tečaj',
     bonusLabelEn: 'Base rate',
   },
   {
     id: 'diamond_5',
-    rxCost: 45,
+    rxCost: 500,
     diamonds: 5,
-    bonusLabelSl: '-10 % RX',
-    bonusLabelEn: '-10% RX',
+    bonusLabelSl: 'Osnovni tečaj',
+    bonusLabelEn: 'Base rate',
   },
   {
     id: 'diamond_10',
-    rxCost: 85,
+    rxCost: 1000,
     diamonds: 10,
-    bonusLabelSl: '-15 % RX',
-    bonusLabelEn: '-15% RX',
+    bonusLabelSl: 'Osnovni tečaj',
+    bonusLabelEn: 'Base rate',
   },
 ];
 

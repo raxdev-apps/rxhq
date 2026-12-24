@@ -1,4 +1,4 @@
-/* 1 💎 za prvo prijavo z Googlom, enkrat na račun.
+/* Sporočilo o 10 💎 za prvo prijavo z Googlom. Diamante da strežnik sam, ko nastane nov račun; tu se samo enkrat pokaže obvestilo.
    Potrdilo je zapisano pri Google računu (user_metadata.rx_welcome_v1) in se pred izplačilom vedno prebere sveže s strežnika,
    zato druga naprava ali drug zavihek nagrade ne dobi še enkrat. Strežnik poleg tega omeji zaslužene 💎 na dan. */
 import { getSupabaseClient } from './supabase';
@@ -13,12 +13,8 @@ const read = (uid: string): Local | null => {
 const write = (uid: string, v: Local): boolean => {
   try { localStorage.setItem(keyOf(uid), JSON.stringify(v)); return true; } catch { return false; }
 };
-const wait = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
-/** RXHQ ima svoje stanje 💎, zato nagrado prišteje sam; drugje jo dobi skupna denarnica. */
-const payWallet = () => { getRaxdevBridge().addDelta({ raxDiamonds: 1 }); };
-
-async function claim(uid: string, say: () => void, pay: () => void): Promise<void> {
+async function claim(uid: string, say: () => void): Promise<void> {
   const bridge = getRaxdevBridge();
   let mine = read(uid);
   if (mine?.paid) return;
@@ -43,12 +39,8 @@ async function claim(uid: string, say: () => void, pay: () => void): Promise<voi
     write(uid, { n: flag, paid: true }); // nagrado je že dobil drugje
     return;
   }
-  // počakamo, da denarnica dobi stanje računa; če je današnja meja 💎 dosežena, poskusimo ob naslednjem obisku
-  for (let i = 0; i < 60 && !bridge.getWalletLimits(); i++) await wait(300);
-  const left = bridge.getWalletLimits()?.gemsLeftToday ?? 0;
-  if (left < 1 || bridge.getUser()?.id !== uid || read(uid)?.paid) return;
+  if (bridge.getUser()?.id !== uid || read(uid)?.paid) return;
   if (!write(uid, { n: flag, paid: true })) return;
-  pay();
   say();
 }
 
@@ -60,19 +52,19 @@ function toast(): void {
   const el = document.createElement('div');
   el.setAttribute('role', 'status');
   el.style.cssText = 'position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;width:max-content;padding:13px 20px;border-radius:20px;background:#15803d;color:#fff;font:700 15px/1.25 "Plus Jakarta Sans",system-ui,sans-serif;box-shadow:0 12px 34px #0007;max-width:calc(100vw - 32px);text-align:center';
-  el.textContent = en ? '+1 💎 for your first sign-in. Your progress is safe.' : '+1\u00a0💎 za prvo prijavo. Tvoj napredek je na varnem.';
+  el.textContent = en ? '+10 💎 for your first sign-in. Your progress is safe.' : '+10\u00a0💎 za prvo prijavo. Tvoj napredek je na varnem.';
   document.body.appendChild(el);
   window.setTimeout(() => el.remove(), 5200);
 }
 
 /** Zažene se enkrat na stran; nagrado preveri ob vsaki prijavi. */
-export function watchWelcomeGem(say: () => void = toast, pay: () => void = payWallet): void {
+export function watchWelcomeGem(say: () => void = toast): void {
   if (started || typeof window === 'undefined') return;
   started = true;
   getRaxdevBridge().subscribe((_s, user) => {
     if (!user || running || read(user.id)?.paid) return;
     running = true;
-    const job = () => claim(user.id, say, pay).catch(() => undefined);
+    const job = () => claim(user.id, say).catch(() => undefined);
     void (navigator.locks ? navigator.locks.request('raxdev-welcome', job) : job()).finally(() => {
       window.setTimeout(() => { running = false; }, 60_000);
     });

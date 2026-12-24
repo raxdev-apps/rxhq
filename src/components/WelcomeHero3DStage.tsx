@@ -327,11 +327,11 @@ function createBoardroomScreenTexture(isSl: boolean): THREE.CanvasTexture {
 
     const rows: Array<[string, string, number]> = [
       ['RXDEV1', '#22c55e', 0.96],
-      ['ARHITEKT', '#10b981', 0.89],
-      ['BANKIR', '#f59e0b', 0.93],
-      ['KREATIVC', '#f97316', 0.88],
-      ['ANALITIK', '#06b6d4', 0.91],
-      ['INŽENIR', '#8b5cf6', 0.95],
+      ['ARHITEKT RXDEV2', '#10b981', 0.89],
+      ['BANKIR RXDEV3', '#f59e0b', 0.93],
+      ['KREATIVC RXDEV4', '#f97316', 0.88],
+      ['ANALITIK RXDEV5', '#06b6d4', 0.91],
+      ['INŽENIR RXDEV6', '#8b5cf6', 0.95],
     ];
     rows.forEach(([label, hex, val], idx) => {
       const y = 178 + idx * 36;

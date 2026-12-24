@@ -467,9 +467,9 @@ export const RXDEV1_SECRET_CODES: Record<string, SecretCodeReward> = {
   },
   DIAMANT: {
     code: 'DIAMANT',
-    diamonds: 1,
-    replySl: 'Redka najdba! V trezor sem shranil +1 💎 RAX Diamant.',
-    replyEn: 'Rare find! Stored +1 💎 RAX Diamond in your vault.',
+    rx: 100,
+    replySl: 'Redka najdba! V trezor sem shranil +100 RX, kar je ravno dovolj za 1 💎.',
+    replyEn: 'Rare find! Stored +100 RX in your vault, exactly enough for 1 💎.',
   },
   POCKETOS: {
     code: 'POCKETOS',

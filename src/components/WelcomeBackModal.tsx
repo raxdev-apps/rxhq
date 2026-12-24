@@ -8,9 +8,8 @@ interface WelcomeBackModalProps {
   awaySeconds: number;
   vaultRx: number;
   vaultLp: number;
-  canUseTurbo: boolean;
+  material?: string;
   onClaimStandard: () => void;
-  onClaimTurbo: () => void;
   onClose: () => void;
 }
 
@@ -19,9 +18,8 @@ export const WelcomeBackModal: React.FC<WelcomeBackModalProps> = ({
   awaySeconds,
   vaultRx,
   vaultLp,
-  canUseTurbo,
+  material,
   onClaimStandard,
-  onClaimTurbo,
   onClose,
 }) => {
   const sl = lang === 'sl';
@@ -71,7 +69,7 @@ export const WelcomeBackModal: React.FC<WelcomeBackModalProps> = ({
           <div className="rounded-xl bg-black/40 border border-white/10 p-4 flex items-center justify-between gap-3">
             <div>
               <div className="text-[11px] text-neutral-400">
-                {sl ? 'Zbrani zaslužek' : 'Accrued Earnings'}
+                {sl ? 'V sefu Kovnice' : 'In the Mint vault'}
               </div>
               <div className="font-mono tabular-nums text-2xl font-bold text-[#4ADE80] mt-0.5">
                 +{formatCompact(vaultRx, 1)} mRX
@@ -89,34 +87,20 @@ export const WelcomeBackModal: React.FC<WelcomeBackModalProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={onClaimStandard}
-              className="min-h-[44px] px-4 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 text-xs font-semibold text-[#FAF9F5] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>{sl ? 'Prevzemi 1×' : 'Claim 1×'}</span>
-            </button>
+          {material && (
+            <p className="text-sm text-neutral-200 leading-relaxed">
+              {sl ? 'Mali robotki so naredili: ' : 'Your mini robots made: '}
+              {material}
+            </p>
+          )}
 
-            <button
-              type="button"
-              onClick={onClaimTurbo}
-              disabled={!canUseTurbo}
-              className={`min-h-[44px] px-4 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                canUseTurbo
-                  ? 'bg-[#22C55E] hover:bg-[#16A34A] text-black cursor-pointer shadow-lg shadow-emerald-500/20'
-                  : 'bg-white/5 text-neutral-500 border border-white/8 cursor-not-allowed'
-              }`}
-            >
-              <Zap className="w-4 h-4 shrink-0" />
-              <span>
-                {sl
-                  ? `2× Turbo (+${formatCompact(vaultRx * 2, 1)} mRX)`
-                  : `2× Turbo (+${formatCompact(vaultRx * 2, 1)} mRX)`}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClaimStandard}
+            className="w-full min-h-[52px] px-4 rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-black text-base font-bold transition-colors cursor-pointer"
+          >
+            {sl ? 'Poberi mRX' : 'Collect mRX'}
+          </button>
         </div>
       </div>
     </div>

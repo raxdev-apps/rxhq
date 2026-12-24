@@ -13,3 +13,4 @@ public/assets/aistudio/
 public/exports/
 *.zip
 *pass*
+dist-artifact/

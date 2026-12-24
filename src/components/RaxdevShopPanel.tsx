@@ -145,8 +145,8 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
                 </h3>
                 <p className="text-[11px] text-stone-300">
                   {lang === 'sl'
-                    ? '7. dan prinese +3 RX in redek +1 💎!'
-                    : 'Day 7 awards +3 RX and a rare +1 💎!'}
+                    ? '7 dni zapored prinese skupaj 300.000 mRX.'
+                    : '7 days in a row bring 300,000 mRX in total.'}
                 </p>
               </div>
             </div>
@@ -203,7 +203,7 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
                     ) : r.rx > 0 ? (
                       <span className="text-amber-200 font-bold">+{r.rx} RX</span>
                     ) : (
-                      `${formatCompact(r.mRx, 0)}m`
+                      r.mRx.toLocaleString(lang === 'sl' ? 'sl-SI' : 'en-US')
                     )}
                   </div>
                 </div>
@@ -218,7 +218,7 @@ export const RaxdevShopPanel: React.FC<RaxdevShopPanelProps> = ({
         <div className="rxhq-obsidian-card rounded-xl border-amber-400/50 px-4 py-2.5 flex items-center justify-between text-xs shadow-[0_0_18px_rgba(251,191,36,0.14)]">
           <span className="font-bold text-amber-200 inline-flex items-center gap-1.5">
             <Zap className="w-4 h-4 text-amber-300" />
-            {lang === 'sl' ? 'Aktiven Trgovinski ×2 RX Booster' : 'Active Shop ×2 RX Booster'}
+            {lang === 'sl' ? 'Aktiven pospešek materiala' : 'Active Shop ×2 RX Booster'}
           </span>
           <span className="font-mono font-bold text-amber-300">
             {formatDuration(boosterSecLeft)}

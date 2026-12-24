@@ -193,7 +193,7 @@ export function createInitialPlayer(): PlayerState {
   return {
     coins: 120, // mRX working balance
     rxCoins: 0, // scarce ecosystem RX
-    gems: 2,
+    gems: 0,
     leaguePoints: 25,
     xp: 20,
     level: 1,

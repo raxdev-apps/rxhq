@@ -10,7 +10,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { AGENT_ORDER, formatCompact, formatRate } from '../data/agents';
+import { AGENT_ORDER, formatCompact } from '../data/agents';
 import type { AgentId, AgentState, Lang } from '../types/bothq';
 
 interface MeetingRoomBriefCardProps {
@@ -55,7 +55,7 @@ export const MeetingRoomBriefCard: React.FC<MeetingRoomBriefCardProps> = ({
   }, null);
 
   const nextLocked = lockedAgents[0] ?? null;
-  const bonusRxPreview = Math.max(150, Math.round(rxPerSec * 45));
+  const bonusRxPreview = 10_000;
 
   const nameOf = (id: AgentId) => agentLabels?.[id] ?? id.toUpperCase();
 
@@ -138,8 +138,8 @@ export const MeetingRoomBriefCard: React.FC<MeetingRoomBriefCardProps> = ({
             <div className="text-sm font-bold text-amber-300">{formatCompact(totalTasks, 0)}</div>
           </div>
           <div className="rounded-lg bg-black/40 border border-white/8 py-2 px-1.5">
-            <div className="text-[10px] text-neutral-400">RX/s</div>
-            <div className="text-sm font-bold text-emerald-400">{formatRate(rxPerSec)}</div>
+            <div className="text-[10px] text-neutral-400">mRX/h</div>
+            <div className="text-sm font-bold text-emerald-400">{Math.round(rxPerSec * 3600).toLocaleString(lang === 'sl' ? 'sl-SI' : 'en-US')}</div>
           </div>
         </div>
       </div>

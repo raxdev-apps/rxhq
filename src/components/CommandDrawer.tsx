@@ -562,7 +562,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
           className="relative px-2.5 sm:px-5 bg-[#120F0C] border-b border-[#D6A85A]/18 flex items-center gap-0.5 sm:gap-1 overflow-x-auto no-scrollbar shrink-0"
           aria-label={lang === 'sl' ? 'Zavihki poveljniškega okna' : 'Command drawer tabs'}
         >
-          {quickTabs.map((item) => {
+          {quickTabs.filter((item) => item.id !== 'office' && item.id !== 'market' && item.id !== 'expansion').map((item) => {
             const active = tab === item.id;
             return (
               <button
@@ -989,7 +989,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                           </div>
                           <div className="text-right font-mono tabular-nums text-xs shrink-0 bg-[#110E0B]/80 border border-[#D6A85A]/22 rounded-lg px-2.5 py-1.5">
                             <div className="text-emerald-400 font-bold">
-                              +{item.rewardRx} RX
+                              +{item.rewardRx} mRX
                             </div>
                             <div className="text-violet-300 text-[11px]">
                               +{item.rewardLp} RXP
@@ -1082,7 +1082,7 @@ export const CommandDrawer: React.FC<CommandDrawerProps> = ({
                             {lang === 'sl' ? ms.titleSl : ms.titleEn}
                           </div>
                           <div className="mt-1 font-mono text-[11px] text-stone-300">
-                            +{formatCompact(ms.rx, 0)} mRX{ms.scarceRx ? ` · +${ms.scarceRx} RX` : ''}{ms.diamonds > 0 ? ` · +${ms.diamonds} 💎` : ''}
+                            {ms.rx ? `+${formatCompact(ms.rx, 0)} mRX` : ''}{ms.scarceRx ? ` · +${ms.scarceRx} RX` : ''}{ms.diamonds > 0 ? `+${ms.diamonds} 💎` : ''}
                           </div>
                         </div>
                         {claimed ? (

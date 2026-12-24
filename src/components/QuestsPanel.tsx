@@ -75,7 +75,7 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
           <span className="block text-sm font-bold text-[#FAF9F5]">{lang === 'sl' ? 'Poročilo robotkov' : 'Your robots’ report'}</span>
           <span className="block text-xs text-neutral-300">{lang === 'sl' ? 'Dnevni mRX za aktivnost v vseh RAXDEV igrah' : 'Daily mRX for being active in every RAXDEV game'}</span>
         </span>
-        <span className="text-sm font-bold text-emerald-400 whitespace-nowrap">{lang === 'sl' ? 'do 8.900 mRX' : 'up to 8,900 mRX'}</span>
+        <span className="text-sm font-bold text-emerald-400 whitespace-nowrap">{lang === 'sl' ? '2 uri = 220.000 mRX' : '2 hours = 220,000 mRX'}</span>
       </button>
 
       {/* Top Segmented Filter Switcher */}
@@ -179,12 +179,7 @@ export const QuestsPanel: React.FC<QuestsPanelProps> = ({
                   <span className="text-emerald-400 font-bold">
                     +{formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} mRX
                   </span>
-                  <span aria-hidden="true" className="text-stone-600">
-                    ·
-                  </span>
-                  <span className="text-amber-300 font-bold">
-                    +{DAILY_MASTER_BONUS.scarceRx ?? 0} RX
-                  </span>
+                  
                   <span aria-hidden="true" className="text-stone-600">
                     ·
                   </span>

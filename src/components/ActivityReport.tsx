@@ -109,8 +109,8 @@ export const ActivityReport: React.FC<Props> = ({ lang, signedIn, canPopUp, onRe
                   ))}
                 </ul>
                 <p className="mt-2 text-neutral-400">
-                  {next ? (sl ? `Do naslednje nagrade še ${next[0] - min} min. ` : `${next[0] - min} min to the next reward. `) : ''}
-                  {sl ? `Vsaka dodatna igra (vsaj 5 min) prinese še ${ACTIVITY_APP_BONUS} mRX, največ tri na dan.` : `Each extra game (5 min or more) adds ${ACTIVITY_APP_BONUS} mRX, up to three a day.`}
+                  {!next ? (sl ? 'Vsaka naslednja ura, v kateri v igri napreduješ, prinese še 50.000 mRX. ' : 'Every further hour in which you make progress adds 50,000 mRX. ') : ''}{next ? (sl ? `Do naslednje nagrade še ${next[0] - min} min. ` : `${next[0] - min} min to the next reward. `) : ''}
+                  {sl ? `Vsaka dodatna igra (vsaj 5 min) prinese še ${ACTIVITY_APP_BONUS.toLocaleString('sl-SI')} mRX, največ tri na dan.` : `Each extra game (5 min or more) adds ${ACTIVITY_APP_BONUS} mRX, up to three a day.`}
                 </p>
               </div>
 

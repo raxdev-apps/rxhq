@@ -163,21 +163,21 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
     {
       id: 'production',
       image: bannerProductionImg,
-      eyebrow: isSl ? 'Proizvodnja & Trg' : 'Production & Market',
-      title: isSl ? 'AI čipi, skladišče in B2B naročila' : 'AI Chips, Warehouse & B2B Orders',
+      eyebrow: isSl ? 'Vas za pisarnami' : 'The village',
+      title: isSl ? 'Šest postaj, šest materialov' : 'Six stations, six materials',
       desc: isSl
-        ? 'Izdeluj izdelke na štirih linijah, lovi ugodne tržne cene in pošiljaj pogodbe z visokim donosom.'
-        : 'Craft goods across four lines, ride live market pricing, and dispatch high-payout B2B shipments.',
+        ? 'Mali robotki žagajo les, žgejo opeko, topijo zlato in jeklo. Vsaka postaja raste brez konca.'
+        : 'Mini robots cut wood, fire bricks, and melt gold and steel. Every station grows without end.',
       icon: <Factory className="w-4 h-4 text-emerald-300" />,
     },
     {
       id: 'wings',
       image: wingSkyDeckImg,
-      eyebrow: isSl ? '3D Krila & Faze' : '3D Wings & Phases',
-      title: isSl ? 'R&D krilo, terminal in Sky-Deck' : 'R&D Wing, Cargo Terminal & Sky-Deck',
+      eyebrow: isSl ? 'Kovnica RX' : 'RX Mint',
+      title: isSl ? 'Iz materiala nastanejo mRX' : 'Materials become mRX',
       desc: isSl
-        ? 'Razširi stavbo v vse smeri z vidnimi 3D nadgradnjami, izstrelitvijo tovorne ladje in Prestige sistemom.'
-        : 'Expand your 3D headquarters with visible wings, cargo shuttle launches, and permanent Prestige tiers.',
+        ? 'Nadgradi Kovnico z vsemi barvami in vsako uro naredi več mRX. 1.000 mRX zamenjaš za 1 RX.'
+        : 'Upgrade the Mint with every colour to make more mRX per hour. 1,000 mRX becomes 1 RX.',
       icon: <Layers className="w-4 h-4 text-[#E6BE73]" />,
     },
     {
@@ -866,13 +866,13 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
                 </h2>
                 <p className="mt-3 text-sm sm:text-base text-stone-300 leading-relaxed max-w-2xl">
                   {isSl
-                    ? 'Tvoji mRX & RX kovanci (1.000 mRX = 1 RX), energija za 1,5× Turbo, diamanti in napredek kampusa se samodejno sinhronizirajo s Pocket OS in tvojim RAXDEV računom. Na to predstavitveno stran se lahko kadarkoli vrneš s klikom na logotip RXHQ.'
-                    : 'Your mRX & RX Coins (1,000 mRX = 1 RX), 1.5× Turbo energy, diamonds, and campus progress sync seamlessly with Pocket OS and your RAXDEV account. Return to this showcase anytime by clicking the RXHQ wordmark.'}
+                    ? 'Tvoji mRX & RX kovanci (1.000 mRX = 1 RX), diamanti, vas in pisarne se ob prijavi z Google shranijo v tvoj RAXDEV račun. Na to predstavitveno stran se lahko kadarkoli vrneš s klikom na logotip RXHQ.'
+                    : 'Your mRX & RX Coins (1,000 mRX = 1 RX), diamonds, village and offices are saved to your RAXDEV account when you sign in with Google. Return to this showcase anytime by clicking the RXHQ wordmark.'}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums text-stone-400">
                   <span>{isSl ? 'mRX → RX kovanci' : 'mRX → RX Coins'}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{isSl ? 'Energija (1,5× Turbo)' : 'Energy (1.5× Turbo)'}</span>
+                  <span>{isSl ? 'Energija (2× Turbo)' : 'Energy (2× Turbo)'}</span>
                   <span aria-hidden="true">·</span>
                   <span>{isSl ? 'RXDEV1 Vodnik v živo' : 'Live RXDEV1 Guide'}</span>
                   <span aria-hidden="true">·</span>

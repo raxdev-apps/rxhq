@@ -570,8 +570,8 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                           ? `${authUser.email || 'Povezan račun'} · ${bridgeState.streakDays}-dnevni niz · Oblak aktiven`
                           : `${authUser.email || 'Connected'} · ${bridgeState.streakDays}-day streak · Cloud synced`
                         : sl
-                          ? '+1 💎 za prvo prijavo. RX, 💎 in napredek na vseh napravah.'
-                          : '+1 💎 for your first sign-in. RX, 💎 & progress on all devices.'}
+                          ? '+10 💎 za prvo prijavo. RX, 💎 in napredek na vseh napravah.'
+                          : '+10 💎 for your first sign-in. RX, 💎 & progress on all devices.'}
                     </div>
                   </div>
                 </div>

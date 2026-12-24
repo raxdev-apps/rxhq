@@ -7,18 +7,18 @@ interface EconomyGuideApi {
 
 const RXHQ_LINES = {
   sl: [
-    'mRX ustvarjajo robotki, proizvodnja in dostave, tudi ko te ni.',
-    'Z mRX odklepaš robotke in gradiš pisarne.',
-    'V RX Menjalnici (klik na RX zgoraj) mRX pretvoriš v RX in RX v 💎.',
-    '1 💎 skrajša gradnjo za 15 minut, v Trgovini pa so še posebni videzi in bonusi.',
-    'VIP dron pride le nekajkrat na dan. Diamant prinese po ogledanem oglasu.',
+    'Kovnica dela mRX, tudi ko te ni. Sef drži 8 ur.',
+    'Z mRX nadgrajuješ pisarne, vas pa gradiš s kockami.',
+    'V RX Menjalnici 1.000 mRX zamenjaš za 1 RX in 100 RX za 1 💎.',
+    'Na ravni 100 lahko začneš Novo mesto: 300 💎, zlat robotek in 5 % več mRX za vedno.',
+    'Zlati zaboj in VIP dron prineseta material in energijo.',
   ],
   en: [
-    'Robots, production and deliveries earn mRX, even while you are away.',
-    'Spend mRX to unlock robots and build offices.',
-    'In the RX Exchange (tap RX at the top) turn mRX into RX and RX into 💎.',
-    '1 💎 cuts a build by 15 minutes; the Shop has special looks and boosts.',
-    'The VIP drone comes only a few times a day. It brings a diamond after you watch an ad.',
+    'The Mint makes mRX even while you are away. The vault holds 8 hours.',
+    'Upgrade offices with mRX and build the village with cubes.',
+    'In the RX Exchange 1,000 mRX becomes 1 RX and 100 RX becomes 1 💎.',
+    'At level 100 you can start a New city: 300 💎, a golden robot and 5% more mRX forever.',
+    'The golden crate and VIP drone bring materials and energy.',
   ],
 };
 

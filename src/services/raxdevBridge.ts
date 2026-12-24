@@ -129,7 +129,8 @@ export interface RaxdevBridgeApi {
   };
   purchaseShopItem: (
     itemId: string,
-    walletOverride?: { rxCoins?: number; raxDiamonds?: number }
+    walletOverride?: { rxCoins?: number; raxDiamonds?: number },
+    paid?: boolean
   ) => {
     ok: boolean;
     reason?: 'not_found' | 'already_owned' | 'insufficient_funds';
@@ -972,7 +973,9 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
 
   public purchaseShopItem(
     itemId: string,
-    walletOverride?: { rxCoins?: number; raxDiamonds?: number }
+    walletOverride?: { rxCoins?: number; raxDiamonds?: number },
+    /** plačal je že strežnik (rx_spend): samo podeli */
+    paid = false
   ): {
     ok: boolean;
     reason?: 'not_found' | 'already_owned' | 'insufficient_funds';
@@ -990,16 +993,18 @@ class RaxdevBridgeController implements RaxdevBridgeApi {
     const availRx = walletOverride?.rxCoins ?? this.state.rxCoins;
     const availDiamonds = walletOverride?.raxDiamonds ?? this.state.raxDiamonds;
 
-    if (item.currency === 'rx' && availRx < item.price) {
+    if (!paid && item.currency === 'rx' && availRx < item.price) {
       return { ok: false, reason: 'insufficient_funds', item, state: this.state };
     }
-    if (item.currency === 'diamonds' && availDiamonds < item.price) {
+    if (!paid && item.currency === 'diamonds' && availDiamonds < item.price) {
       return { ok: false, reason: 'insufficient_funds', item, state: this.state };
     }
 
     let spentRx = 0;
     let spentDiamonds = 0;
-    if (item.currency === 'rx') {
+    if (paid) {
+      // stanje je že popravila denarnica
+    } else if (item.currency === 'rx') {
       spentRx = item.price;
       this.state.rxCoins = Math.max(0, availRx - item.price);
     } else {

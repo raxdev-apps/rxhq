@@ -25,6 +25,9 @@ import {
 } from 'lucide-react';
 import { AGENT_CONFIGS, AGENT_ORDER, formatCompact, getOverclockTier } from '../data/agents';
 import { soundEngine } from '../services/sound';
+import { Zlepek } from '../vas/zlepek';
+import { Igra3D, pozlati, VRSTNI_RED, type Izbor } from '../vas/Vas3D';
+import type { Stanje as StanjeVasi } from '../vas/pravila';
 import { getSavedEcoMode, saveEcoMode } from '../utils/ecoMode';
 import type { AgentId, AgentState, GoldenCrate, Lang } from '../types/bothq';
 import { MeetingRoomBriefCard } from './MeetingRoomBriefCard';
@@ -118,6 +121,8 @@ interface RxHqOffice3DProps {
   onSelectAgent: (id: AgentId | null) => void;
   onTapAgent: (id: AgentId) => void;
   onCollectCrate: (crateId: string) => void;
+  /** RXHQ vas za pisarnami: stanje, povezava s prizorom in klik na postajo ali Kovnico. */
+  vas?: { stanje: () => StanjeVasi; pripni: (igra: Igra3D | null) => void; klik: (izbor: Izbor) => void };
 }
 
 interface OfficeLayoutSpec {
@@ -255,6 +260,13 @@ const BOARDROOM_SEATS: Record<AgentId, { x: number; z: number; yaw: number }> = 
   closer: { x: BOARDROOM_CENTER_X + 1.78, z: 1.85, yaw: -Math.PI * 0.58 },
 };
 
+const QUALITY_KEY = 'rxhq_kakovost_v1';
+function loadQualityStep(): number {
+  try { return Math.max(0, Math.min(2, Math.floor(Number(localStorage.getItem(QUALITY_KEY)) || 0))); } catch { return 0; }
+}
+function saveQualityStep(step: number): void {
+  try { localStorage.setItem(QUALITY_KEY, String(step)); } catch { /* brez shrambe */ }
+}
 const LABELS_STORAGE_KEY = 'raxdev_bothq_show_robot_labels_v1';
 
 interface OfficeRuntime {
@@ -311,7 +323,7 @@ interface FloatingPopupItem {
   el: HTMLDivElement;
 }
 
-function createHoneyOakFloorTexture(): THREE.CanvasTexture {
+export function createHoneyOakFloorTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 512;
@@ -838,7 +850,10 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   onSelectAgent,
   onTapAgent,
   onCollectCrate,
+  vas,
 }) => {
+  const vasRef = useRef(vas);
+  vasRef.current = vas;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const popupsLayerRef = useRef<HTMLDivElement | null>(null);
   const labelRefs = useRef<Record<AgentId, HTMLButtonElement | null>>({
@@ -982,6 +997,22 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   }, []);
 
   // Non-destructive 1-click preview toggle so users with all 6 offices already unlocked can test dark locked offices + couch sleeping anytime!
+  // Nastavitve iz menija Več (svetloba, varčna slika) in dnevni sestanek
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent).detail as { atmos?: AtmosphereMode; eco?: boolean; sestanek?: boolean };
+      if (d.atmos) {
+        setAtmosphereMode(d.atmos);
+        try { localStorage.setItem('rxhq_atmosphere_mode', d.atmos); } catch { /* brez shrambe */ }
+      }
+      if (typeof d.eco === 'boolean') { setEcoMode(d.eco); saveEcoMode(d.eco); }
+      if (d.sestanek) { setShowMeetingCard(true); focusMeetingRoomFnRef.current?.(); }
+      if (d.sestanek === false) { setShowMeetingCard(false); setManualMeetingActive(false); }
+    };
+    window.addEventListener('rxhq:3d', on);
+    return () => window.removeEventListener('rxhq:3d', on);
+  }, []);
+
   const [previewLockedDemo, setPreviewLockedDemo] = useState(false);
   const [demoWokenIds, setDemoWokenIds] = useState<Partial<Record<AgentId, boolean>>>({});
   const previewLockedDemoRef = useRef(false);
@@ -1022,16 +1053,18 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     const initialEco = ecoModeRef.current;
     const started = startRenderer({
-      antialias: !initialEco,
+      antialias: true,
       alpha: false,
       powerPreference: initialEco ? 'low-power' : 'high-performance',
     });
     if (!started) return;
     const { renderer, isSoftwareGl } = started;
+    // Kakovost: začnemo ostro (do 2 pike na zaslonsko točko) in jo znižamo samo, če naprava res ne dohaja.
+    let kakovost = loadQualityStep();
+    const pikeNaTocko = (eco: boolean) =>
+      isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, eco ? 1.5 : [2, 1.6, 1.3][kakovost]);
     const applyEcoSettings = (enabled: boolean) => {
-      const targetRatio =
-        isSoftwareGl || enabled ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
-      renderer.setPixelRatio(targetRatio);
+      renderer.setPixelRatio(pikeNaTocko(enabled));
       renderer.shadowMap.enabled = !isSoftwareGl && !enabled;
       renderer.shadowMap.needsUpdate = true;
       const w = Math.max(1, container.clientWidth);
@@ -1039,9 +1072,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       renderer.setSize(w, h);
     };
     applyEcoModeFnRef.current = applyEcoSettings;
-    renderer.setPixelRatio(
-      isSoftwareGl || initialEco ? 1 : Math.min(window.devicePixelRatio || 1, 1.75)
-    );
+    renderer.setPixelRatio(pikeNaTocko(initialEco));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.14;
@@ -1073,10 +1104,25 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     controls.enablePan = true;
     controls.screenSpacePanning = false;
     controls.minDistance = 7.2;
-    controls.maxDistance = 112.0;
+    controls.maxDistance = vas ? 95 : 48;
     controls.minPolarAngle = 0.34;
     controls.maxPolarAngle = 1.24;
     controls.target.copy(defaultTarget);
+    if (import.meta.env.VITE_RX_THEME_TEST) {
+      // samo zasebni preizkus: posnetki za predstavitveno stran in škatlo
+      (window as unknown as { __foto?: unknown }).__foto = {
+        scene, camera, THREE, pozlati, robot: (id: AgentId, f = 0) => createRxVoxelRobot(id, geomCache, f, { disableBuiltInDesk: true, innerCoreMode: 'ivory' }),
+        slika: (w: number, h: number, p: number[], t: number[], fov = 42, q = 0.95) => {
+          const s0 = renderer.getSize(new THREE.Vector2()), r0 = renderer.getPixelRatio();
+          const c = new THREE.PerspectiveCamera(fov, w / h, 0.5, 260);
+          c.position.set(p[0], p[1], p[2]); c.lookAt(t[0], t[1], t[2]); c.updateMatrixWorld();
+          renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.shadowMap.needsUpdate = true; renderer.render(scene, c);
+          const u = renderer.domElement.toDataURL('image/webp', q);
+          renderer.setPixelRatio(r0); renderer.setSize(s0.x, s0.y, false);
+          return u;
+        },
+      };
+    }
     controls.update();
 
     let cameraLerpActive = false;
@@ -1103,6 +1149,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     };
 
     focusMeetingRoomFnRef.current = () => {
+      igraVasi?.ustavi();
       goalTarget.set(BOARDROOM_CENTER_X, 0.8, 0.1);
       goalCamPos.set(BOARDROOM_CENTER_X + 2.6, 10.4, 11.4);
       cameraLerpActive = true;
@@ -2019,6 +2066,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     // 1E. RXHQ 2.0 — REALISTIC 3D RAXDEV TECH CITY SURROUNDINGS & 4 EXTERIOR CITY PLOTS
     const techCity = buildTechCitySurroundings(renderer.capabilities.getMaxAnisotropy());
     scene.add(techCity.root);
+    const igraVasi = vasRef.current
+      ? new Igra3D({ scene, camera, renderer, controls, techCity: techCity.root, hq: hqGroup }, vasRef.current.stanje, () => langRef.current)
+      : null;
+    if (igraVasi) {
+      controls.addEventListener('start', () => igraVasi.ustavi());
+      igraVasi.poglej('vas', null, true);
+      vasRef.current?.pripni(igraVasi);
+    }
 
     // Glass & Charcoal Office Partitions
     const dividerWallGeom = trackG(new THREE.BoxGeometry(0.08, 1.75, 5.15));
@@ -2548,9 +2603,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       hex: string;
       mode: 'radar' | 'studio' | 'deals';
     }> = [
-      { id: 'scout', x: OFFICE_LAYOUTS.scout.officeCenterX - 1.85, title: 'RXDEV1 · RADAR FEED', hex: '#22c55e', mode: 'radar' },
-      { id: 'creator', x: OFFICE_LAYOUTS.creator.officeCenterX - 1.85, title: 'INŽENIR · FLOW LAB', hex: '#ef4444', mode: 'studio' },
-      { id: 'closer', x: OFFICE_LAYOUTS.closer.officeCenterX - 1.85, title: 'KREATIVC · STUDIO', hex: '#8b5cf6', mode: 'deals' },
+      { id: 'scout', x: OFFICE_LAYOUTS.scout.officeCenterX - 1.85, title: 'MOJSTER · RXDEV1', hex: '#22c55e', mode: 'radar' },
+      { id: 'creator', x: OFFICE_LAYOUTS.creator.officeCenterX - 1.85, title: 'INŽENIR · RXDEV6', hex: '#ef4444', mode: 'studio' },
+      { id: 'closer', x: OFFICE_LAYOUTS.closer.officeCenterX - 1.85, title: 'KREATIVC · RXDEV4', hex: '#8b5cf6', mode: 'deals' },
     ];
     wallBoardConfigs.forEach((wb) => {
       const bScale = 0.74;
@@ -3075,6 +3130,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       rig.root.rotation.y = initialAgent.unlocked ? spec.deskYaw : couchYaw;
       rig.root.visible = true;
       rig.hitProxy.userData.robotId = id;
+      if (vasRef.current && VRSTNI_RED.indexOf(id) < vasRef.current.stanje().mesta.length) pozlati(rig.bodyInstanced.material as THREE.MeshStandardMaterial);
       hqGroup.add(rig.root);
       hitTargets.push(rig.hitProxy);
 
@@ -3476,6 +3532,10 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      if (igraVasi && igraVasi.pogledZdaj === 'vas') {
+        vasRef.current?.klik(igraVasi.zadetek(pointerNdc.x, pointerNdc.y));
+        return;
+      }
       raycaster.setFromCamera(pointerNdc, camera);
 
       const hits = raycaster.intersectObjects(hitTargets, false);
@@ -3638,6 +3698,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           camera.aspect = nw / nh;
           camera.updateProjectionMatrix();
           renderer.setSize(nw, nh);
+          renderer.render(scene, camera); // brez praznega bliska, ko telefon skrije naslovno vrstico
         }
       }
     });
@@ -3657,6 +3718,29 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     let pendingFence: WebGLSync | null = null;
 
     let lastRenderAt = 0;
+    const startedAt = performance.now();
+    let meraMs = 0;
+    let meraN = 0;
+    let pocasnih = 0;
+    let slicicaN = 0;
+    let lahki = false;
+    const lahke = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+    const robotskeMreze: Array<[THREE.InstancedMesh, THREE.BufferGeometry, THREE.BufferGeometry]> = [];
+    if (igraVasi) {
+      hqGroup.traverse((o) => {
+        const q = o as THREE.InstancedMesh;
+        if (!q.isInstancedMesh || q.count < 20 || (q.geometry.attributes.position?.count ?? 0) < 200) return;
+        let l = lahke.get(q.geometry);
+        if (!l) {
+          q.geometry.computeBoundingBox();
+          const box = q.geometry.boundingBox!, v = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+          l = trackG(new THREE.BoxGeometry(v.x, v.y, v.z).translate(c.x, c.y, c.z));
+          lahke.set(q.geometry, l);
+        }
+        robotskeMreze.push([q, q.geometry, l]);
+      });
+    }
+    const zlepek = igraVasi ? new Zlepek(hqGroup, new Set(hitTargets)) : null;
 
     const animateFrame = (now: number) => {
       if (disposed) return;
@@ -3672,6 +3756,24 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       if (ecoModeRef.current && !isSoftwareGl && now - lastRenderAt < 31) {
         rafId = window.requestAnimationFrame(animateFrame);
         return;
+      }
+      if (!ecoModeRef.current && !isSoftwareGl && lastRenderAt) {
+        // Povprečje 120 sličic; po zagonu počakamo, da se naložijo prevajalniki in teksture.
+        const ms = now - lastRenderAt;
+        if (ms < 250 && now - startedAt > 6000) {
+          meraMs += ms;
+          if (++meraN >= 120) {
+            const avg = meraMs / meraN;
+            meraMs = meraN = 0;
+            pocasnih = avg > 24 ? pocasnih + 1 : 0;
+            if (pocasnih >= 2 && kakovost < 2) {
+              kakovost += 1;
+              pocasnih = 0;
+              saveQualityStep(kakovost);
+              applyEcoSettings(false);
+            }
+          }
+        }
       }
       lastRenderAt = now;
 
@@ -3723,7 +3825,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
       const atmosLerp = 1 - Math.exp(-3.2 * dt);
       const targetBgHex =
-        resolvedAtmos === 'sunset' ? 0x160d14 : resolvedAtmos === 'night' ? 0x03060d : 0x070a0f;
+        igraVasi
+          ? resolvedAtmos === 'sunset' ? 0xb16042 : resolvedAtmos === 'night' ? 0x030712 : igraVasi.nebo.getHex(THREE.LinearSRGBColorSpace)
+          : resolvedAtmos === 'sunset' ? 0x160d14 : resolvedAtmos === 'night' ? 0x03060d : 0x070a0f;
       const targetSunHex =
         resolvedAtmos === 'sunset' ? 0xff9b5e : resolvedAtmos === 'night' ? 0x60a5fa : 0xfff3de;
       const targetHemiSkyHex =
@@ -4442,6 +4546,22 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         p.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${(1 + prog * 0.12).toFixed(2)})`;
       }
 
+      if (zlepek && hqGroup.visible) {
+        zlepek.korak(dt);
+        // od daleč zaobljeni robovi kock niso vidni, zato robotke rišemo z devetkrat lažjimi kockami
+        const razdalja = camera.position.distanceTo(controls.target);
+        if (lahki ? razdalja < 24 : razdalja > 28) {
+          lahki = !lahki;
+          robotskeMreze.forEach(([q, polna, lahka]) => { q.geometry = lahki ? lahka : polna; });
+        }
+      }
+      if (igraVasi) {
+        igraVasi.slicica(dt, sunLight.intensity / 1.42);
+        // senca pisarn se riše samo, ko so pisarne v kadru, in ne pri vsaki sličici
+        sunLight.shadow.autoUpdate = false;
+        slicicaN += 1;
+        if (hqGroup.visible && slicicaN % (kakovost ? 8 : 3) === 0) sunLight.shadow.needsUpdate = true;
+      }
       renderer.render(scene, camera);
 
       if (isSoftwareGl && isWebGL2 && glCtx) {
@@ -4462,6 +4582,10 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     return () => {
       disposed = true;
+      vasRef.current?.pripni(null);
+      igraVasi?.dispose();
+      zlepek?.dispose();
+      robotskeMreze.forEach(([q, polna]) => { q.geometry = polna; });
       applyEcoModeFnRef.current = null;
       unsubscribeStudioAppearances();
       window.cancelAnimationFrame(rafId);
@@ -4714,6 +4838,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         </button>
 
         <button
+          hidden={Boolean(vas)}
           ref={crateBadgeRef}
           type="button"
           onClick={() => {
@@ -4757,7 +4882,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       )}
 
       {/* Bottom-right Compact Controls (or discrete Exit Cinema button in Cinema Mode) */}
-      {cinemaMode ? (
+      {vas ? null : cinemaMode ? (
         <div className="fixed bottom-4 right-4 z-30 flex items-center gap-1.5">
           <button
             type="button"
