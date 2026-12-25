@@ -1,5 +1,5 @@
 /* Vmesnik vasi: denar in material zgoraj, naslednji cilj in pet gumbov spodaj, napisi nad hiškami ter vsa okna v istem slogu. */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as G from './pravila';
 import { vas } from './stanje';
 import type { Igra3D, Izbor, Pogled } from './Vas3D';
@@ -28,6 +28,7 @@ import kov3 from '../assets/kovnice/k3.webp';
 import kov4 from '../assets/kovnice/k4.webp';
 import kov5 from '../assets/kovnice/k5.webp';
 import kov6 from '../assets/kovnice/k6.webp';
+import { korakNaprej, pot } from './pot';
 import './vas.css';
 
 const KOV_SLIKA = [kov1, kov2, kov3, kov4, kov5, kov6];
@@ -133,8 +134,19 @@ export const VasUI: React.FC<Props> = (p) => {
     if (c.kam === 'mesto') nastavi('vas', { v: 'mesto', i: 0 }); else if (c.kam === 'pis') nastavi('pisarne', { v: 'pis', i: c.i }); else nastavi('vas', { v: c.kam as 'post' | 'kov', i: c.i });
   };
   const zapri = useCallback(() => nastavi(pogled, null), [nastavi, pogled]);
-  useEffect(() => { setPotrdi(false); setZav(zavB.current ? 'b' : 'a'); zavB.current = false; }, [okno]);
-  useEffect(() => { if (!okno) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') zapri(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [okno, zapri]);
+  // korak nazaj: okno, zavihek in mesto drsenja, kjer je igralec bil
+  const telo = useRef<HTMLDivElement | null>(null), zad = useRef<{ p: Pogled; o: Okno }>({ p: pogled, o: null }), vrni = useRef<{ zav: string; y: number } | null>(null), yR = useRef(0);
+  const nazaj = useCallback(() => { const k = pot.l.pop(); if (!k) { nastavi(pogled, null); return; } vrni.current = { zav: k.zav, y: k.y }; nastavi(k.p, k.o); }, [nastavi, pogled]);
+  /** Spodnji zavihki začnejo novo pot. */
+  const koren = (q: Pogled, o: Okno) => { pot.l = []; zad.current = { p: q, o: null }; nastavi(q, o); };
+  useLayoutEffect(() => {
+    const v0 = vrni.current, pr = zad.current; vrni.current = null;
+    if (!okno) { if (!pot.drzi) pot.l = []; } else { pot.drzi = null; if (!v0 && pr.o) korakNaprej({ p: pr.p, o: pr.o, zav, y: yR.current }, okno); }
+    zad.current = { p: pogled, o: okno };
+    setPotrdi(false); setZav(v0 ? v0.zav : zavB.current ? 'b' : 'a'); zavB.current = false; risi((n) => n + 1);
+    const y = v0?.y ?? 0; yR.current = y; requestAnimationFrame(() => { if (telo.current) telo.current.scrollTop = y; });
+  }, [okno]);
+  useEffect(() => { if (!okno) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') nazaj(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [okno, nazaj]);
 
   const vsebina = (): Vs | null => {
     if (!okno) return null;
@@ -233,6 +245,8 @@ export const VasUI: React.FC<Props> = (p) => {
       <button type="button" className={`n-mesto${G.lahkoMesto(t) ? ' pika' : ''}`} disabled={t.kov < 50 && !star} onClick={() => nastavi('vas', { v: 'mesto', i: 0 })}><N k="mes" s={26} w={1.8} /><span><b>{L('Novo mesto', 'New city')}</b><Crta d={t.kov / (t.kov < 50 && !star ? 50 : 100)} c="#ffc93c" /><small>{L(`Kovnica raven ${t.kov} od ${t.kov < 50 && !star ? 50 : 100}`, `Mint level ${t.kov} of ${t.kov < 50 && !star ? 50 : 100}`)}</small></span></button></> };
   };
 
+  const prejsnje = pot.l[pot.l.length - 1];
+  const imeOkna = (o: NonNullable<Okno>) => ({ vec: L('Meni', 'Menu'), nas: L('Nastavitve', 'Settings'), nag: L('Nagrade', 'Rewards'), den: L('Denarnica', 'Wallet'), trg: L('Trgovina', 'Shop'), mat: L('Materiali', 'Materials'), kov: L('Kovnica', 'Mint'), skl: L('Skladišče', 'Warehouse'), nar: L('Naročila', 'Orders'), sir: L('Širitev', 'Expansion'), post: G.ROB[o.i]?.postaja[lang], pis: G.ROB[o.i]?.ime[lang] } as Record<string, string>)[o.v] ?? '';
   const v = vsebina(), sefD = t.odp ? t.sef / G.sefMax(t) : 0, orah = sefD >= ORAH_OD, zeton = 'var(--kov)';
   const zavih = (k: 'vas' | 'pisarne' | 'nag' | 'vec', akt1: boolean, ik: string, n: string, pika: number | boolean, f: () => void, zakl = false) => <button type="button" data-z={k} aria-pressed={akt1} disabled={zakl} onClick={f}><N k={zakl ? 'klj' : ik} s={zakl ? 20 : 23} />{n}{pika ? <i className={typeof pika === 'number' ? '' : 'p'}>{typeof pika === 'number' ? pika : ''}</i> : null}</button>;
   const meniOkna = okno && ['vec', 'nas', 'pomoc', 'dne', 'trg', 'mesto', 'sir', 'nar'].includes(okno.v), brezZav = okno && ['den', 'nag', 'mat'].includes(okno.v);
@@ -260,18 +274,18 @@ export const VasUI: React.FC<Props> = (p) => {
           {turbo > 0 && <span><N k="str" s={15} />{G.cas(turbo, lang)}</span>}
         </div>}
       </header>
-      {v && <section className={`v-okno o-${okno!.v}`} aria-label={v.n}><div className={`v-deska${v.img ? ' z-img' : ''}`}>{v.img ? <img src={v.img} alt="" className={v.spi ? 'spi' : ''} /> : <i>{v.ik}</i>}<div><h2>{v.n}</h2>{v.p && <p>{v.p}</p>}</div>{v.z !== undefined && <strong>{v.z}</strong>}<button type="button" className="v-zapri" aria-label={L('Zapri', 'Close')} onClick={zapri}><N k="x" s={24} w={2.6} /></button></div><div className="v-telo">{v.t}</div></section>}
+      {v && <section className={`v-okno o-${okno!.v}`} aria-label={v.n}><div className={`v-deska${v.img && !prejsnje ? ' z-img' : ''}`}>{prejsnje ? <button type="button" className="v-nazaj" aria-label={`${L('Nazaj', 'Back')}: ${imeOkna(prejsnje.o)}`} onClick={nazaj}><N k="naz" s={26} w={2.8} /></button> : v.img ? <img src={v.img} alt="" className={v.spi ? 'spi' : ''} /> : <i>{v.ik}</i>}<div><h2>{v.n}</h2>{v.p && <p>{v.p}</p>}</div>{v.z !== undefined && <strong>{v.z}</strong>}<button type="button" className="v-zapri" aria-label={L('Zapri', 'Close')} onClick={zapri}><N k="x" s={24} w={2.6} /></button></div><div className="v-telo" ref={telo} onScroll={(e) => { yR.current = e.currentTarget.scrollTop; }}>{v.t}</div></section>}
       <footer className="v-dno">
         {!okno && <button type="button" className={`v-cilj${c.d >= 1 ? ' poln' : ''}${kor ? ' korak' : ''}`} onClick={naCilj}>
           {kor ? <img src={ROBOT_STILLS[G.ROB[0].id]} alt="" /> : <i className="v-zn">{c.kam === 'pis' || c.kam === 'post' ? <Ikona k={c.i} c={G.ROB[c.i]?.c} /> : c.kam === 'skl' ? <N k="ska" s={22} /> : <Ikona k="mrx" c={zeton} />}</i>}
           <span>{kor && <u role="img" aria-label={L(`Korak ${kor.n} od ${G.KORAKOV}`, `Step ${kor.n} of ${G.KORAKOV}`)}>{Array.from({ length: G.KORAKOV }, (_, k) => <s key={k} className={k < kor.n ? 'je' : ''} />)}</u>}<b>{c.txt}</b>{kor && <em>{kor.o[lang]}</em>}{!kor && <Crta d={Math.max(0.03, c.d)} />}</span>
           <strong>{kor ? L('Pokaži mi', 'Show me') : c.kam === 'sef' ? L('Poberi', 'Collect') : L('Pojdi', 'Go')}</strong></button>}
         <nav className="v-zav" aria-label={L('Glavni meni', 'Main menu')}>
-          {zavih('vas', !meniOkna && !brezZav && pogled === 'vas', 'vas', L('Vas', 'Village'), pogled !== 'vas' && (G.lahkoK(t) || t.post.some((n, i) => n && G.nakup(t, i, 1).ok)), () => nastavi('vas', null))}
-          {zavih('pisarne', !meniOkna && !brezZav && pogled === 'pisarne', 'pis', L('Pisarne', 'Offices'), pogled !== 'pisarne' && G.ROB.some((_, i) => lahkoPis(i)), () => nastavi('pisarne', null))}
+          {zavih('vas', !meniOkna && !brezZav && pogled === 'vas', 'vas', L('Vas', 'Village'), pogled !== 'vas' && (G.lahkoK(t) || t.post.some((n, i) => n && G.nakup(t, i, 1).ok)), () => koren('vas', null))}
+          {zavih('pisarne', !meniOkna && !brezZav && pogled === 'pisarne', 'pis', L('Pisarne', 'Offices'), pogled !== 'pisarne' && G.ROB.some((_, i) => lahkoPis(i)), () => koren('pisarne', null))}
           <button type="button" className={`v-pober${poln ? ' poln' : ''}${orah ? ' orah' : ''}${t.odp ? '' : ' zakl'}`} disabled={!t.odp || sf < 1} onClick={akcije.poberi} aria-label={t.odp ? `${L('Poberi', 'Collect')} ${st(sf)} mRX` : L('Sef se odpre s Kovnico', 'The vault opens with the Mint')} style={{ '--d': `${(sefD * 100).toFixed(1)}%` } as React.CSSProperties}><span><Orah zlat={poln} /></span><b>{t.odp ? <>{L('Poberi', 'Collect')} {G.st(sf, lang, true)}</> : L('Zaprto', 'Closed')}</b></button>
-          {zavih('nag', okno?.v === 'nag', 'dar', L('Nagrade', 'Rewards'), nagSt, () => nastavi(pogled, okno?.v === 'nag' ? null : { v: 'nag', i: 0 }), !imaDen)}
-          {zavih('vec', !!meniOkna, 'men', L('Meni', 'Menu'), meniNovo, () => nastavi(pogled, okno?.v === 'vec' ? null : { v: 'vec', i: 0 }))}
+          {zavih('nag', okno?.v === 'nag', 'dar', L('Nagrade', 'Rewards'), nagSt, () => koren(pogled, okno?.v === 'nag' ? null : { v: 'nag', i: 0 }), !imaDen)}
+          {zavih('vec', !!meniOkna, 'men', L('Meni', 'Menu'), meniNovo, () => koren(pogled, okno?.v === 'vec' ? null : { v: 'vec', i: 0 }))}
         </nav>
       </footer>
     </div>

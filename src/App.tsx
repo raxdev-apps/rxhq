@@ -175,6 +175,7 @@ import { OKRASI } from './vas/okraski';
 import { Vodic } from './vas/Vodic';
 import * as G from './vas/pravila';
 import { vDelavnici } from './vas/dan';
+import { pot } from './vas/pot';
 import { ORAH_OD, praznuj, prevzem } from './vas/orah';
 import { IZDELKI, imeIzdelka, izdelekId } from './vas/izdelki';
 import { skatel } from './vas/Skladisce';
@@ -882,6 +883,19 @@ export default function App() {
       return o;
     });
   }, []);
+  // ko se zapre RX Portal, 3D studio ali predstavitev, smo spet v oknu, iz katerega smo prišli
+  const velikoOkno = showPocketOs || showGooglePortal || showRobotStudio || showWelcomePage;
+  useEffect(() => { const k = pot.drzi; if (velikoOkno || !k) return; if (okno) { pot.drzi = null; return; } nastaviPogled(k.p, k.o); }, [velikoOkno]);
+  // gumb nazaj na telefonu gre za eno okno nazaj in ne iz igre
+  useEffect(() => { if ((okno || velikoOkno) && !window.history.state?.rxOkno) window.history.pushState({ ...(window.history.state ?? {}), rxOkno: 1 }, ''); }, [okno, velikoOkno]);
+  const odprtoRef = useRef(false); odprtoRef.current = Boolean(okno) || velikoOkno;
+  const nazajRef = useRef<() => boolean>(() => false);
+  nazajRef.current = () => {
+    if (showGooglePortal || okno) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
+    if (showPocketOs) setShowPocketOs(false); else if (showRobotStudio) setShowRobotStudio(false); else if (showWelcomePage && pot.drzi) setShowWelcomePage(false); else return false;
+    return true;
+  };
+  useEffect(() => { const f = () => { if (nazajRef.current()) window.setTimeout(() => { if (odprtoRef.current && !window.history.state?.rxOkno) window.history.pushState({ ...(window.history.state ?? {}), rxOkno: 1 }, ''); }, 80); }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, []);
   const vasPovezava = useMemo(
     () => ({
       stanje: () => vas,
@@ -3702,6 +3716,7 @@ export default function App() {
     oddaj: (id) => { oznaciNapredek(); oddajNarocilo(id); },
     odpri: (kam) => {
       soundEngine.playTap();
+      if (kam !== 'sestanek' && okno) pot.drzi = { p: pogled, o: okno };
       if (kam === 'portal') { setOkno(null); setShowPocketOs(true); }
       else if (kam === 'studio') { setOkno(null); setShowRobotStudio(true); }
       else if (kam === 'racun') { setOkno(null); setShowGooglePortal(true); }
