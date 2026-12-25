@@ -1,13 +1,36 @@
-/* Vmesnik vasi: material, naslednji cilj, napisi nad hiškami, okna postaj, pisarn in Kovnice ter meni Več. */
+/* Vmesnik vasi: denar in material zgoraj, naslednji cilj in pet gumbov spodaj, napisi nad hiškami ter vsa okna v istem slogu. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as G from './pravila';
 import { vas } from './stanje';
 import type { Igra3D, Izbor, Pogled } from './Vas3D';
 import type { Lang } from '../types/bothq';
+import { Pisarna } from './Pisarna';
+import { Skladisce, skatel } from './Skladisce';
+import { igralecNapreduje } from '../services/activity';
+import { ORAH_OD } from './orah';
+import zeleniOrah from '../assets/orah/zeleni.webp';
+import zlatiOrah from '../assets/orah/zlati.webp';
 import { Ikona } from './Ikone';
+import { Crta, Gumb, N, Vrsta, Zav } from './okna';
+import { Nagrade, type NagradeProps } from './Nagrade';
+import { Denarnica, type DenarnicaProps } from './Denarnica';
+import { Trgovina, type TrgovinaProps } from './Trgovina';
+import { ROBOT_STILLS } from '../three/robotStills';
+import { usePorocilo } from '../services/activity';
+import { soundEngine } from '../services/sound';
+import { setUiTheme, useUiTheme } from '../theme/uiTheme';
+import type { AgentLogItem } from '../types/bothq';
+import kov1 from '../assets/kovnice/k1.webp';
+import kov2 from '../assets/kovnice/k2.webp';
+import kov3 from '../assets/kovnice/k3.webp';
+import kov4 from '../assets/kovnice/k4.webp';
+import kov5 from '../assets/kovnice/k5.webp';
+import kov6 from '../assets/kovnice/k6.webp';
 import './vas.css';
 
-export type Okno = NonNullable<Izbor> | { v: 'vec' | 'nar' | 'sir' | 'nas' | 'mesto'; i: number } | null;
+const KOV_SLIKA = [kov1, kov2, kov3, kov4, kov5, kov6];
+
+export type Okno = NonNullable<Izbor> | { v: 'vec' | 'nar' | 'sir' | 'nas' | 'mesto' | 'soba' | 'pomoc' | 'mat' | 'nag' | 'den' | 'trg' | 'dne'; i: number } | null;
 export interface VasAkcije {
   poberi: () => void;
   dvigniPis: (i: number) => void;
@@ -17,41 +40,53 @@ export interface VasAkcije {
   siri: (s: number) => void;
   novoMesto: () => void;
   oddaj: (id: string) => void;
-  menjalnica: () => void;
-  odpri: (kam: 'trgovina' | 'naloge' | 'liga' | 'predlogi' | 'dnevnik' | 'portal' | 'studio' | 'sestanek' | 'racun' | 'uvod' | 'aktivnost') => void;
+  tovornjak: () => void;
+  skladisce: () => void;
+  odpriKovnico: () => void;
+  odpriDelavnico: (i: number) => void;
+  odpriHiso: (i: number) => void;
+  nadstropje: (i: number) => void;
+  odpri: (kam: 'portal' | 'studio' | 'sestanek' | 'racun' | 'uvod') => void;
   turbo: () => void;
   zaboj: () => void;
   dron: () => void;
   jezik: () => void;
   zvok: () => void;
-  glasba: () => void;
 }
 interface Props {
   lang: Lang; mrx: number; rx: number; gems: number; energy: number; turboDo: number | null;
-  zaboj: boolean; dron: boolean; prijavljen: boolean; skupniRacun: boolean; naloge: number; predlogi: number; sestanekOk: boolean; muted: boolean; glasba: boolean;
+  zaboj: boolean; dron: boolean; prijavljen: boolean; skupniRacun: boolean; naloge: number; predlogi: number; 
   /** Ali je odprto drugo veliko okno (trgovina, liga ...). */
   zakrito: boolean;
   igra: Igra3D | null;
   pogled: Pogled; okno: Okno;
   nastavi: (p: Pogled, o: Okno) => void;
   akcije: VasAkcije;
+  nag: Omit<NagradeProps, 'lang' | 'odprto' | 'turbo' | 'sestanek'>;
+  den: Omit<DenarnicaProps, 'lang' | 'mrx' | 'rx' | 'gems' | 'trgovina'>;
+  trg: Omit<TrgovinaProps, 'lang' | 'rx' | 'gems'>;
+  dnevnik: AgentLogItem[];
 }
 
-const Crta = ({ d, c }: { d: number; c?: string }) => <div className="v-crta" style={c ? ({ '--c': c } as React.CSSProperties) : undefined}><u style={{ transform: `scaleX(${Math.max(0, Math.min(1, d || 0)).toFixed(4)})` }} /></div>;
-const Mat = ({ ime, vr, d, c, k }: { ime: string; vr: string; d: number; c: string; k?: number | string }) => <div className="v-mat"><span>{k !== undefined && <Ikona k={k} c={c} />}{ime}</span><span>{vr}</span><Crta d={d} c={c} /></div>;
+const Mat = ({ ime, vr, d, c, k }: { ime: string; vr: string; d: number; c: string; k?: number | string }) => <Vrsta ime={<>{k !== undefined && <Ikona k={k} c={c} />}{ime}</>} vr={vr} d={d} c={c} />;
+/** Orah na gumbu: ob pobiranju se bo odprl. Zlat, ko je sef poln. */
+const Orah = ({ zlat }: { zlat: boolean }) => <i aria-hidden="true" style={{ backgroundImage: `url(${zlat ? zlatiOrah : zeleniOrah})` }} />;
+/** Vse, kar okno potrebuje: naslov na leseni plošči, znak ob njem in vsebina. */
+interface Vs { n: string; p?: string; z?: string | number; img?: string; spi?: boolean; ik?: React.ReactNode; t: React.ReactNode }
 const barva = (c: string) => ({ '--c': c }) as React.CSSProperties;
 
-const NAPISI = [...G.ROB.map((r, i) => ({ v: 'post' as const, i, c: r.c })), { v: 'kov' as const, i: 6, c: '#e9b949' }, ...G.ROB.map((r, i) => ({ v: 'pis' as const, i, c: r.c }))];
+const NAPISI = [...G.ROB.map((r, i) => ({ v: 'post' as const, i, c: r.c })), { v: 'kov' as const, i: 6, c: '#e9b949' }, ...G.ROB.map((r, i) => ({ v: 'pis' as const, i, c: r.c })), { v: 'skl' as const, i: 0, c: '#35d07f' }, { v: 'soba' as const, i: 0, c: '#e9b949' }, { v: 'soba' as const, i: 1, c: '#35d07f' }];
+const zaprta = (i: number) => !(i ? G.studioOdprt(vas) : G.sejnaOdprta(vas));
 
 export const VasUI: React.FC<Props> = (p) => {
   const { lang, igra, pogled, okno, nastavi, akcije } = p, sl = lang === 'sl', t = vas;
   const L = (a: string, b: string) => (sl ? a : b), st = (n: number) => G.st(n, lang);
-  const [potrdi, setPotrdi] = useState(false), [kol, setKol] = useState(1), [, risi] = useState(0);
+  const [potrdi, setPotrdi] = useState(false), [kol, setKol] = useState(1), [zav, setZav] = useState('a'), [, risi] = useState(0), akt = usePorocilo();
   const nap = useRef<(HTMLButtonElement | null)[]>([]);
   // številke osvežimo 4-krat na sekundo; elementi ostanejo isti, zato nič ne utripne
   useEffect(() => { const id = window.setInterval(() => { if (document.visibilityState === 'visible') risi((n) => n + 1); }, 250); return () => window.clearInterval(id); }, []);
 
-  const lahkoPis = (i: number) => (t.pis[i] ? p.mrx >= G.cenaPis(t.pis[i]) && (t.pis[i] < G.ODPRE || t.post[i] >= G.maxP(t, i)) : G.lahkoZbudi(t, i));
+  const lahkoPis = (i: number) => (t.pis[i] ? p.mrx >= G.cenaPis(t.pis[i]) && t.his[i] && t.post[i] >= G.maxP(t, i) : G.lahkoZbudi(t, i));
   const proste = !okno && !p.zakrito;
 
   // napisi nad prizorom: lega gre naravnost na element, brez izrisa Reacta
@@ -63,13 +98,14 @@ export const VasUI: React.FC<Props> = (p) => {
       const e0 = g.x.renderer.domElement, w = e0.clientWidth, h = e0.clientHeight, ozko = w < 700; let lv = 0, ds = 0;
       NAPISI.forEach((a, n) => {
         const e = nap.current[n]; if (!e) return;
-        let kaze = proste && !g.prenasa && (a.v === 'pis' ? pogled === 'pisarne' : pogled === 'vas');
+        let kaze = proste && !g.prenasa && (a.v === 'pis' || a.v === 'skl' || a.v === 'soba' ? pogled === 'pisarne' : pogled === 'vas');
+        if (a.v === 'soba') kaze = proste && !g.prenasa && pogled === 'pisarne' && zaprta(a.i);
         if (kaze && a.v === 'post') kaze = !!vas.pis[a.i] || a.i < 2 || !!vas.pis[a.i - 1];
         let x = 0, y = 0;
         if (kaze) {
           const q = g.oznaka(a.v, a.i), rob = viden.current[n] ? 0.03 : 0; x = q.x; y = q.y;
           const stran = ozko && a.v === 'post' && !!vas.pis[a.i];
-          kaze = q.ok && y > (glava.current?.offsetHeight ?? 60) / h + 0.055 - rob && y < 0.84 + rob && (stran ? x > -0.9 && x < 2 : x > 0.02 - rob && x < 0.98 + rob);
+          kaze = q.ok && y > (glava.current?.offsetHeight ?? 60) / h + 0.055 - rob && y < 1 - (ozko ? 156 : 100) / h + rob && (stran ? x > -0.9 && x < 2 : x > 0.02 - rob && x < 0.98 + rob);
           if (kaze && stran && (x < 0.02 || x > 0.98)) y = 0.5 + 0.08 * (x < 0.5 ? lv++ : ds++);
         }
         if (kaze !== viden.current[n]) { viden.current[n] = kaze; e.classList.toggle('da', kaze); }
@@ -81,145 +117,155 @@ export const VasUI: React.FC<Props> = (p) => {
   }, [igra, pogled, proste]);
 
   const w0 = window.innerWidth < 700;
-  const c = G.cilj(t, p.mrx, lang), sf = Math.floor(t.sef), poln = t.sef >= G.sefMax(t) - 1, turbo = p.turboDo ? Math.max(0, (p.turboDo - Date.now()) / 36e5) : 0;
+  const kor = G.korak(t), c = G.cilj(t, p.mrx, lang), sf = Math.floor(t.sef), poln = t.sef >= G.sefMax(t) - 1, turbo = p.turboDo ? Math.max(0, (p.turboDo - Date.now()) / 36e5) : 0;
   const budne = G.ROB.map((_, i) => i).filter((i) => i < G.kovBarv(t) || t.post[i]), polnost = budne.reduce((x, i) => x + G.zaloga(t, i), 0) / budne.length;
   const imaDen = t.post[0] > 0 || G.krog(t) > 0;
-  const vecNovo = p.naloge + p.predlogi > 0 && (t.post[0] >= 10 || G.krog(t) > 0) || (t.pis[2] > 0 && t.nar.l.some((o) => G.lahkoNar(t, o)));
+  const star = G.krog(t) > 0, a2 = star || t.post[0] >= 10, a3 = star || t.pis[1] > 0, a4 = star || t.pis[2] > 0, a5 = G.barv(t) === G.N, lin = G.linOdprta(t), narOk = a4 && !lin ? t.nar.l.filter((o) => G.lahkoNar(t, o)).length : 0;
+  const nagSt = imaDen ? (p.nag.niz.on ? 1 : 0) + (akt?.open ? 1 : 0) + (a2 ? p.naloge : 0) + (a4 && p.predlogi ? 1 : 0) : 0, meniNovo = narOk > 0 || G.lahkoMesto(t) || (lin && t.lin.sk >= G.VELIKA);
   const naCilj = () => {
     if (c.kam === 'sef') { akcije.poberi(); const n = G.cilj(t, p.mrx + sf, lang); if (n.kam === 'pis') nastavi('pisarne', { v: 'pis', i: n.i }); return; }
+    if (c.kam === 'skl') { nastavi('pisarne', { v: 'skl', i: 0 }); return; }
     if (c.kam === 'mesto') nastavi('vas', { v: 'mesto', i: 0 }); else if (c.kam === 'pis') nastavi('pisarne', { v: 'pis', i: c.i }); else nastavi('vas', { v: c.kam as 'post' | 'kov', i: c.i });
   };
   const zapri = useCallback(() => nastavi(pogled, null), [nastavi, pogled]);
-  useEffect(() => { setPotrdi(false); }, [okno]);
+  useEffect(() => { setPotrdi(false); setZav('a'); }, [okno]);
   useEffect(() => { if (!okno) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') zapri(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [okno, zapri]);
 
-  const vsebina = () => {
+  const vsebina = (): Vs | null => {
     if (!okno) return null;
     const i = okno.i, r = G.ROB[i] ?? G.ROB[0], ime = r.ime[lang], mat = r.mat[lang], rod = r.rod[lang];
+    if (okno.v === 'mat') return { n: L('Materiali', 'Materials'), p: L('dotik te pelje v delavnico', 'tap one to go to its workshop'), ik: <Ikona k={0} c={G.ROB[0].c} />, t: <div className="m-l">{G.ROB.map((x, k) => t.pis[k] ? <button type="button" key={x.id} onClick={() => nastavi('vas', { v: 'post', i: k })}><Ikona k={k} c={x.c} /><span><span><b>{x.mat[lang]}</b><b>{st(t.mat[k])}</b></span><Crta d={t.his[k] ? G.zaloga(t, k) && t.nad[k] >= G.NADSTROPIJ ? G.zaloga(t, k) : t.mat[k] / G.drzi(t, k) : Math.min(1, t.mat[k] / G.HIS_CENA[k])} c={x.c} /><small>+{st(G.proizv(t, k) * (turbo > 0 ? 2 : 1))} {L('na uro', 'per hour')}{t.his[k] && G.polnoSkl(t, k) ? L(', skladišče je polno', ', the warehouse is full') : ''}</small></span></button>
+      : <button type="button" key={x.id} className="zakl" onClick={() => nastavi('pisarne', { v: 'pis', i: k })}><Ikona k={k} c={x.c} /><span><b>{x.mat[lang]}</b><small>{L(`ko zbudiš: ${x.ime.sl}`, `when the ${x.ime.en} wakes up`)}</small></span><N k="klj" s={20} /></button>)}</div> };
+    if (okno.v === 'nag') return { n: L('Nagrade', 'Rewards'), p: nagSt ? `${nagSt} ${L(nagSt === 1 ? 'čaka nate' : nagSt === 2 ? 'čakata nate' : nagSt < 5 ? 'čakajo nate' : 'čaka nate', 'waiting for you')}` : L('vse je pobrano', 'all collected'), ik: <N k="dar" s={27} c="#ffc93c" />, t: <Nagrade lang={lang} {...p.nag} odprto={{ naloge: a2, liga: a3, predlogi: a4 }} turbo={{ do: turbo, energija: p.energy, f: akcije.turbo }} sestanek={() => akcije.odpri('sestanek')} /> };
+    if (okno.v === 'den') return { n: L('Denarnica', 'Wallet'), p: L('zamenjaj in porabi', 'convert and spend'), ik: <N k="me" s={27} w={2.4} c="#ffc93c" />, t: <Denarnica lang={lang} mrx={p.mrx} rx={p.rx} gems={p.gems} {...p.den} trgovina={() => nastavi(pogled, { v: 'trg', i: 0 })} /> };
+    if (okno.v === 'trg') return { n: L('Trgovina', 'Shop'), p: `${L('imaš', 'you have')} ${st(p.rx)} RX ${L('in', 'and')} ${st(p.gems)} 💎`, ik: <N k="vre" s={27} c="#ffc93c" />, t: <Trgovina lang={lang} rx={p.rx} gems={p.gems} {...p.trg} /> };
+    if (okno.v === 'dne') return { n: L('Dnevnik', 'Activity log'), p: L('zadnjih 30 dogodkov', 'last 30 events'), ik: <N k="dne" s={27} c="#fbf5ec" />, t: p.dnevnik.length ? <div className="v-dos">{p.dnevnik.slice(0, 30).map((d) => { const x = G.ROB.find((q) => q.id === d.agentId) ?? G.ROB[0]; return <div className="v-vr" key={d.id}><i className="v-zn"><img src={ROBOT_STILLS[x.id]} alt="" /></i><span><b>{d.title}</b><small>{d.details}</small></span><em>{new Date(d.createdAt).toLocaleTimeString(sl ? 'sl-SI' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}</em></div>; })}</div> : <p>{L('Tu se zapisuje, kaj so naredili robotki.', 'This is where the robots’ work is noted.')}</p> };
+    if (okno.v === 'skl') return { n: L('Skladišče', 'Warehouse'), p: lin ? `${skatel(Math.floor(t.lin.sk), lang)} ${L('od', 'of')} ${G.sklMax(t)}` : L('odpre ga Analitik', 'opened by the Analyst'), ik: <N k="ska" s={27} c="#ff9d6b" />, t: <>{lin && <Zav ime={L('Skladišče', 'Warehouse')} k={zav} f={setZav} l={[['a', L('Tovornjak', 'Truck')], ['b', L('Zbirka', 'Collection')]]} />}<Skladisce del={zav} lang={lang} mrx={p.mrx} aktiven={igralecNapreduje()} doma={igra?.linija?.doma ?? true} poslji={akcije.tovornjak} vecje={akcije.skladisce} /></> };
+    if (okno.v === 'soba') return { n: i ? L('3D studio', '3D studio') : L('Sejna soba', 'Meeting room'), p: L('zaklenjeno', 'locked'), ik: <N k="klj" s={26} c="#fbf5ec" />, t: <><p>{i ? L('Odpre se, ko zbudiš Arhitekta. Tu robotkom izbereš barve in videz.', 'It opens when the Architect wakes up. Here you pick colours and looks for your robots.') : L('Odpre se, ko je Žaga na ravni 10. Tu se robotki vsako jutro med 9. in 10. uro dogovorijo, kaj bodo delali.', 'It opens at Sawmill level 10. Every morning between 9 and 10 the robots decide here what to make.')}</p>{!i && <Mat k={0} ime={G.ROB[0].postaja[lang]} vr={`${L('raven', 'level')} ${t.post[0]} ${L('od', 'of')} 10`} d={t.post[0] / 10} c={G.ROB[0].c} />}</> };
+    if (okno.v === 'kov' && !t.odp) return { n: L('Zgradi prvo Kovnico', 'Build your first Mint'), p: L('zdaj je tu samo gradbišče', 'just a building site for now'), ik: <Ikona k="mrx" c="#ffd166" />, t: <><div className="k-nasl"><img src={kov1} alt="" /><div><small>{L('Prva', 'First')}</small><b>{G.KOV_IME[0][lang]}</b><small>{L('kuje mRX ves čas, tudi ko te ni', 'makes mRX all the time, even while you are away')}</small></div></div>{t.his[0] && <Mat k={0} ime={G.ROB[0].mat[lang]} vr={`${st(Math.min(G.KOV_CENA, t.mat[0]))} ${L('od', 'of')} ${G.KOV_CENA}`} d={t.mat[0] / G.KOV_CENA} c={G.ROB[0].c} />}<Gumb zlat on={G.lahkoKovnica(t)} f={akcije.odpriKovnico} ime={!t.his[0] ? L('Najprej kupi malo pisarno Mojstra', "Buy the Craftsman's small office first") : L('Zgradi', 'Build')} cena={!t.his[0] ? undefined : G.lahkoKovnica(t) ? <><Ikona k={0} c="#5a3c00" />{G.KOV_CENA}</> : `${L('čez', 'in')} ${G.cas((G.KOV_CENA - t.mat[0]) / G.proizv(t, 0), lang)}`} /></> };
     if (okno.v === 'kov') {
-      const konec = G.lahkoMesto(t), ce = G.cenaK(t.kov), pot = G.kovBarv(t), n = { ...t, kov: t.kov + 1 }, u = G.mrxUra(t);
-      return <>
-        <h2>{L('Kovnica RX, raven', 'RX Mint, level')} {t.kov}</h2>
-        <div className="v-dve"><div><b>{st(u)}</b><small>{L('mRX na uro zdaj', 'mRX per hour now')}</small></div>{!konec && <><i>→</i><div className="nov"><b>{st(G.mrxUra(n))}</b><small>{L('na naslednji ravni', 'at the next level')}</small></div></>}</div>
-        <Mat k="mrx" ime={L(`Sef za ${G.SEF} ur`, `${G.SEF}-hour vault`)} vr={`${st(t.sef)} ${L('od', 'of')} ${st(G.sefMax(t))} mRX`} d={t.sef / G.sefMax(t)} c="#f4f8f6" />
-        <button type="button" className="v-dr" disabled={t.sef < 1} onClick={akcije.poberi}>{L('Poberi', 'Collect')} {st(t.sef)} mRX</button>
-        {konec ? <><p>{L('Kovnica je na najvišji ravni. Mesto je dokončano!', 'The Mint is at its highest level. The city is complete!')}</p><button type="button" className="v-gl v-zlat" onClick={() => nastavi('vas', { v: 'mesto', i: 0 })}>{L('Poglej Novo mesto', 'See the New city')}</button></> : <>
-          <p>{L('Ko so skladišča polna, zaloge odletijo v Kovnico in zraste.', 'When the warehouses are full, the stock flies into the Mint and it grows.')}</p>
-          {G.ROB.map((x, k) => t.post[k] ? <Mat key={x.id} k={k} ime={x.mat[lang]} vr={`${st(Math.min(t.mat[k], ce))} ${L('od', 'of')} ${st(ce)}`} d={t.mat[k] / ce} c={x.c} />
-            : k < pot ? <Mat key={x.id} k={k} ime={x.mat[lang]} vr={L(`zbudi: ${x.ime.sl}`, `needs ${x.ime.en}`)} d={0} c={x.c} /> : null)}
-          <button type="button" className="v-gl" disabled={!G.lahkoK(t)} onClick={akcije.kovnica}>{G.barv(t) < pot ? L('Najprej zbudi naslednjega robotka', 'Wake up the next robot first') : L('Pošlji zaloge in nadgradi', 'Send the stock and upgrade')}</button>
-          <p className="v-m">{L('Na ravni 100 je mesto dokončano in lahko začneš Novo mesto.', 'At level 100 the city is complete and you can start a New city.')}</p></>}
-      </>;
+      const konec = G.lahkoMesto(t), ce = G.cenaK(t.kov), pot = G.kovBarv(t), n = { ...t, kov: t.kov + 1 }, u = G.mrxUra(t), nova = t.kov < 5;
+      const cakaj = Math.max(...G.ROB.map((_, k) => (k < pot || t.post[k]) ? (t.post[k] ? (ce - t.mat[k]) / (G.proizv(t, k) || 1e-9) : Infinity) : 0)), nizko = G.ROB.findIndex((_, k) => !!t.post[k] && t.his[k] && G.drzi(t, k) < ce);
+      return { n: G.KOV_IME[G.kovStopnja(t.kov) - 1][lang], p: L(`Kovnica RX, raven ${t.kov}`, `RX Mint, level ${t.kov}`), ik: <Ikona k="mrx" c="#ffd166" />, t: <>
+        {konec ? <p>{L('Kovnica je na najvišji ravni. Mesto je dokončano!', 'The Mint is at its highest level. The city is complete!')}</p> : <div className="k-nasl"><img src={KOV_SLIKA[Math.min(5, t.kov + 1)]} alt="" /><div><small>{nova ? L('Naslednja', 'Next') : L('Palača zraste na raven', 'The palace grows to level')}</small><b>{nova ? G.KOV_IME[t.kov + 1][lang] : t.kov + 1}</b><span><s>{st(u)}</s><N k="des" s={13} w={3} /><strong>{st(G.mrxUra(n))}</strong></span><small>{L('mRX na uro', 'mRX per hour')}</small></div></div>}
+        {konec ? <Gumb zlat ime={L('Poglej Novo mesto', 'See the New city')} f={() => nastavi('vas', { v: 'mesto', i: 0 })} /> : <>
+          <div className="k-mat" style={{ gridTemplateColumns: `repeat(${Math.max(pot, G.barv(t)) > 4 ? 3 : Math.max(pot, G.barv(t), 2)},minmax(0,1fr))` }}>{G.ROB.map((x, k) => { if (!t.post[k] && k >= pot) return null; const ok = t.post[k] > 0 && t.mat[k] >= ce, nz = t.post[k] > 0 && G.drzi(t, k) < ce && G.polnoSkl(t, k), kam = () => nastavi(t.post[k] ? 'vas' : 'pisarne', { v: t.post[k] ? 'post' : 'pis', i: k }); return <button type="button" key={x.id} className={ok ? 'ok' : nz ? 'nz' : ''} onClick={kam} aria-label={`${x.mat[lang]}: ${st(Math.min(t.mat[k], ce))} ${L('od', 'of')} ${st(ce)}`}><i><Ikona k={k} c={x.c} />{ok && <u><N k="kl" s={12} w={3.5} /></u>}</i><b>{!t.post[k] ? <N k="klj" s={16} /> : ok ? st(ce) : G.st(Math.min(t.mat[k], ce), lang, true)}</b><small>{!t.post[k] ? x.ime[lang] : nz ? L('nizko skladišče', 'low warehouse') : ok ? L('zbrano', 'ready') : `${L('od', 'of')} ${G.st(ce, lang, true)}`}</small><Crta d={t.mat[k] / ce} c={x.c} /></button>; })}</div>
+          <Gumb on={G.lahkoK(t)} f={akcije.kovnica} ime={G.barv(t) < pot ? L('Najprej zbudi robotka', 'Wake up a robot first') : !G.lahkoK(t) && nizko >= 0 ? L(`Rabiš višje skladišče: ${G.ROB[nizko].mat.sl}`, `You need a taller warehouse: ${G.ROB[nizko].mat.en}`) : nova ? L('Zgradi', 'Build') : L('Pošlji zaloge', 'Send the stock')} cena={G.lahkoK(t) ? (nova ? G.KOV_IME[t.kov + 1][lang] : L(`raven ${t.kov + 1}`, `level ${t.kov + 1}`)) : G.barv(t) < pot || nizko >= 0 || !Number.isFinite(cakaj) || cakaj <= 0 ? undefined : `${L('čez', 'in')} ${G.cas(cakaj, lang)}`} /></>}
+        <div className="k-sef"><Vrsta ime={L(`Sef za ${G.SEF} ur`, `${G.SEF}-hour vault`)} vr={`${st(t.sef)} ${L('od', 'of')} ${st(G.sefMax(t))} mRX`} d={t.sef / G.sefMax(t)} c="#ffc93c" /></div>
+      </> };
     }
     if (okno.v === 'mesto') {
       const kr = G.krog(t), nasl = G.POKRAJINE[(kr + 1) % G.POKRAJINE.length][lang], zl = kr < G.N ? G.ROB[kr] : null;
-      return <>
-        <h2>{L('Novo mesto', 'New city')}: {nasl}</h2>
+      return { n: L('Novo mesto', 'New city'), p: nasl, ik: <N k="mes" s={27} c="#ffc93c" />, t: <>
         <p>{L('Dokončal si celo mesto. Lahko igraš naprej ali začneš novo, hitrejše in v drugi pokrajini.', 'You completed the whole city. Keep playing here or start a new, faster one in another landscape.')}</p>
         <ul className="v-dobis"><li>💎 <b>+{G.NOVO_GEMS} 💎</b></li>{zl && <li>🤖 <b>{G.polno(kr, lang)}</b> {L('postane zlat za vedno', 'turns golden forever')}</li>}{kr < 5 && <li>🪙 <b>+5 % mRX</b> {L('za vedno', 'forever')}</li>}
           <li>🏭 {L('Kovnica takoj dela', 'The Mint starts at')} <b>{st(G.TEMELJ)} mRX</b> {L('na uro', 'per hour')}</li><li>📦 <b>+30 %</b> {L('hitrejši material', 'faster materials')}</li><li>🏙️ {L('Staro mesto ostane kot maketa ob poti', 'Your old city stays as a model by the path')}</li></ul>
-        <div className="v-prim"><div><b>{L('Gre na začetek', 'Starts over')}</b>{L('vas, pisarne, Kovnica, Širitev in zaloge', 'village, offices, Mint, Expansion and stock')}</div><div><b>{L('Ostane', 'Stays')}</b>{L('mRX, RX, 💎, nakupi, videzi in dosežki', 'mRX, RX, 💎, purchases, looks and achievements')}</div></div>
+        <div className="v-prim"><div><b>{L('Gre na začetek', 'Starts over')}</b>{L('vas, pisarne, Kovnica, Širitev in zaloge', 'village, offices, Mint, Expansion and stock')}</div><div><b>{L('Ostane', 'Stays')}</b>{L('mRX, RX, 💎, nakupi, skladišče, zbirka in dosežki', 'mRX, RX, 💎, purchases, warehouse, collection and achievements')}</div></div>
         {!G.lahkoMesto(t) ? <button type="button" className="v-gl" disabled>{L(`Kovnica je na ravni ${t.kov} od 100`, `Mint level ${t.kov} of 100`)}</button>
           : potrdi ? <><p><strong>{L('Res začnem Novo mesto? Tega ni mogoče razveljaviti.', "Really start a New city? This can't be undone.")}</strong></p><button type="button" className="v-gl v-zlat" onClick={akcije.novoMesto}>{L('Da, začni Novo mesto', 'Yes, start the New city')}</button><button type="button" className="v-dr" onClick={zapri}>{L('Ne, igram naprej tukaj', 'No, I keep playing here')}</button></>
             : <button type="button" className="v-gl v-zlat" onClick={() => setPotrdi(true)}>{L('Začni Novo mesto', 'Start a New city')}</button>}
-      </>;
+      </> };
+    }
+    if (okno.v === 'post' && G.lahkoDelavnica(t, i)) {
+      const ce = G.DEL_CENA[i];
+      return { n: r.postaja[lang], p: L('nova delavnica', 'a new workshop'), img: ROBOT_STILLS[r.id], t: <><p>{L(`${ime} dobi prvega malega robotka. Ta dela ves čas, tudi ko te ni.`, `${ime} gets his first mini robot. It works all the time, even while you are away.`)}</p>
+        <div className="v-vr"><i className="v-zn"><Ikona k={i} c={r.c} /></i><span><b>{L('Nov material', 'New material')}: {mat}</b><small>{L('z njim kupuješ, nadgrajuješ in odpiraš naprej', 'use it to buy, upgrade and unlock more')}</small></span></div>
+        <Gumb zlat on={p.mrx >= ce} f={() => akcije.odpriDelavnico(i)} ime={L('Odpri delavnico', 'Open the workshop')} cena={!ce ? L('darilo', 'a gift') : p.mrx < ce ? L(`še ${st(ce - p.mrx)} mRX`, `${st(ce - p.mrx)} mRX to go`) : <><Ikona k="mrx" c="#5a3c00" />{st(ce)}</>} />
+        {p.mrx < ce && t.sef >= 1 && <button type="button" className="v-dr" onClick={akcije.poberi}>{L(`Poberi ${st(t.sef)} mRX iz Kovnice`, `Collect ${st(t.sef)} mRX from the Mint`)}</button>}</> };
+    }
+    if (okno.v === 'post' && G.cakaHisa(t, i)) {
+      const ce = G.HIS_CENA[i];
+      return { n: L('Mala pisarna', 'Small office'), p: `${ime}, ${r.postaja[lang]}`, img: ROBOT_STILLS[r.id], t: <><p>{L(`Od tu ${ime} vodi delavnico. Brez nje raste samo do ravni ${G.BREZ_HISE}.`, `${ime} runs the workshop from here. Without it, the workshop stops at level ${G.BREZ_HISE}.`)}</p>
+        <div className="v-vr"><i className="v-zn"><N k="gor" s={19} /></i><span><b>{r.postaja[lang]} {L(`do ravni ${t.pis[i] * 25}`, `up to level ${t.pis[i] * 25}`)}</b><small>{L('in naprej z nivoji glavne pisarne', 'and further with main office levels')}</small></span></div>
+        <div className="v-vr"><i className="v-zn"><N k="ska" s={19} /></i><span><b>{L('Skladišče za hišo', 'Warehouse behind the house')}</b><small>{L('raste v višino, največ šest nadstropij', 'grows taller, up to six floors')}</small></span></div>
+        <Mat k={i} ime={mat} vr={`${st(Math.min(ce, t.mat[i]))} ${L('od', 'of')} ${st(ce)}`} d={t.mat[i] / ce} c={r.c} />
+        <Gumb zlat on={G.lahkoHisa(t, i)} f={() => akcije.odpriHiso(i)} ime={L('Kupi malo pisarno', 'Buy the small office')} cena={G.lahkoHisa(t, i) ? <><Ikona k={i} c="#5a3c00" />{st(ce)}</> : `${L('čez', 'in')} ${G.cas((ce - t.mat[i]) / G.proizv(t, i), lang)}`} /></> };
     }
     if (okno.v === 'pis' || (okno.v === 'post' && !t.post[i])) {
-      const l = t.pis[i];
-      if (!l) {
-        const q = G.ROB[i - 1], ce = G.ODKLEP[i], cakam = !t.pis[i - 1] || !t.post[i - 1];
-        return <><h2>{G.polno(i, lang)} {L('še spi', 'is still asleep')}</h2>
-          <p>{cakam ? L(`Najprej mora delati ${q.ime.sl}.`, `${q.ime.en} has to work first.`) : L(`Zbudiš ga z materialom prejšnjega robotka. Prinese nov material: ${mat}.`, `Wake him up with the previous robot's material. He brings a new one: ${mat}.`)}</p>
-          <Mat k={i - 1} ime={q.mat[lang]} vr={`${st(Math.min(ce, t.mat[i - 1]))} ${L('od', 'of')} ${st(ce)}`} d={t.mat[i - 1] / ce} c={q.c} />
-          <button type="button" className="v-gl" disabled={!G.lahkoZbudi(t, i)} onClick={() => akcije.zbudi(i)}>{L('Zbudi robotka', 'Wake up')} {ime}</button></>;
-      }
-      const ce = G.cenaPis(l), m = G.maxP(t, i);
-      return <><h2>{G.polno(i, lang)}, {L('nivo', 'level')} {l}</h2>
-        <p>{l < G.ODPRE ? L(`Na nivoju ${G.ODPRE} dobi malega robotka, ki začne v vasi delati svoj material: ${mat}.`, `At level ${G.ODPRE} he gets a mini robot that starts making ${mat} in the village.`)
-          : L(`Njegova postaja lahko zraste do ravni ${m}. Naslednji nivo jo odpre do ravni ${m + 25}.`, `His station can grow to level ${m}. The next level opens it up to ${m + 25}.`)}</p>
-        <Mat ime="mRX" vr={`${st(Math.min(ce, p.mrx))} ${L('od', 'of')} ${st(ce)}`} d={p.mrx / ce} c="#e9b949" />
-        <button type="button" className="v-gl" disabled={p.mrx < ce} onClick={() => akcije.dvigniPis(i)}>{L('Nadgradi na nivo', 'Upgrade to level')} {l + 1}: {st(ce)} mRX</button>
-        {p.mrx < ce && t.sef >= 1 && <button type="button" className="v-dr" onClick={akcije.poberi}>{L(`Poberi ${st(t.sef)} mRX iz Kovnice`, `Collect ${st(t.sef)} mRX from the Mint`)}</button>}
-        {!!t.post[i] && <button type="button" className="v-dr" onClick={() => nastavi('vas', { v: 'post', i })}>{L('Pokaži postajo v vasi', 'Show the station in the village')}</button>}</>;
+      return { n: G.polno(i, lang), p: t.pis[i] ? L(`pisarna, nivo ${t.pis[i]}`, `office, level ${t.pis[i]}`) : L('še spi', 'still asleep'), z: t.pis[i] || undefined, img: ROBOT_STILLS[r.id], spi: !t.pis[i],
+        t: <Pisarna i={i} lang={lang} mrx={p.mrx} igra={igra} pojdi={(k) => nastavi('pisarne', { v: 'pis', i: k })} zbudi={() => akcije.zbudi(i)} nadgradi={() => akcije.dvigniPis(i)} poberi={akcije.poberi} delavnica={() => nastavi('vas', { v: 'post', i })} /> };
     }
     if (okno.v === 'post') {
-      const n = t.post[i], m = G.maxP(t, i), mej = (Math.floor(n / 25) + 1) * 25, kk = kol === 25 ? mej - n : kol, q = G.nakup(t, i, kk), s = { ...t, post: t.post.map((v, k) => (k === i ? v + Math.max(1, q.k) : v)) }, tb = turbo > 0 ? 2 : 1;
-      return <><h2>{r.postaja[lang]}, {L('raven', 'level')} {n}</h2>
-        <p>{st(G.proizv(t, i) * tb)} {rod} {L('na uro', 'per hour')}{tb > 1 ? L(', 2× Turbo teče', ', 2× Turbo is on') : ''}</p>
-        <Mat ime={L('Do dvojne proizvodnje', 'To double output')} vr={`${L('raven', 'level')} ${mej}`} d={(n % 25) / 25} c={r.c} />
-        <Mat ime={L('Skladišče za Kovnico', 'Warehouse for the Mint')} vr={`${Math.floor(G.zaloga(t, i) * 100)} %`} d={G.zaloga(t, i)} c="#ffc93c" />
-        {n >= m ? <><p><strong>{L('Postaja je polna.', 'The station is full.')}</strong> {L(`Nadgradi ${ime} v pisarni in raste naprej.`, `Upgrade ${ime} in the office and it grows again.`)}</p>
-          <button type="button" className="v-gl" onClick={() => nastavi('pisarne', { v: 'pis', i })}>{L('Pojdi v pisarno', 'Go to the office')}</button></>
-          : <><div className="v-kol" role="group" aria-label={L('Koliko ravni', 'How many levels')}>{[1, 10, 25].map((x) => <button type="button" key={x} aria-pressed={kol === x} onClick={() => setKol(x)}>{x === 25 ? `${L('do', 'to')} ${mej}` : `+${x}`}</button>)}</div>
-            <button type="button" className="v-gl" disabled={!q.ok} onClick={() => akcije.postaja(i, kk)}>{L(`Nadgradi za ${q.k} ${q.k === 1 ? 'raven' : 'ravni'}`, `Upgrade ${q.k} level${q.k === 1 ? '' : 's'}`)}: {st(q.c)} {rod}</button>
-            <p className="v-m">{q.ok ? L(`Potem ${st(G.proizv(s, i) * tb)} na uro.`, `Then ${st(G.proizv(s, i) * tb)} per hour.`) : L(`Na voljo čez ${G.cas((q.c - t.mat[i]) / (G.proizv(t, i) * tb), lang)}.`, `Ready in ${G.cas((q.c - t.mat[i]) / (G.proizv(t, i) * tb), lang)}.`)}</p></>}</>;
+      const n = t.post[i], m = G.maxP(t, i), mej = (Math.floor(n / 25) + 1) * 25, kk = kol === 25 ? mej - n : kol, q = G.nakup(t, i, kk), s = { ...t, post: t.post.map((v, k) => (k === i ? v + Math.max(1, q.k) : v)) }, tb = turbo > 0 ? 2 : 1, imaSkl = t.his[i], polna = imaSkl && G.polnoSkl(t, i);
+      const premalo = !q.ok && q.c > G.drzi(t, i);
+      return { n: r.postaja[lang], p: `${st(G.proizv(t, i) * tb)} ${rod} ${L('na uro', 'per hour')}${tb > 1 ? ', 2×' : ''}`, z: n, img: ROBOT_STILLS[r.id], t: <>
+        {imaSkl && <Zav ime={r.postaja[lang]} k={zav} f={setZav} l={[['a', L('Nadgradi', 'Upgrade')], ['b', L('Skladišče', 'Warehouse'), polna || G.lahkoNad(t, i) ? 1 : 0]]} />}
+        {zav === 'a' || !imaSkl ? <>
+          <div className="v-mat"><span>{L('Do dvojne proizvodnje', 'To double output')}</span><span>{L(`raven ${mej}`, `level ${mej}`)}</span></div>
+          <div className="v-zob" style={barva(r.c)} role="img" aria-label={`${n % 25} ${L('od', 'of')} 25`}>{Array.from({ length: 25 }, (_, k) => <i key={k} className={k < n % 25 ? 'je' : ''} />)}</div>
+          {n >= m ? <><p>{L(`Delavnica je na vrhu. Nadgradi ${ime} v pisarni in raste naprej.`, `The workshop is at its top. Upgrade ${ime} in the office and it grows again.`)}</p><Gumb ime={L('Pojdi v pisarno', 'Go to the office')} f={() => nastavi('pisarne', { v: 'pis', i })} /></>
+            : <><div className="v-kol" role="group" aria-label={L('Koliko ravni', 'How many levels')}>{[1, 10, 25].map((x) => <button type="button" key={x} aria-pressed={kol === x} onClick={() => setKol(x)}>{x === 25 ? `${L('do', 'to')} ${mej}` : `+${x}`}</button>)}</div>
+              <Gumb on={q.ok} f={() => akcije.postaja(i, kk)} ime={L(`Nadgradi na raven ${n + q.k}`, `Upgrade to level ${n + q.k}`)} cena={<><Ikona k={i} c={q.ok ? '#0b5b31' : r.c} />{st(q.c)}</>} />
+              <p className="v-m sr">{premalo ? <button type="button" className="v-pov" onClick={() => setZav('b')}>{L('Toliko ne gre v skladišče. Dodaj nadstropje.', 'That much does not fit. Add a floor.')}<N k="des" s={15} /></button> : q.ok ? L(`${st(G.proizv(t, i) * tb)} na uro postane ${st(G.proizv(s, i) * tb)}`, `${st(G.proizv(t, i) * tb)} per hour becomes ${st(G.proizv(s, i) * tb)}`) : L(`na voljo čez ${G.cas((q.c - t.mat[i]) / (G.proizv(t, i) * tb), lang)}`, `ready in ${G.cas((q.c - t.mat[i]) / (G.proizv(t, i) * tb), lang)}`)}</p></>}</>
+          : <><div className="v-nadst" style={barva(r.c)}><div role="img" aria-label={`${t.nad[i]} ${L('od', 'of')} ${G.NADSTROPIJ}`}>{Array.from({ length: G.NADSTROPIJ }, (_, k) => { const e = G.NADSTROPIJ - 1 - k, pl = t.nad[i] < G.NADSTROPIJ ? (t.mat[i] / G.drzi(t, i)) * t.nad[i] : G.zaloga(t, i) * G.NADSTROPIJ; return <i key={k} className={e >= t.nad[i] ? 'ni' : ''}><u style={{ transform: `scaleX(${Math.max(0, Math.min(1, pl - e))})` }} /></i>; })}</div>
+            <div><b>{t.nad[i]} {L('od', 'of')} {G.NADSTROPIJ} {L('nadstropij', 'floors')}</b><small>{t.nad[i] < G.NADSTROPIJ ? `${st(t.mat[i])} ${L('od', 'of')} ${st(G.drzi(t, i))}` : `${st(t.mat[i])} ${rod}`}</small>{polna && <strong>{L('Polno, delavnica čaka.', 'Full, the workshop waits.')}</strong>}</div></div>
+            {t.nad[i] < G.NADSTROPIJ ? <><Gumb zlat on={G.lahkoNad(t, i)} f={() => akcije.nadstropje(i)} ime={L(`Dodaj ${t.nad[i] + 1}. nadstropje`, `Add floor ${t.nad[i] + 1}`)} cena={<><Ikona k={i} c={G.lahkoNad(t, i) ? '#5a3c00' : r.c} />{st(G.SKM_CENA[t.nad[i] - 1])}</>} /><p className="v-m sr">{t.nad[i] === G.NADSTROPIJ - 1 ? L('Šesto nadstropje nima več omejitve.', 'The sixth floor has no limit.') : L('Višje skladišče rabiš za večjo Kovnico.', 'A bigger Mint needs a taller warehouse.')}</p></> : <p className="v-m sr">{L('Skladišče je na vrhu in nima več omejitve.', 'The warehouse is at its top and has no limit.')}</p>}</>}</> };
     }
     if (okno.v === 'nar') {
       const os = Math.max(0, G.NAR_DAN - t.nar.opr), ck = (t.nar.naslednje - Date.now()) / 36e5;
-      return <><h2>{L('Naročila', 'Orders')}</h2><p>{L(`Oddaj material in dobiš ${st(G.NAR_MRX)} mRX ter ${G.NAR_RXP} RXP za ligo. Danes še ${os} od ${G.NAR_DAN}.`, `Deliver material for ${st(G.NAR_MRX)} mRX and ${G.NAR_RXP} league RXP. ${os} of ${G.NAR_DAN} left today.`)}</p>
-        {t.nar.l.map((o) => <div className="v-nar" key={o.id}>{o.b.map((b, k) => <Mat key={b} k={b} ime={G.ROB[b].mat[lang]} vr={`${st(Math.min(t.mat[b], o.kol[k]))} ${L('od', 'of')} ${st(o.kol[k])}`} d={t.mat[b] / o.kol[k]} c={G.ROB[b].c} />)}
-          <button type="button" className="v-gl" disabled={!G.lahkoNar(t, o)} onClick={() => akcije.oddaj(o.id)}>{L('Oddaj za', 'Deliver for')} {st(G.NAR_MRX)} mRX</button></div>)}
-        {t.nar.l.length < 3 && <p className="v-m">{os <= t.nar.l.length ? L('Nova naročila pridejo jutri.', 'New orders arrive tomorrow.') : ck > 0 ? L(`Novo naročilo čez ${G.cas(ck, lang)}.`, `Next order in ${G.cas(ck, lang)}.`) : ''}</p>}</>;
+      return { n: L('Naročila', 'Orders'), p: L(`danes še ${os} od ${G.NAR_DAN}`, `${os} of ${G.NAR_DAN} left today`), ik: <N k="ska" s={27} c="#ff9d6b" />, t: <><p>{L(`Oddaj material in dobiš ${st(G.NAR_MRX)} mRX ter ${G.NAR_RXP} RXP za ligo.`, `Deliver material for ${st(G.NAR_MRX)} mRX and ${G.NAR_RXP} league RXP.`)}</p>
+        {t.nar.l.map((o) => <div className="v-kart" key={o.id}>{o.b.map((b, k) => <Mat key={b} k={b} ime={G.ROB[b].mat[lang]} vr={`${st(Math.min(t.mat[b], o.kol[k]))} ${L('od', 'of')} ${st(o.kol[k])}`} d={t.mat[b] / o.kol[k]} c={G.ROB[b].c} />)}
+          <Gumb on={G.lahkoNar(t, o)} f={() => akcije.oddaj(o.id)} ime={L('Oddaj', 'Deliver')} cena={<>+<Ikona k="mrx" c="#0b5b31" />{st(G.NAR_MRX)}</>} /></div>)}
+        {t.nar.l.length < 3 && <p className="v-m">{os <= t.nar.l.length ? L('Nova naročila pridejo jutri.', 'New orders arrive tomorrow.') : ck > 0 ? L(`Novo naročilo čez ${G.cas(ck, lang)}.`, `Next order in ${G.cas(ck, lang)}.`) : ''}</p>}</> };
     }
-    if (okno.v === 'sir') return <><h2>{L('Širitev', 'Expansion')}</h2><p>{L('Vsaka raven doda 5 % k vsem materialom. Prva raven stavbo postavi za pisarnami.', 'Each level adds 5% to every material. The first one raises the building behind the offices.')}</p>
-      {G.SIR.map((x, s) => { const ce = G.cenaS(t, s), min = Math.min(...t.mat); return <div className="v-nar" key={x.en}><Mat ime={`${x[lang]}, ${L('raven', 'level')} ${t.sir[s]}`} vr={`${st(Math.min(min, ce))} ${L('od', 'of')} ${st(ce)}`} d={min / ce} c="#e9b949" />
-        <button type="button" className="v-gl" disabled={!G.lahkoS(t, s)} onClick={() => akcije.siri(s)}>{t.sir[s] ? L('Nadgradi', 'Upgrade') : L('Zgradi', 'Build')}: {st(ce)} {L('vsakega materiala', 'of every material')}</button></div>; })}</>;
-    if (okno.v === 'nas') return <Nastavitve p={p} L={L} />;
-    // Več: polni se počasi, zaklenjeno pove, kako se odpre
-    const star = G.krog(t) > 0, a1 = star || t.post[0] > 0, a2 = star || t.post[0] >= 10, a3 = star || t.pis[1] > 0, a4 = star || t.pis[2] > 0, a5 = G.barv(t) === G.N;
-    const m0 = L('po prvem malem robotku', 'after the first mini robot'), m10 = L('ko je Žaga na ravni 10', 'at Sawmill level 10');
-    const V: [string, string, boolean, string, () => void, number?][] = [
-      ['✅', L('Naloge', 'Quests'), a2, m10, () => akcije.odpri('naloge'), p.naloge],
-      ['⚡', turbo > 0 ? `Turbo ${G.cas(turbo, lang)}` : L(`2× Turbo, ${Math.floor(p.energy)} od 35 ⚡`, `2× Turbo, ${Math.floor(p.energy)} of 35 ⚡`), a2, m10, akcije.turbo],
-      ['🛍️', L('Trgovina', 'Shop'), a1, m0, () => akcije.odpri('trgovina')],
-      ['📅', p.sestanekOk ? L('Sestanek opravljen', 'Meeting done') : L('Dnevni sestanek', 'Daily meeting'), a2, m10, () => akcije.odpri('sestanek'), p.sestanekOk ? 0 : 1],
-      ['🏆', L('Liga', 'League'), a3, L('ko zbudiš Arhitekta', 'when the Architect wakes up'), () => akcije.odpri('liga')],
-      ['📦', L('Naročila', 'Orders'), a4, L('ko zbudiš Bankirja', 'when the Banker wakes up'), () => nastavi('vas', { v: 'nar', i: 0 }), t.nar.l.filter((o) => G.lahkoNar(t, o)).length],
-      ['💡', L('Predlogi robotkov', 'Robot proposals'), a4, L('ko zbudiš Bankirja', 'when the Banker wakes up'), () => akcije.odpri('predlogi'), p.predlogi],
-      ['🏗️', L('Širitev', 'Expansion'), a5, L('ko dela vseh šest barv', 'when all six colours work'), () => nastavi('vas', { v: 'sir', i: 0 })],
-      ['🏙️', L('Novo mesto', 'New city'), t.kov >= 50 || G.krog(t) > 0, L('ko je Kovnica na ravni 50', 'at Mint level 50'), () => nastavi('vas', { v: 'mesto', i: 0 }), G.lahkoMesto(t) ? 1 : 0],
-      ['⏱️', L('Nagrada za igranje', 'Play reward'), true, '', () => akcije.odpri('aktivnost')],
-      ['🤖', L('3D studio robotkov', '3D robot studio'), true, '', () => akcije.odpri('studio')],
-      ['🌐', 'RX Portal', true, '', () => akcije.odpri('portal')],
-      ['📜', L('Dnevnik', 'Activity log'), true, '', () => akcije.odpri('dnevnik')],
-      ['⚙️', L('Nastavitve', 'Settings'), true, '', () => nastavi(pogled, { v: 'nas', i: 0 })],
-    ];
-    return <><h2>{L('Več', 'More')}</h2><div className="v-vec">{V.map(([ik, n, odprt, kdaj, f, st1]) => <button type="button" key={n} disabled={!odprt} onClick={f} className={odprt && st1 ? 'pika' : ''}><i aria-hidden="true">{ik}</i><b>{n}</b>{!odprt && <small>{kdaj.startsWith('ko ') ? 'Odpre se,' : L('Odpre se', 'Opens')} {kdaj}</small>}</button>)}</div></>;
+    if (okno.v === 'sir') return { n: L('Širitev', 'Expansion'), p: L('vsaka raven doda 5 % vsem materialom', 'each level adds 5% to every material'), ik: <N k="sir" s={27} c="#ffc93c" />, t: <>{G.SIR.map((x, s) => { const ce = G.cenaS(t, s), min = Math.min(...t.mat); return <div className="v-kart" key={x.en}><Mat ime={`${x[lang]}, ${L('raven', 'level')} ${t.sir[s]}`} vr={`${st(Math.min(min, ce))} ${L('od', 'of')} ${st(ce)}`} d={min / ce} c="#e9b949" />
+        <Gumb on={G.lahkoS(t, s)} f={() => akcije.siri(s)} ime={t.sir[s] ? L('Nadgradi', 'Upgrade') : L('Zgradi', 'Build')} cena={`${st(ce)} ${L('vsakega', 'of each')}`} /></div>; })}</> };
+    if (okno.v === 'pomoc') return { n: L('Kako igram', 'How to play'), p: L('pet korakov in znaš vse', 'five steps and you know it all'), ik: <N k="vpr" s={27} c="#fbf5ec" />, t: <><ol className="v-pom">{([['pis', L('Zbudi robotka', 'Wake a robot'), L('Vsak ima svojo glavno pisarno. Zbudiš ga z materialom prejšnjega.', "Each has a main office. Wake him with the previous robot's material.")], ['vas', L('Kupi mu delavnico in malo pisarno', 'Buy him a workshop and a small office'), L('Mali robotki tam delajo material, tudi ko te ni.', 'Mini robots make material there, even while you are away.')], ['mrx', L('Zgradi in nadgrajuj Kovnico', 'Build and upgrade the Mint'), L('Iz materiala raste in kuje vedno več mRX.', 'It grows from material and makes more and more mRX.')], ['ska', L('Napolni skladišče', 'Fill the warehouse'), L('Vseh šest robotkov skupaj dela izdelke, tovornjak jih odpelje za mRX.', 'All six robots make products together and the truck sells them for mRX.')], ['dia', L('Zamenjaj', 'Exchange'), L('1.000 mRX je 1 RX, 100 RX je 1 diamant. Veljajo v vseh igrah RAXDEV.', '1,000 mRX is 1 RX, 100 RX is 1 diamond. They work in all RAXDEV games.')]] as [string, string, string][]).map(([ik, n, o]) => <li key={n}><i className="v-zn">{ik === 'mrx' || ik === 'dia' ? <Ikona k={ik} c={ik === 'mrx' ? 'var(--kov)' : '#7fd8ff'} /> : <N k={ik} s={21} />}</i><div><b>{n}</b><span>{o}</span></div></li>)}</ol><p className="v-m">{L('Ne veš, kaj naprej? Dotakni se vrstice nad gumbi, pelje te naravnost tja.', 'Not sure what is next? Tap the line above the buttons and it takes you there.')}</p></> };
+    if (okno.v === 'nas') return { n: L('Nastavitve', 'Settings'), p: L('shranijo se same', 'saved automatically'), ik: <N k="zob" s={27} c="#fbf5ec" />, t: <Nastavitve p={p} L={L} /> };
+    // Meni: štiri velike ploščice, tri majhne in pot do Novega mesta. Zaklenjeno pove, kako se odpre.
+    const pl = (ik: string, c: string, n: string, op: string, odprt: boolean, f: () => void, pika = 0) => <button type="button" key={n} disabled={!odprt} onClick={f} className={pika ? 'pika' : ''}><span><N k={ik} s={30} w={1.8} c={odprt ? c : undefined} />{!odprt && <N k="klj" s={17} />}</span><b>{n}</b><small>{op}</small></button>;
+    const mala = (ik: string, n: string, f: () => void) => <button type="button" key={n} onClick={f}><N k={ik} s={23} />{n}</button>;
+    return { n: L('Meni', 'Menu'), p: L('vse ostalo na enem mestu', 'everything else in one place'), ik: <N k="men" s={27} w={2.4} c="#fbf5ec" />, t: <>
+      <button type="button" className="n-portal" onClick={() => akcije.odpri('portal')}><i><Ikona k="rx" c="#35d07f" /></i><span><b>RX Portal</b><small>{L('vse igre, en račun, isti RX', 'every game, one account, the same RX')}</small></span><N k="des" s={20} w={2.6} /></button>
+      <div className="n-pl">
+        {pl('vre', 'var(--i1)', L('Trgovina', 'Shop'), imaDen ? L('pospeški in videz', 'boosts and looks') : L('po prvi delavnici', 'after the first workshop'), imaDen, () => nastavi(pogled, { v: 'trg', i: 0 }))}
+        {pl('rob', 'var(--i2)', L('3D studio', '3D studio'), a3 ? L('obleci robotke', 'dress the robots') : L('ko zbudiš Arhitekta', 'when the Architect wakes up'), a3, () => akcije.odpri('studio'))}
+        {lin ? pl('ska', 'var(--i3)', L('Skladišče', 'Warehouse'), `${skatel(Math.floor(t.lin.sk), lang)} ${L('od', 'of')} ${G.sklMax(t)}`, true, () => nastavi('pisarne', { v: 'skl', i: 0 }), t.lin.sk >= G.VELIKA ? 1 : 0) : pl('ska', 'var(--i3)', L('Naročila', 'Orders'), a4 ? L(`danes še ${Math.max(0, G.NAR_DAN - t.nar.opr)}`, `${Math.max(0, G.NAR_DAN - t.nar.opr)} left today`) : L('ko zbudiš Inženirja', 'when the Engineer wakes up'), a4, () => nastavi('vas', { v: 'nar', i: 0 }), narOk)}
+        {pl('sir', 'var(--i1)', L('Širitev', 'Expansion'), a5 ? L('+5 % vsem materialom', '+5% to every material') : L('ko dela vseh šest barv', 'when all six colours work'), a5, () => nastavi('vas', { v: 'sir', i: 0 }))}
+      </div>
+      <div className="n-mala">{mala('zob', L('Nastavitve', 'Settings'), () => nastavi(pogled, { v: 'nas', i: 0 }))}{mala('vpr', L('Kako igram', 'How to play'), () => nastavi(pogled, { v: 'pomoc', i: 0 }))}{mala('dne', L('Dnevnik', 'Log'), () => nastavi(pogled, { v: 'dne', i: 0 }))}</div>
+      <button type="button" className={`n-mesto${G.lahkoMesto(t) ? ' pika' : ''}`} disabled={t.kov < 50 && !star} onClick={() => nastavi('vas', { v: 'mesto', i: 0 })}><N k="mes" s={26} w={1.8} /><span><b>{L('Novo mesto', 'New city')}</b><Crta d={t.kov / (t.kov < 50 && !star ? 50 : 100)} c="#ffc93c" /><small>{L(`Kovnica raven ${t.kov} od ${t.kov < 50 && !star ? 50 : 100}`, `Mint level ${t.kov} of ${t.kov < 50 && !star ? 50 : 100}`)}</small></span></button></> };
   };
 
-  const okB = okno ? (okno.v === 'kov' || okno.v === 'sir' || okno.v === 'mesto' ? '#e9b949' : okno.v === 'post' || okno.v === 'pis' ? G.ROB[okno.i]?.c ?? '#35d07f' : '#35d07f') : '';
-  const chip = (c1: string, v: string, m: string, k: string, f?: () => void) => { const E = f ? 'button' : 'div'; return <E key={k} type={f ? 'button' : undefined} onClick={f} className="v-chip" style={barva(c1)}><Ikona k={k} c={c1} /><b>{v}</b><small>{m}</small></E>; };
+  const v = vsebina(), sefD = t.odp ? t.sef / G.sefMax(t) : 0, orah = sefD >= ORAH_OD, zeton = 'var(--kov)';
+  const zavih = (k: 'vas' | 'pisarne' | 'nag' | 'vec', akt1: boolean, ik: string, n: string, pika: number | boolean, f: () => void, zakl = false) => <button type="button" data-z={k} aria-pressed={akt1} disabled={zakl} onClick={f}><N k={zakl ? 'klj' : ik} s={zakl ? 20 : 23} />{n}{pika ? <i className={typeof pika === 'number' ? '' : 'p'}>{typeof pika === 'number' ? pika : ''}</i> : null}</button>;
+  const meniOkna = okno && ['vec', 'nas', 'pomoc', 'dne', 'trg', 'mesto', 'sir', 'nar'].includes(okno.v), brezZav = okno && ['den', 'nag', 'mat'].includes(okno.v);
   return (
-    <div className={`vas-ui${p.zakrito ? ' zakrito' : ''}${okno ? ' odprto' : ''}`} data-rx-keep>
+    <div className={`vas-ui${p.zakrito ? ' zakrito' : ''}${okno ? ' odprto' : ''}${meniOkna || brezZav || okno?.v === 'skl' ? ' menu' : ''}`} data-rx-keep onClickCapture={(e) => { if ((e.target as Element).closest?.('button')) soundEngine.playTap(); }}>
       <div className="v-nap" aria-hidden={!proste}>{NAPISI.map((a, n) => {
-        const r = G.ROB[a.i]; let s: string, ok = false;
-        if (a.v === 'post') { ok = !!t.post[a.i] && G.nakup(t, a.i, 1).ok; s = !t.pis[a.i] ? L('spi', 'asleep') : t.post[a.i] ? `${L('raven', 'level')} ${t.post[a.i]}` : L('čaka malega', 'needs a mini'); }
-        else if (a.v === 'kov') { ok = G.lahkoK(t) || G.lahkoMesto(t); s = G.lahkoMesto(t) ? L('raven 100!', 'level 100!') : ok ? L('nadgradi me!', 'upgrade me!') : `${L('raven', 'level')} ${t.kov}`; } else { ok = lahkoPis(a.i); s = t.pis[a.i] ? `${L('nivo', 'level')} ${t.pis[a.i]}` : ok ? L('zbudi me!', 'wake me up!') : L('spi', 'asleep'); }
-        return <button type="button" key={n} ref={(e) => { nap.current[n] = e; }} tabIndex={proste ? 0 : -1} style={barva(a.c)} className={`${ok ? 'ok' : ''}${viden.current[n] ? ' da' : ''}`} onClick={() => nastavi(pogled, { v: a.v, i: a.i })}><b>{a.v === 'kov' ? L('Kovnica RX', 'RX Mint') : G.polno(a.i, lang)}</b><span>{s}</span>{((a.v === 'post' && !!t.post[a.i]) || (a.v === 'kov' && !!t.post[0])) && <Crta d={a.v === 'kov' ? polnost : G.zaloga(t, a.i)} c={a.v === 'kov' ? '#ffc93c' : ok ? '#0a1218' : a.c} />}</button>;
+        const r = G.ROB[a.i]; let ok = false, z: React.ReactNode, ime = '', op = '';
+        if (a.v === 'post') { const dela = !!t.post[a.i]; ok = (G.lahkoDelavnica(t, a.i) && p.mrx >= G.DEL_CENA[a.i]) || G.lahkoHisa(t, a.i) || (G.lahkoNad(t, a.i) && G.polnoSkl(t, a.i)) || (dela && G.nakup(t, a.i, 1).ok); z = dela ? t.post[a.i] : ok ? <N k="gor" s={14} w={3} /> : <N k="klj" s={13} w={2.5} />; ime = r.postaja[lang]; op = dela ? `${L('raven', 'level')} ${t.post[a.i]}` : ok ? L('odpri me', 'open me') : L('zaklenjeno', 'locked'); }
+        else if (a.v === 'skl') { const q = Math.floor(t.lin.sk); ok = lin && q >= G.VELIKA; z = lin ? q : <N k="klj" s={13} w={2.5} />; ime = ok ? L('Pošlji tovornjak', 'Send the truck') : L('Skladišče', 'Warehouse'); }
+        else if (a.v === 'soba') { z = <N k="klj" s={13} w={2.5} />; ime = a.i ? L('3D studio', '3D studio') : L('Sejna soba', 'Meeting room'); }
+        else if (a.v === 'kov') { ok = t.odp ? G.lahkoK(t) || G.lahkoMesto(t) : G.lahkoKovnica(t); z = t.odp ? t.kov : <N k="sir" s={14} w={2.4} />; ime = t.odp ? L('Kovnica', 'Mint') : ok ? L('Zgradi Kovnico', 'Build the Mint') : L('Gradbišče', 'Building site'); }
+        else { ok = lahkoPis(a.i); z = t.pis[a.i] || <N k="luna" s={14} w={2.5} />; ime = t.pis[a.i] ? r.ime[lang] : ok ? L(`Zbudi: ${r.ime.sl}`, `Wake: ${r.ime.en}`) : r.ime[lang]; op = t.pis[a.i] ? `${L('nivo', 'level')} ${t.pis[a.i]}` : L('spi', 'asleep'); }
+        return <button type="button" key={n} ref={(e) => { nap.current[n] = e; }} tabIndex={proste ? 0 : -1} style={barva(a.c)} className={`${ok ? 'ok' : ''}${viden.current[n] ? ' da' : ''}`} aria-label={`${ime}${op ? `, ${op}` : ''}`} onClick={() => nastavi(pogled, { v: a.v, i: a.i })}><i>{z}</i><b>{ime}</b>{ok && (a.v !== 'post' || !!t.post[a.i]) && a.v !== 'skl' && !!(a.v !== 'pis' || t.pis[a.i]) && <N k="gor" s={16} w={3} />}</button>;
       })}</div>
       <header className="v-gl0" ref={glava}>
         <div className="v-den">
-          {chip('#f4f8f6', st(p.mrx), 'mRX', 'mrx', imaDen ? akcije.menjalnica : undefined)}
-          {imaDen && chip('#35d07f', st(p.rx), 'RX', 'rx', akcije.menjalnica)}
-          {imaDen && chip('#7fd8ff', st(p.gems), L('diamanti', 'diamonds'), 'dia', () => akcije.odpri('trgovina'))}
+          <button type="button" className="v-chip velik" disabled={!imaDen} onClick={() => nastavi(pogled, okno?.v === 'den' ? null : { v: 'den', i: 0 })} aria-label={`${st(p.mrx)} mRX, ${L('denarnica', 'wallet')}`}><Ikona k="mrx" c={zeton} /><span><b>{st(p.mrx)}</b><small>{t.odp ? `+${st(G.mrxUra(t) + (lin ? G.linUra(t, false) * G.SKATLA : 0))} ${L('na uro', 'per hour')}` : L('prvi zaslužek čaka', 'first earnings await')}</small></span></button>
+          {imaDen && <div className="v-par"><button type="button" className="v-chip" onClick={() => nastavi(pogled, okno?.v === 'den' ? null : { v: 'den', i: 0 })} aria-label={`${st(p.rx)} RX`}><Ikona k="rx" c="#35d07f" /><b>{st(p.rx)}</b></button><button type="button" className="v-chip" onClick={() => nastavi(pogled, okno?.v === 'trg' ? null : { v: 'trg', i: 0 })} aria-label={`${st(p.gems)} ${L('diamantov', 'diamonds')}`}><Ikona k="dia" c="#7fd8ff" /><b>{st(p.gems)}</b></button></div>}
         </div>
-        {p.skupniRacun ? <div data-rx-slot data-compact className="v-racun" /> : <button type="button" className="v-racun" onClick={() => akcije.odpri('racun')} aria-label={L('Račun in prijava', 'Account and sign-in')}>{p.prijavljen ? '👤' : 'G'}</button>}
-        <div className="v-mats">{G.ROB.map((r, i) => t.pis[i] ? <button type="button" key={r.id} className="v-mt" style={barva(r.c)} onClick={() => nastavi('vas', { v: 'post', i })} aria-label={`${r.mat[lang]}: ${st(t.mat[i])}, +${st(G.proizv(t, i))} ${L('na uro', 'per hour')}`}><Ikona k={i} c={r.c} /><b>{G.st(t.mat[i], lang, w0)}</b><small>{r.mat[lang]}{w0 ? '' : `, +${G.st(G.proizv(t, i) * (turbo > 0 ? 2 : 1), lang, true)}/h`}</small></button> : null)}</div>
+        {p.skupniRacun ? <div data-rx-slot data-compact className="v-racun" /> : <button type="button" className="v-racun" onClick={() => akcije.odpri('racun')} aria-label={L('Račun in prijava', 'Account and sign-in')}>{p.prijavljen ? <N k="rob" s={24} /> : 'G'}</button>}
+        {t.post[0] > 0 && <button type="button" className="v-mats" aria-expanded={okno?.v === 'mat'} aria-label={L('Materiali', 'Materials')} onClick={() => nastavi(pogled, okno?.v === 'mat' ? null : { v: 'mat', i: 0 })}>{G.ROB.map((r, i) => <span key={r.id} className={t.his[i] && G.polnoSkl(t, i) ? 'poln' : ''} style={barva(r.c)}>{t.pis[i] ? <><Ikona k={i} c={r.c} /><em>{G.st(t.mat[i], lang, true)}</em><u><s style={{ transform: `scaleX(${Math.min(1, t.his[i] ? (t.nad[i] < G.NADSTROPIJ ? t.mat[i] / G.drzi(t, i) : G.zaloga(t, i)) : t.mat[i] / G.HIS_CENA[i]).toFixed(3)})` }} /></u></> : <><N k="klj" s={17} /><u /></>}</span>)}<N k="des" s={16} /></button>}
+        {proste && <div className="v-ob">
+          {p.zaboj && <button type="button" onClick={akcije.zaboj} aria-label={L('Zlati zaboj', 'Golden crate')}><N k="dar" s={25} /></button>}
+          {p.dron && <button type="button" onClick={akcije.dron} aria-label={L('VIP dron', 'VIP drone')}><N k="dron" s={25} /></button>}
+          {turbo > 0 && <span><N k="str" s={15} />{G.cas(turbo, lang)}</span>}
+        </div>}
       </header>
-      {proste && <div className="v-ob">
-        {p.zaboj && <button type="button" onClick={akcije.zaboj}>🎁 {L('Zlati zaboj', 'Golden crate')}</button>}
-        {p.dron && <button type="button" onClick={akcije.dron}>🛸 {L('VIP dron', 'VIP drone')}</button>}
-        {turbo > 0 && <span>⚡ 2× {G.cas(turbo, lang)}</span>}
-      </div>}
-      {okno && <section className="v-okno" style={barva(okB)} aria-label={L('Podrobnosti', 'Details')}><button type="button" className="v-zapri" aria-label={L('Zapri', 'Close')} onClick={zapri}>×</button><div>{vsebina()}</div></section>}
+      {v && <section className={`v-okno o-${okno!.v}`} aria-label={v.n}><div className={`v-deska${v.img ? ' z-img' : ''}`}>{v.img ? <img src={v.img} alt="" className={v.spi ? 'spi' : ''} /> : <i>{v.ik}</i>}<div><h2>{v.n}</h2>{v.p && <p>{v.p}</p>}</div>{v.z !== undefined && <strong>{v.z}</strong>}<button type="button" className="v-zapri" aria-label={L('Zapri', 'Close')} onClick={zapri}><N k="x" s={24} w={2.6} /></button></div><div className="v-telo">{v.t}</div></section>}
       <footer className="v-dno">
-        {sf >= 10 && <button type="button" className={`v-pober${poln ? ' poln' : ''}`} onClick={akcije.poberi}>{poln ? L('Sef je poln! ', 'The vault is full! ') : ''}{L('Poberi', 'Collect')} {st(sf)} mRX</button>}
-        <button type="button" className={`v-cilj${c.d >= 1 ? ' poln' : ''}`} onClick={naCilj}><small>{L('Naslednji cilj', 'Next goal')}</small><span>{c.txt}</span><Crta d={Math.max(0.03, c.d)} /></button>
-        <nav className="v-zav" aria-label={L('Pogled', 'View')}>
-          <button type="button" aria-pressed={pogled === 'vas'} className={pogled !== 'vas' && (G.lahkoK(t) || t.post.some((n, i) => n && G.nakup(t, i, 1).ok)) ? 'pika' : ''} onClick={() => nastavi('vas', null)}>{L('Vas', 'Village')}</button>
-          <button type="button" aria-pressed={pogled === 'pisarne'} className={pogled !== 'pisarne' && G.ROB.some((_, i) => lahkoPis(i)) ? 'pika' : ''} onClick={() => nastavi('pisarne', null)}>{L('Pisarne', 'Offices')}</button>
-          {imaDen && <button type="button" aria-pressed={false} className={p.mrx >= 1000 ? 'pika' : ''} onClick={akcije.menjalnica}>{L('Menjalnica', 'Exchange')}</button>}
-          <button type="button" aria-pressed={false} className={vecNovo ? 'pika' : ''} onClick={() => nastavi(pogled, { v: 'vec', i: 0 })}>{L('Več', 'More')}</button>
+        {!okno && <button type="button" className={`v-cilj${c.d >= 1 ? ' poln' : ''}${kor ? ' korak' : ''}`} onClick={naCilj}>
+          {kor ? <img src={ROBOT_STILLS[G.ROB[0].id]} alt="" /> : <i className="v-zn">{c.kam === 'pis' || c.kam === 'post' ? <Ikona k={c.i} c={G.ROB[c.i]?.c} /> : c.kam === 'skl' ? <N k="ska" s={22} /> : <Ikona k="mrx" c={zeton} />}</i>}
+          <span>{kor && <u role="img" aria-label={L(`Korak ${kor.n} od ${G.KORAKOV}`, `Step ${kor.n} of ${G.KORAKOV}`)}>{Array.from({ length: G.KORAKOV }, (_, k) => <s key={k} className={k < kor.n ? 'je' : ''} />)}</u>}<b>{c.txt}</b>{kor && <em>{kor.o[lang]}</em>}{!kor && <Crta d={Math.max(0.03, c.d)} />}</span>
+          <strong>{kor ? L('Pokaži mi', 'Show me') : c.kam === 'sef' ? L('Poberi', 'Collect') : L('Pojdi', 'Go')}</strong></button>}
+        <nav className="v-zav" aria-label={L('Glavni meni', 'Main menu')}>
+          {zavih('vas', !meniOkna && !brezZav && pogled === 'vas', 'vas', L('Vas', 'Village'), pogled !== 'vas' && (G.lahkoK(t) || t.post.some((n, i) => n && G.nakup(t, i, 1).ok)), () => nastavi('vas', null))}
+          {zavih('pisarne', !meniOkna && !brezZav && pogled === 'pisarne', 'pis', L('Pisarne', 'Offices'), pogled !== 'pisarne' && G.ROB.some((_, i) => lahkoPis(i)), () => nastavi('pisarne', null))}
+          <button type="button" className={`v-pober${poln ? ' poln' : ''}${orah ? ' orah' : ''}${t.odp ? '' : ' zakl'}`} disabled={!t.odp || sf < 1} onClick={akcije.poberi} aria-label={t.odp ? `${L('Poberi', 'Collect')} ${st(sf)} mRX` : L('Sef se odpre s Kovnico', 'The vault opens with the Mint')} style={{ '--d': `${(sefD * 100).toFixed(1)}%` } as React.CSSProperties}><span><Orah zlat={poln} /></span><b>{t.odp ? <>{L('Poberi', 'Collect')} {G.st(sf, lang, true)}</> : L('Zaprto', 'Closed')}</b></button>
+          {zavih('nag', okno?.v === 'nag', 'dar', L('Nagrade', 'Rewards'), nagSt, () => nastavi(pogled, okno?.v === 'nag' ? null : { v: 'nag', i: 0 }), !imaDen)}
+          {zavih('vec', !!meniOkna, 'men', L('Meni', 'Menu'), meniNovo, () => nastavi(pogled, okno?.v === 'vec' ? null : { v: 'vec', i: 0 }))}
         </nav>
       </footer>
     </div>
@@ -229,15 +275,17 @@ export const VasUI: React.FC<Props> = (p) => {
 type Nac = 'day' | 'sunset' | 'night' | 'auto';
 function Nastavitve({ p, L }: { p: Props; L: (a: string, b: string) => string }) {
   const beri = (k: string, z: string) => { try { return localStorage.getItem(k) ?? z; } catch { return z; } };
-  const [nac, setNac] = useState<Nac>(() => beri('rxhq_atmosphere_mode', 'day') as Nac), [eco, setEco] = useState(() => beri('rxhq_eco_3d_v2', '0') === '1');
+  const [nac, setNac] = useState<Nac>(() => beri('rxhq_atmosphere_mode', 'day') as Nac), [eco, setEco] = useState(() => beri('rxhq_eco_3d_v2', '0') === '1'), tema = useUiTheme(), [, r] = useState(0);
+  useEffect(() => soundEngine.subscribe(() => r((n) => n + 1)), []);
   const poslji = (d: { atmos?: Nac; eco?: boolean }) => window.dispatchEvent(new CustomEvent('rxhq:3d', { detail: d }));
-  const vr = (ime: string, vse: [string, boolean, () => void][]) => <div className="v-nast"><span>{ime}</span><div className="v-kol" style={{ gridTemplateColumns: `repeat(${vse.length},1fr)` }}>{vse.map(([n, a, f]) => <button type="button" key={n} aria-pressed={a} onClick={f}>{n}</button>)}</div></div>;
-  const n1 = (v: Nac) => () => { setNac(v); poslji({ atmos: v }); };
-  return <><h2>{L('Nastavitve', 'Settings')}</h2>
-    {vr(L('Jezik', 'Language'), [['Slovenščina', p.lang === 'sl', () => p.lang !== 'sl' && p.akcije.jezik()], ['English', p.lang === 'en', () => p.lang !== 'en' && p.akcije.jezik()]])}
-    {vr(L('Zvok', 'Sound'), [[L('Vklopljen', 'On'), !p.muted, () => p.muted && p.akcije.zvok()], [L('Izklopljen', 'Off'), p.muted, () => !p.muted && p.akcije.zvok()]])}
-    {vr(L('Glasba', 'Music'), [[L('Vklopljena', 'On'), p.glasba, () => !p.glasba && p.akcije.glasba()], [L('Izklopljena', 'Off'), !p.glasba, () => p.glasba && p.akcije.glasba()]])}
-    {vr(L('Svetloba', 'Light'), [[L('Dan', 'Day'), nac === 'day', n1('day')], [L('Zahod', 'Sunset'), nac === 'sunset', n1('sunset')], [L('Noč', 'Night'), nac === 'night', n1('night')], [L('Po uri', 'By clock'), nac === 'auto', n1('auto')]])}
-    {vr(L('Slika', 'Graphics'), [[L('Ostra', 'Sharp'), !eco, () => { setEco(false); poslji({ eco: false }); }], [L('Varčna z baterijo', 'Battery saver'), eco, () => { setEco(true); poslji({ eco: true }); }]])}
-    <button type="button" className="v-dr" onClick={() => p.akcije.odpri('uvod')}>{L('Uvodna stran', 'Welcome page')}</button></>;
+  const vr = (ime: string, l: [string, string][], k: string, f: (k: string) => void) => <div className="v-nast"><span>{ime}</span><Zav ime={ime} l={l} k={k} f={f} /></div>;
+  const zvok = soundEngine.isMuted() ? 'brez' : soundEngine.getSfxVolume() < 0.45 ? 'tiho' : 'vsi';
+  return <>
+    {vr(L('Jezik', 'Language'), [['sl', 'Slovenščina'], ['en', 'English']], p.lang, (k) => { if (k !== p.lang) p.akcije.jezik(); })}
+    {vr(L('Videz', 'Look'), [['t', L('Topla temna', 'Warm dark')], ['s', L('Svetla', 'Light')]], tema === 'cista-temna' ? 't' : 's', (k) => setUiTheme(k === 't' ? 'cista-temna' : 'cista'))}
+    {vr(L('Glasba', 'Music'), [['lounge', L('Topla', 'Warm')], ['zen', L('Mirna', 'Calm')], ['groove', L('Živahna', 'Lively')], ['brez', L('Brez', 'Off')]], soundEngine.isMusicEnabled() && !soundEngine.isMuted() ? soundEngine.getMood() : 'brez', (k) => { if (k === 'brez') { soundEngine.setMusicEnabled(false); return; } if (soundEngine.isMuted()) soundEngine.setMuted(false); soundEngine.setMood(k as 'lounge'); soundEngine.setMusicEnabled(true); })}
+    {vr(L('Zvoki', 'Sounds'), [['vsi', L('Vsi', 'All')], ['tiho', L('Tiho', 'Quiet')], ['brez', L('Brez', 'Off')]], zvok, (k) => { soundEngine.setMuted(k === 'brez'); if (k !== 'brez') { soundEngine.setSfxVolume(k === 'vsi' ? 0.8 : 0.35); soundEngine.playCoin(); } })}
+    {vr(L('Svetloba v vasi', 'Village light'), [['day', L('Dan', 'Day')], ['sunset', L('Zahod', 'Sunset')], ['night', L('Noč', 'Night')], ['auto', L('Po uri', 'By clock')]], nac, (k) => { setNac(k as Nac); poslji({ atmos: k as Nac }); })}
+    {vr(L('Slika', 'Graphics'), [['o', L('Ostra', 'Sharp')], ['v', L('Varčna z baterijo', 'Battery saver')]], eco ? 'v' : 'o', (k) => { setEco(k === 'v'); poslji({ eco: k === 'v' }); })}
+    <button type="button" className="v-dr" onClick={() => p.akcije.odpri('uvod')}>{L('Predstavitvena stran', 'Welcome page')}</button></>;
 }

@@ -7,7 +7,7 @@ import type { VipFlashContract } from './components/RxHqOffice3D';
 import { ToastStack } from './components/ToastStack';
 import { WelcomeBackModal } from './components/WelcomeBackModal';
 import { ActivityReport } from './components/ActivityReport';
-import { ACTIVITY_OPEN_EVENT, oznaciNapredek } from './services/activity';
+import { ACTIVITY_OPEN_EVENT, igralecNapreduje, oznaciNapredek } from './services/activity';
 import { SiSeTu } from './components/SiSeTu';
 import { OglasDron, OGLAS_NAGRADA, ZABOJ_MIN, type OglasNagrada, type OglasVir } from './components/OglasDron';
 import { buyPermanent, spendOnce, watchOwned } from './services/serverShop';
@@ -15,9 +15,6 @@ import { dodajNagrado, izplacajNagrade, prijavljenVTrgovini } from './services/n
 import { rpcLeagueSync } from './services/supabase';
 import { Predstavitev } from './components/Predstavitev';
 
-const CommandDrawer = lazy(() =>
-  import('./components/CommandDrawer').then((m) => ({ default: m.CommandDrawer }))
-);
 const FounderMigrationModal = lazy(() =>
   import('./components/FounderMigrationModal').then((m) => ({ default: m.FounderMigrationModal }))
 );
@@ -26,9 +23,6 @@ const GooglePortalModal = lazy(() =>
 );
 const PocketOsModal = lazy(() =>
   import('./components/PocketOsModal').then((m) => ({ default: m.PocketOsModal }))
-);
-const RxExchangeModal = lazy(() =>
-  import('./components/RxExchangeModal').then((m) => ({ default: m.RxExchangeModal }))
 );
 const loadRxHqOffice3D = () =>
   import('./components/RxHqOffice3D').then((m) => ({ default: m.RxHqOffice3D }));
@@ -177,7 +171,12 @@ import {
   signOutSupabase,
   updateRemoteApprovalStatus,
 } from './services/supabase';
+import { OKRASI } from './vas/okraski';
 import * as G from './vas/pravila';
+import { vDelavnici } from './vas/dan';
+import { ORAH_OD, praznuj } from './vas/orah';
+import { IZDELKI, imeIzdelka, izdelekId } from './vas/izdelki';
+import { skatel } from './vas/Skladisce';
 import { vas, VAS_KEY, shraniVas, smemPisati, spremenjeno, obSpremembi, gostRxOstane, gostRxDobil } from './vas/stanje';
 import { VasUI, type Okno, type VasAkcije } from './vas/VasUI';
 import type { Igra3D, Izbor, Pogled } from './vas/Vas3D';
@@ -187,7 +186,6 @@ import type {
   AgentState,
   ApprovalItem,
   AuthUserProfile,
-  DrawerTab,
   GoldenCrate,
   Lang,
   PlayerState,
@@ -617,7 +615,6 @@ export default function App() {
   const [showRobotStudio, setShowRobotStudio] = useState(false);
   const [showPocketOs, setShowPocketOs] = useState(false);
   const [showGooglePortal, setShowGooglePortal] = useState(false);
-  const [showExchangeModal, setShowExchangeModal] = useState(false);
   const [showFounderMigration, setShowFounderMigration] = useState<boolean>(
     () => initialBundle.founderMigrated
   );
@@ -631,7 +628,6 @@ export default function App() {
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [selectedAgentId, setSelectedAgentId] = useState<AgentId | null>(null);
-  const [activeTab, setActiveTab] = useState<DrawerTab>(null);
   const [focusedExpansionZone, setFocusedExpansionZone] = useState<ExpansionFocusKey | null>(null);
   const [shuttleLaunchSeq, setShuttleLaunchSeq] = useState<number>(0);
   const [muted, setMuted] = useState<boolean>(() => soundEngine.isMuted());
@@ -863,23 +859,25 @@ export default function App() {
 
   // --- RXHQ vas ---
   const [igraVasi, setIgraVasi] = useState<Igra3D | null>(null);
-  const [pogled, setPogled] = useState<Pogled>('vas');
+  const [pogled, setPogled] = useState<Pogled>(() => (vas.post[0] ? 'vas' : 'pisarne'));
   const [okno, setOkno] = useState<Okno>(null);
   const [mestoSt, setMestoSt] = useState(() => G.krog(vas));
   const igraRef = useRef<Igra3D | null>(null);
   /** Material, narejen med odsotnostjo. */
   const medtemRef = useRef<number[]>([]);
-  const pogledRef = useRef<Pogled>('vas');
+  const pogledRef = useRef<Pogled>(vas.post[0] ? 'vas' : 'pisarne');
+  const tovornjakRef = useRef<(() => void) | null>(null);
   const nastaviPogled = useCallback((p: Pogled, o: Okno) => {
     const bil = pogledRef.current;
     pogledRef.current = p;
-    setPogled(p);
+    setPogled(p); soundEngine.setPisarne(p !== 'vas');
+    if (o) soundEngine.playOkno();
     if (p === 'vas' || o) window.dispatchEvent(new CustomEvent('rxhq:3d', { detail: { sestanek: false } }));
     setOkno((prej) => {
-      const izb = (x: Okno): Izbor => (x && (x.v === 'post' || x.v === 'pis' || x.v === 'kov') ? (x as Izbor) : null);
+      const izb = (x: Okno): Izbor => (x && (x.v === 'post' || x.v === 'pis' || x.v === 'kov' || x.v === 'skl') ? (x as Izbor) : null);
       const a = izb(prej), b = izb(o);
       // kamera se premakne samo, če se je kraj res spremenil
-      if (bil !== p || a?.v !== b?.v || a?.i !== b?.i || (!prej && !o)) igraRef.current?.poglej(p, b);
+      if (bil !== p || (b?.v === 'post' && G.cakaHisa(vas, b.i)) || a?.v !== b?.v || a?.i !== b?.i || (!prej && !o)) igraRef.current?.poglej(p, b);
       return o;
     });
   }, []);
@@ -891,6 +889,11 @@ export default function App() {
         setIgraVasi(g);
         if (g && pogledRef.current !== 'vas') g.poglej(pogledRef.current, null, true);
       },
+      skladisce: () => {
+        soundEngine.playTap();
+        nastaviPogled('pisarne', { v: 'skl', i: 0 });
+      },
+      soba: (i: number) => { nastaviPogled('pisarne', null); setOkno({ v: 'soba', i }); },
       klik: (h: Izbor) => {
         soundEngine.playTap();
         nastaviPogled('vas', h);
@@ -901,6 +904,7 @@ export default function App() {
   useEffect(() => obSpremembi(() => igraRef.current?.osvezi()), []);
   useEffect(() => {
     vas.dod = dodatekTrgovine(bridgeState.ownedShopItems, isShopBoosterActive);
+    vas.okr = bridgeState.ownedShopItems.filter((x) => (OKRASI as readonly string[]).includes(x));
     igraRef.current?.osvezi();
   }, [bridgeState.ownedShopItems, isShopBoosterActive]);
   useEffect(() => { igraRef.current?.osvezi(); }, [lang]);
@@ -1027,7 +1031,11 @@ export default function App() {
     const korak = () => {
       const zdaj = Date.now();
       setNowMs(zdaj);
-      G.obracunaj(vas, zdaj, latestStateRef.current.player.boostExpiresAt);
+      const odPrej = zdaj - vas.zadnjic;
+      if (odPrej > 0 && odPrej < 300_000) vas.post.forEach((n, i) => { if (n && vDelavnici(i)) vas.mat[i] += (G.proizv(vas, i) * G.POMOC * odPrej) / 36e5; });
+      G.obracunaj(vas, zdaj, latestStateRef.current.player.boostExpiresAt, zdaj - vas.zadnjic < 300_000 && igralecNapreduje());
+      // majhno pošiljko tovornjak odpelje sam, večjo zalogo po odsotnosti pošlje igralec
+      if (G.linOdprta(vas) && vas.lin.sk >= G.TOVOR && vas.lin.sk < G.VELIKA && document.visibilityState === 'visible') tovornjakRef.current?.();
       G.osveziNarocila(vas, getLocalDayKey(), zdaj);
       const lpGain = proizvodnja().lpPerSec * Math.min(60, (zdaj - lpAt) / 1000);
       lpAt = zdaj;
@@ -1306,12 +1314,6 @@ export default function App() {
     setMuted(nextMuted);
   };
 
-  const handleToggleMusic = () => {
-    const nextMusic = soundEngine.toggleMusic();
-    setMusicEnabled(nextMusic);
-    setMuted(soundEngine.isMuted());
-  };
-
   const handleSignIn = async () => {
     soundEngine.playTap();
     const res = await signInWithGoogleOAuth();
@@ -1393,16 +1395,11 @@ export default function App() {
       const i = G.ROB.findIndex((r) => r.id === id);
       const l = vas.pis[i];
       if (!l || !porabiMrx(G.cenaPis(l))) return;
-      const mali = G.dvigniPis(vas, i);
+      G.dvigniPis(vas, i);
       soundEngine.playUpgrade();
       poVasi();
       dodajXp(12);
       bumpQuestMetric('upgradesToday', 1);
-      if (mali) {
-        pushToast(lang === 'sl' ? 'Prvi mali robotek dela!' : 'The first mini robot is working!', G.ROB[i].mat[lang], 'emerald');
-        nastaviPogled('vas', { v: 'post', i });
-        window.setTimeout(() => igraRef.current?.poc(G.ROB[i].x, 1, -39.6, G.ROB[i].c, 50), 700);
-      }
       appendLocalLog({ agentId: id, title: `${G.polno(i, lang)}: ${lang === 'sl' ? 'pisarna na nivo' : 'office to level'} ${l + 1}`, details: '' });
     },
     [appendLocalLog, bumpQuestMetric, dodajXp, lang, nastaviPogled, poVasi, porabiMrx, pushToast]
@@ -1416,28 +1413,32 @@ export default function App() {
       poVasi();
       dodajXp(60, 0, 40);
       const ime = G.polno(i, lang);
-      pushToast(lang === 'sl' ? `${ime} je zbujen!` : `${ime} is awake!`, lang === 'sl' ? `Nadgradi ga na nivo ${G.ODPRE}.` : `Upgrade him to level ${G.ODPRE}.`, 'amber');
+      if (i === 1) window.setTimeout(() => pushToast(lang === 'sl' ? '3D studio je odprt' : 'The 3D studio is open', lang === 'sl' ? 'Robotkom izberi barve in videz.' : 'Pick colours and looks for your robots.', 'emerald'), 1500);
+      pushToast(lang === 'sl' ? `${ime} je zbujen!` : `${ime} is awake!`, lang === 'sl' ? 'Zdaj mu kupi delavnico.' : 'Now buy him a workshop.', 'amber');
       appendLocalLog({ agentId: id, title: lang === 'sl' ? `${ime} je zbujen` : `${ime} woke up`, details: '' });
     },
     [appendLocalLog, dodajXp, lang, poVasi, pushToast]
   );
 
   const poberiSef = useCallback(() => {
-    const k = G.poberi(vas);
+    const prvic = !vas.pob, del = vas.sef / G.sefMax(vas), k = G.poberi(vas);
     if (!k) return;
-    soundEngine.playCoin();
+    // prvo pobiranje v igri naj bo vedno praznik
+    const orah = del >= ORAH_OD || prvic;
+    praznuj({ kol: k, zapis: (n) => `+${G.st(n, lang)} mRX`, vrsta: 'mrx', velik: orah, poln: del >= 0.99 });
     setPlayer((prev) => ({ ...prev, coins: prev.coins + k, offlineVaultRx: 0 }));
     latestStateRef.current = { ...latestStateRef.current, player: { ...latestStateRef.current.player, coins: latestStateRef.current.player.coins + k } };
-    pushToast(`+${G.st(k, lang)} mRX`, undefined, 'emerald');
-    if (pogledRef.current === 'vas') ['#ffffff', '#35d07f'].forEach((c) => igraRef.current?.poc(0, 7, -62, c, 14));
+    if (pogledRef.current === 'vas') ['#ffffff', '#35d07f'].forEach((c) => igraRef.current?.poc(0, 7, -62, c, orah ? 50 : 14));
     persistNow();
-  }, [lang, persistNow, pushToast]);
+  }, [lang, persistNow]);
 
   const nadgradiPostajo = useCallback(
     (i: number, kol: number) => {
       const n = vas.post[i];
       if (!G.postaja(vas, i, kol)) return;
       const z = vas.post[i], sl = lang === 'sl';
+      // delavnica je pripravljena na malo pisarno: kamera se obrne k hiški
+      if (G.cakaHisa(vas, i)) window.setTimeout(() => igraRef.current?.poglej('vas', { v: 'post', i }), 350);
       soundEngine.playUpgrade();
       poVasi();
       dodajXp(4);
@@ -1445,6 +1446,7 @@ export default function App() {
       igraRef.current?.poc(G.ROB[i].x + 1.7, 1.5, -39.6, G.ROB[i].c, 14);
       const k = Object.keys(NOVO).map(Number).filter((v) => v > n && v <= z).pop();
       if (i === 0 && n < 10 && z >= 10) pushToast(sl ? 'Odprl se je 2× Turbo' : '2× Turbo unlocked', sl ? 'Za 35 ⚡ energije robotki 2 uri delajo dvojno. Najdeš ga v Več.' : 'For 35 ⚡ energy the robots work double for 2 hours. Find it in More.', 'emerald');
+      if (i === 0 && n < 10 && z >= 10 && !G.krog(vas)) window.setTimeout(() => pushToast(sl ? 'Sejna soba je odprta' : 'The meeting room is open', sl ? 'Robotki se vsako jutro dogovorijo, kaj bodo delali.' : 'Every morning the robots decide what to make.', 'emerald'), 1500);
       if (Math.floor(z / 100) > Math.floor(n / 100)) pushToast(`${sl ? 'Raven' : 'Level'} ${Math.floor(z / 100) * 100}`, sl ? 'Hiška je zrasla!' : 'The house has grown!', 'amber');
       else if (k) pushToast(`${sl ? 'Raven' : 'Level'} ${k}`, NOVO[k][sl ? 0 : 1], 'emerald');
       else if (Math.floor(z / 25) > Math.floor(n / 25)) pushToast(`${sl ? 'Raven' : 'Level'} ${Math.floor(z / 25) * 25}`, sl ? 'Dvojna proizvodnja!' : 'Double output!', 'amber');
@@ -1463,7 +1465,7 @@ export default function App() {
     // okno se zapre, da se vidi pot zalog iz skladišč v Kovnico
     if (pogledRef.current !== 'vas') { pogledRef.current = 'vas'; setPogled('vas'); }
     setOkno(null);
-    pushToast(lang === 'sl' ? `Kovnica raven ${vas.kov}` : `Mint level ${vas.kov}`, `${G.st(G.mrxUra(vas), lang)} mRX/h`, 'amber');
+    pushToast(vas.kov <= 5 ? `${lang === 'sl' ? 'Nova Kovnica' : 'New Mint'}: ${G.KOV_IME[vas.kov][lang]}` : lang === 'sl' ? `Kovnica raven ${vas.kov}` : `Mint level ${vas.kov}`, `${G.st(G.mrxUra(vas), lang)} mRX/h`, 'amber');
     appendLocalLog({ agentId: 'manager', title: lang === 'sl' ? `Kovnica RX na raven ${vas.kov}` : `RX Mint to level ${vas.kov}`, details: '' });
   }, [appendLocalLog, dodajXp, lang, poVasi, pushToast]);
 
@@ -1504,6 +1506,43 @@ export default function App() {
     pushToast(`${lang === 'sl' ? 'Novo mesto' : 'New city'}: ${G.POKRAJINE[G.pokrajina(vas)][lang]}`, `+${G.NOVO_GEMS} 💎`, 'amber');
     persistNow();
   }, [lang, nagradi, nastaviPogled, persistNow, poVasi, pushToast]);
+
+  /** Proda vso zalogo iz skladišča. Plačilo je takoj v denarnici, tovornjak in material sta prikaz istega dogodka. */
+  const posljiTovornjak = useCallback(() => {
+    const lin = igraRef.current?.linija;
+    if (lin && !lin.doma) return;
+    const { k, novo } = G.odpelji(vas, izdelekId);
+    if (!k) return;
+    const sl = lang === 'sl', mrx = k * G.SKATLA, velika = k >= G.VELIKA;
+    lin?.odpelji(k);
+    const material = G.darilo(vas, (k / G.TOVOR) * G.DOSTAVA_MIN);
+    shraniVas();
+    const rxp = Math.max(1, Math.round(k / 5));
+    dodajXp(Math.max(1, Math.round(k / 10)), mrx, rxp);
+    getRaxdevBridge().addDelta({ seasonalRxp: rxp });
+    if (velika) praznuj({ kol: mrx, zapis: (n) => `+${G.st(n, lang)} mRX`, vrsta: 'mrx', velik: true, poln: k >= 200 });
+    else { soundEngine.playDelivery(); pushToast(sl ? `Tovornjak pelje: ${skatel(k, lang)}` : `Truck on its way: ${skatel(k, lang)}`, `+${G.st(mrx, lang)} mRX`, 'emerald'); }
+    const p = novo.sort((a, b) => b.iz - a.iz)[0];
+    if (p) {
+      const ime = imeIzdelka(IZDELKI.findIndex((x) => x.id === p.id), lang), iz = [sl ? 'Nova škatla' : 'New box', sl ? 'Srebrna škatla' : 'Silver box', sl ? 'Zlata škatla' : 'Gold box'][p.iz];
+      window.setTimeout(() => pushToast(`${iz}: ${ime}`, novo.length > 1 ? (sl ? `V zbirki še ${novo.length - 1} novih` : `${novo.length - 1} more new in the collection`) : sl ? 'Dodana v zbirko' : 'Added to your collection', 'amber'), velika ? 3400 : 1200);
+    }
+    void material;
+    appendLocalLog({ agentId: 'sparky', title: sl ? `Tovornjak: ${skatel(k, lang)}` : `Truck: ${skatel(k, lang)}`, details: `+${G.st(mrx, lang)} mRX` });
+    persistNow();
+  }, [appendLocalLog, dodajXp, lang, persistNow, pushToast]);
+  tovornjakRef.current = posljiTovornjak;
+  const povecajSkladisce = useCallback(() => {
+    const c = G.SKL_CENA[vas.lin.skl];
+    if (c === undefined || !porabiMrx(c)) return;
+    if (!G.vecjeSkladisce(vas)) return;
+    soundEngine.playUpgrade();
+    shraniVas();
+    dodajXp(10);
+    bumpQuestMetric('upgradesToday', 1);
+    pushToast(lang === 'sl' ? `Skladišče ima prostor za ${G.sklMax(vas)} škatel` : `The warehouse now holds ${G.sklMax(vas)} boxes`, undefined, 'amber');
+    persistNow();
+  }, [bumpQuestMetric, dodajXp, lang, persistNow, porabiMrx, pushToast]);
 
   const oddajNarocilo = useCallback((id: string) => {
     if (!G.oddaj(vas, id, Date.now())) return;
@@ -2003,7 +2042,7 @@ export default function App() {
           else pushToast(lang === 'sl' ? 'Nakup ni potrjen' : 'Purchase not confirmed', lang === 'sl' ? 'Poskusi znova, dvakrat ne plačaš nikoli.' : 'Try again, you never pay twice.', 'neutral');
           return;
         }
-        if (r !== 'insufficient') { bridge.acceptOwnedItems([item.id]); bridge.equipShopItem(item.id); }
+        if (r !== 'insufficient') { bridge.acceptOwnedItems([item.id]); bridge.equipShopItem(item.id); if (item.category === 'practical') nastaviPogled('vas', null); }   // okras takoj pokaže
         res = { ok: r !== 'insufficient' };   // stanje RX in diamantov popravi denarnica sama
       }
       if (!res.ok) {
@@ -2153,11 +2192,7 @@ export default function App() {
         pushWalletToSupabase(updated);
         return updated;
       });
-      pushToast(
-        lang === 'sl' ? `Skovano +${wholeRx} RX!` : `Minted +${wholeRx} RX!`,
-        `-${formatCompact(neededMrx, 0)} mRX · 1.000:1`,
-        'amber'
-      );
+      praznuj({ kol: wholeRx, zapis: (n) => `+${G.st(n, lang)} RX`, vrsta: 'rx', velik: true, poln: wholeRx >= 100 });
       appendLocalLog({
         agentId: 'manager',
         title: lang === 'sl' ? `RX Menjalnica: +${wholeRx} RX` : `RX Exchange: +${wholeRx} RX`,
@@ -2197,11 +2232,7 @@ export default function App() {
         pushWalletToSupabase(updated);
         return updated;
       });
-      pushToast(
-        lang === 'sl' ? `Skovano +${cleanDiamonds} 💎!` : `Forged +${cleanDiamonds} 💎!`,
-        `-${cleanRxCost} RX · RAXDEV 3.0`,
-        'emerald'
-      );
+      praznuj({ kol: cleanDiamonds, zapis: (n) => `+${G.st(n, lang)} 💎`, vrsta: 'dia', velik: true });
       appendLocalLog({
         agentId: 'manager',
         title:
@@ -3611,7 +3642,7 @@ export default function App() {
     [lang, persistNow, pushToast, pushWalletToSupabase, triggerPulse]
   );
 
-  const odpriZavihek = (tab: Exclude<DrawerTab, null>) => { setOkno(null); setSelectedAgentId(null); setActiveTab(tab); };
+  const mesecLige = getSeasonCountdown().monthKey;
   const vasAkcije: VasAkcije = {
     poberi: poberiSef,
     dvigniPis: (i) => handleUpgradeAgent(G.ROB[i].id),
@@ -3620,18 +3651,37 @@ export default function App() {
     kovnica: () => { oznaciNapredek(); nadgradiKovnico(); },
     siri: razsiri,
     novoMesto: zacniMesto,
+    odpriDelavnico: (i) => {
+      if (!G.lahkoDelavnica(vas, i) || (G.DEL_CENA[i] && !porabiMrx(G.DEL_CENA[i])) || !G.odpriDelavnico(vas, i)) return;
+      oznaciNapredek(); soundEngine.playUnlock(); poVasi(); dodajXp(20);
+      pushToast(lang === 'sl' ? 'Prvi mali robotek dela!' : 'The first mini robot is working!', G.ROB[i].mat[lang], 'emerald');
+      for (let k = 0; k < 3; k++) window.setTimeout(() => igraRef.current?.poc(G.ROB[i].x, 1, -39.6, G.ROB[i].c, 40), 150 + k * 260);
+    },
+    odpriHiso: (i) => {
+      if (!G.odpriHiso(vas, i)) return;
+      oznaciNapredek(); soundEngine.playBuildStart(); window.setTimeout(() => soundEngine.playUnlock(), 900); poVasi(); dodajXp(20);
+      pushToast(lang === 'sl' ? `Mala pisarna stoji: ${G.ROB[i].ime.sl}` : `Small office built: ${G.ROB[i].ime.en}`, lang === 'sl' ? `${G.ROB[i].postaja.sl} lahko raste naprej.` : `${G.ROB[i].postaja.en} can keep growing.`, 'amber');
+      if (!vas.odp) nastaviPogled('vas', { v: 'kov', i: 6 });
+    },
+    nadstropje: (i) => {
+      if (!G.nadstropje(vas, i)) return;
+      oznaciNapredek(); soundEngine.playBuildStart(); poVasi(); dodajXp(8); bumpQuestMetric('upgradesToday', 1);
+      igraRef.current?.poc(G.ROB[i].x, 2 + vas.nad[i] * 2.4, -74, G.ROB[i].c, 40);
+      pushToast(lang === 'sl' ? `Skladišče ima ${vas.nad[i]}. nadstropje` : `The warehouse has floor ${vas.nad[i]}`, vas.nad[i] < G.NADSTROPIJ ? `${lang === 'sl' ? 'prostora za' : 'room for'} ${G.st(G.drzi(vas, i), lang)}` : lang === 'sl' ? 'odslej brez meje' : 'no limit from now on', 'emerald');
+    },
+    odpriKovnico: () => {
+      if (!G.odpriKovnico(vas)) return;
+      oznaciNapredek(); soundEngine.playBuildStart(); window.setTimeout(() => soundEngine.playUnlock(), 900); poVasi(); dodajXp(40);
+      pushToast(lang === 'sl' ? 'Kovnica dela!' : 'The Mint is running!', lang === 'sl' ? 'V sefu te že čaka prvih 50 mRX.' : 'The first 50 mRX are already waiting in the vault.', 'amber');
+      nastaviPogled('vas', null); persistNow();
+    },
+    tovornjak: () => { oznaciNapredek(); posljiTovornjak(); },
+    skladisce: () => { oznaciNapredek(); povecajSkladisce(); },
     oddaj: (id) => { oznaciNapredek(); oddajNarocilo(id); },
-    menjalnica: () => { soundEngine.playTap(); setOkno(null); setShowExchangeModal(true); },
     odpri: (kam) => {
       soundEngine.playTap();
-      if (kam === 'trgovina') odpriZavihek('shop');
-      else if (kam === 'naloge') odpriZavihek('quests');
-      else if (kam === 'liga') odpriZavihek('league');
-      else if (kam === 'predlogi') odpriZavihek('approvals');
-      else if (kam === 'dnevnik') odpriZavihek('logs');
-      else if (kam === 'portal') { setOkno(null); setShowPocketOs(true); }
+      if (kam === 'portal') { setOkno(null); setShowPocketOs(true); }
       else if (kam === 'studio') { setOkno(null); setShowRobotStudio(true); }
-      else if (kam === 'aktivnost') { setOkno(null); window.dispatchEvent(new Event(ACTIVITY_OPEN_EVENT)); }
       else if (kam === 'racun') { setOkno(null); setShowGooglePortal(true); }
       else if (kam === 'uvod') { setOkno(null); setShowWelcomePage(true); }
       else { nastaviPogled('pisarne', null); window.dispatchEvent(new CustomEvent('rxhq:3d', { detail: { sestanek: true } })); }
@@ -3641,13 +3691,6 @@ export default function App() {
     dron: handleClaimGoldenDrone,
     jezik: handleToggleLang,
     zvok: handleToggleMute,
-    glasba: handleToggleMusic,
-  };
-
-  const handleSelectTab = (tab: Exclude<DrawerTab, null>) => {
-    soundEngine.playTap();
-    setActiveTab((prev) => (prev === tab ? null : tab));
-    setSelectedAgentId(null);
   };
 
   useEffect(() => {
@@ -3712,7 +3755,7 @@ export default function App() {
             onClaimDailyMeetingBonus={handleClaimDailyMeetingBonus}
             onChangeInnerCoreMode={handleChangeInnerCoreMode}
             onOpenRobotStudio={() => {
-              setActiveTab(null);
+              if (!G.studioOdprt(vas)) { nastaviPogled('pisarne', null); setOkno({ v: 'soba', i: 1 }); return; }
               setSelectedAgentId(null);
               setShowStage2Modal(false);
               setShowRobotStudio(true);
@@ -3724,7 +3767,6 @@ export default function App() {
               setCinemaMode((prev) => {
                 const next = !prev;
                 if (next) {
-                  setActiveTab(null);
                   setSelectedAgentId(null);
                 }
                 return next;
@@ -3753,121 +3795,18 @@ export default function App() {
           dron={goldenDroneActive}
           prijavljen={Boolean(authUser)}
           skupniRacun={Boolean((window as { RXCloud?: unknown }).RXCloud)}
-          naloge={claimableQuestsCount + (canClaimStreak ? 1 : 0)}
+          naloge={claimableQuestsCount}
           predlogi={pendingApprovalsCount}
-          sestanekOk={dailyMeetingClaimed}
-          muted={muted}
-          glasba={musicEnabled}
-          zakrito={Boolean(activeTab) || showExchangeModal || showPocketOs || showGooglePortal || showStage2Modal || Boolean(oglas)}
+          nag={{ quest: questState, ctx: { agents, expansion, player }, niz: { dan: bridgeState.streakCycleDay, on: canClaimStreak, vzemi: handleClaimDailyStreak }, naloga: handleClaimDailyQuest, mojster: handleClaimDailyMaster, dosezek: handleClaimAchievement, predlog: activeApprovals.find((a) => a.status === 'pending'), odobri: handleApproveItem, sestanekOk: dailyMeetingClaimed, rxp: player.leaguePoints, prijavljen: isLiveMode, prevzeti: expansion.claimedSeasonMilestones.filter((k) => k.startsWith(`${mesecLige}:`)).map((k) => k.slice(mesecLige.length + 1)), mejnik: handleClaimSeasonMilestone }}
+          den={{ rxDanes: authUser ? (getRaxdevBridge().getWalletLimits()?.rxLeftToday ?? null) : gostRxOstane(), zgodovina: player.exchangeHistory ?? [], vRx: handleConvertMrxToRx, vDia: handleConvertRxToDiamonds }}
+          trg={{ most: bridgeState, pospesek: bridgeState.shopBoosterExpiresAt ? Math.max(0, bridgeState.shopBoosterExpiresAt - nowMs) / 36e5 : 0, kupi: (x) => void handleBuyOrEquipShopItem(x) }}
+          dnevnik={combinedLogs}
+          zakrito={showPocketOs || showGooglePortal || showStage2Modal || Boolean(oglas)}
           igra={igraVasi}
           pogled={pogled}
           okno={okno}
           nastavi={nastaviPogled}
           akcije={vasAkcije}
-        />
-      )}
-
-      {/* Slide-Up Command Drawer */}
-      {activeTab && (
-        <CommandDrawer
-          tab={activeTab}
-          lang={lang}
-          t={t}
-          player={player}
-          playerUsername={authUser?.username || 'RAX_Commander'}
-          agents={agents}
-          expansion={expansion}
-          bridgeState={bridgeState}
-          powerGrid={powerGrid}
-          activeTheme={bridgeState.activePortalTheme}
-          innerCoreMode={innerCoreMode}
-          canClaimStreak={canClaimStreak}
-          saveSlots={saveSlots}
-          managerMultiplier={managerMultiplier}
-          isOverdriveActive={isOverdriveActive}
-          isLiveMode={isLiveMode}
-          syncMode={syncMode}
-          approvals={activeApprovals}
-          logs={combinedLogs}
-          isRefreshing={isRefreshing}
-          onClose={() => setActiveTab(null)}
-          onOpenExchange={() => {
-            soundEngine.playTap();
-            setActiveTab(null);
-            setShowExchangeModal(true);
-          }}
-          onOpenStage2={() => {
-            soundEngine.playTap();
-            setActiveTab(null);
-            setShowStage2Modal(true);
-          }}
-          onSelectAgent={(id) => setSelectedAgentId(id)}
-          onUpgradeAgent={handleUpgradeAgent}
-          onUnlockAgent={handleUnlockAgent}
-          onClaimVault={handleClaimVault}
-          onApproveItem={handleApproveItem}
-          onRejectItem={handleRejectItem}
-          onRefreshApprovals={handleRefreshApprovals}
-          onGenerateSimProposal={handleGenerateSimProposal}
-          onClaimDailyStreak={handleClaimDailyStreak}
-          onBuyOrEquipShopItem={handleBuyOrEquipShopItem}
-          onSaveToSlot={handleSaveToSlot}
-          onLoadFromSlot={handleLoadFromSlot}
-          onExpansionAction={handleExpansionAction}
-          onSpeedUpConstruction={handleSpeedUpConstruction}
-          onSpeedUpJob={handleSpeedUpJob}
-          onPrestigeReset={handlePrestigeReset}
-          onClaimSeasonMilestone={handleClaimSeasonMilestone}
-          nowMs={nowMs}
-          focusedExpansionZone={focusedExpansionZone}
-          questState={questState}
-          onClaimDailyQuest={handleClaimDailyQuest}
-          onClaimDailyMaster={handleClaimDailyMaster}
-          onClaimAchievement={handleClaimAchievement}
-          rxPerSec={rxPerSec}
-          productionState={productionState}
-          readyOrdersCount={readyOrdersCount}
-          onManualCraft={handleManualCraft}
-          onSellProduct={handleSellProduct}
-          onSellAllInventory={handleSellAllInventory}
-          onShipOrder={handleShipOrder}
-          onRefreshOrders={handleRefreshOrders}
-          onUpgradeWarehouse={handleUpgradeWarehouse}
-          onOrderRawBatch={handleOrderRawBatch}
-          onBuyFleetVehicle={handleBuyFleetVehicle}
-          onStartResearch={handleStartResearch}
-          onSwitchTab={(nextTab) => {
-            soundEngine.playTap();
-            setActiveTab(nextTab);
-          }}
-          onLaunchShuttle={() => {
-            soundEngine.playCrate();
-            setShuttleLaunchSeq((s) => s + 1);
-            setActiveTab(null);
-            pushToast(
-              lang === 'sl' ? 'Tovorna ladja vzleta!' : 'Cargo Shuttle Launching!',
-              lang === 'sl'
-                ? 'Poglej na desni logistični terminal.'
-                : 'Watch the East Logistics Terminal pad.',
-              'amber'
-            );
-          }}
-        />
-      )}
-
-      {/* RXHQ 3.0: RX Menjalnica Modal (1,000 mRX = 1 RX & 100 RX = 1 💎 RAX Diamond) */}
-      {showExchangeModal && (
-        <RxExchangeModal
-          lang={lang}
-          mRxCoins={player.coins}
-          rxCoins={player.rxCoins}
-          gems={player.gems}
-          rxLeftToday={authUser ? (getRaxdevBridge().getWalletLimits()?.rxLeftToday ?? null) : gostRxOstane()}
-          totalRxMinted={player.totalRxMinted ?? 0}
-          history={player.exchangeHistory ?? []}
-          onConvertMrxToRx={handleConvertMrxToRx}
-          onConvertRxToDiamonds={handleConvertRxToDiamonds}
-          onClose={() => setShowExchangeModal(false)}
         />
       )}
 
@@ -3928,7 +3867,7 @@ export default function App() {
           onOpenExchange={() => {
             soundEngine.playTap();
             setShowPocketOs(false);
-            setShowExchangeModal(true);
+            setOkno({ v: 'den', i: 0 });
           }}
           onClose={() => setShowPocketOs(false)}
         />
@@ -3949,7 +3888,7 @@ export default function App() {
           onOpenExchange={() => {
             soundEngine.playTap();
             setShowWelcomePage(false);
-            setShowExchangeModal(true);
+            setOkno({ v: 'den', i: 0 });
           }}
           onOpenFullPocketOs={() => {
             soundEngine.playTap();
@@ -3960,7 +3899,7 @@ export default function App() {
             soundEngine.playTap();
             setShowWelcomePage(false);
             setSelectedAgentId(null);
-            setActiveTab('shop');
+            setOkno({ v: 'trg', i: 0 });
           }}
           onRedeemReward={(reward) => {
             setPlayer((prev) => {

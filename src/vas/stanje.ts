@@ -2,7 +2,12 @@
 import * as G from './pravila';
 
 export const VAS_KEY = 'rxhq_vas_v1';
-function nalozi(): G.Stanje { try { return G.preberi(JSON.parse(localStorage.getItem(VAS_KEY) || 'null')); } catch { return G.nova(); } }
+function nalozi(): G.Stanje { try {
+  const raw = localStorage.getItem(VAS_KEY), o = JSON.parse(raw || 'null');
+  // prvi zagon v13 na stari vasi: prejšnje stanje ostane shranjeno kot varnostna kopija
+  if (raw && o && o.odp === undefined && !localStorage.getItem('rxhq_vas_pred_v13')) localStorage.setItem('rxhq_vas_pred_v13', raw);
+  return G.preberi(o);
+} catch { return G.nova(); } }
 export const vas: G.Stanje = nalozi();
 /* Ob zagonu in v ozadju ne pišemo: oblak najprej uskladi napredek, zato menjava naprave ne sproži spora. */
 let dotik = false;

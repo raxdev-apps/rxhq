@@ -142,25 +142,25 @@ export const ROLE_STYLE_CONFIGS: Record<AgentId, RoleStyleConfig> = {
   // CREATOR = Warm Coral-Orange accents + Terracotta Artist Beret
   creator: {
     id: 'creator',
-    gColor: 0xf97316,
-    lColor: 0xfdba74,
-    capColor: 0xc2410c,
-    visorRimColor: 0x7c2d12,
+    gColor: 0x2f86f0,
+    lColor: 0x93c9ff,
+    capColor: 0x1c4fa8,
+    visorRimColor: 0x0f2a5c,
     capStyle: 'beret',
   },
   // CLOSER = Royal Violet accents + Deep Purple Cap with Gold Crest
   closer: {
     id: 'closer',
-    gColor: 0x8b5cf6,
-    lColor: 0xc4b5fd,
-    capColor: 0x4c1d95,
-    visorRimColor: 0x2e1065,
+    gColor: 0xf97316,
+    lColor: 0xfdba74,
+    capColor: 0xc2410c,
+    visorRimColor: 0x7c2d12,
     capStyle: 'crown',
   },
   // MANAGER = Warm Golden Amber accents + Dark Cap with Sporty Forward Brim
   manager: {
     id: 'manager',
-    gColor: 0xf59e0b,
+    gColor: 0xf5b301,
     lColor: 0xfde047,
     capColor: 0x2b2420,
     visorRimColor: 0x1a1512,
@@ -169,19 +169,19 @@ export const ROLE_STYLE_CONFIGS: Record<AgentId, RoleStyleConfig> = {
   // SPARKY = Electric Cyan accents + Navy Tech Cap with Glowing Cyan Goggles
   sparky: {
     id: 'sparky',
-    gColor: 0x06b6d4,
-    lColor: 0x67e8f9,
-    capColor: 0x1e293b,
-    visorRimColor: 0x0f172a,
+    gColor: 0x8b5cf6,
+    lColor: 0xc4b5fd,
+    capColor: 0x3b1d78,
+    visorRimColor: 0x23104d,
     capStyle: 'goggles',
   },
-  // ORACLE = Luminous Emerald-Mint accents + Deep Teal Cap with Floating Halo
+  // ORACLE = opečno rdeči poudarki in temno rdeča kapa z obročem
   oracle: {
     id: 'oracle',
-    gColor: 0x10b981,
-    lColor: 0x6ee7b7,
-    capColor: 0x142c2e,
-    visorRimColor: 0x0b1a1c,
+    gColor: 0xdc2f3a,
+    lColor: 0xff9aa0,
+    capColor: 0x8f1722,
+    visorRimColor: 0x3f0b11,
     capStyle: 'halo',
   },
 };

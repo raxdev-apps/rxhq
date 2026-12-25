@@ -17,7 +17,7 @@ import {
  * 5. sparky  -> Analitik / QA (Cyan)             — 4,200 mRX (All 4 basic robots unlocked; +15% HQ)
  * 6. creator -> Inženir / Koordinator (Bronze)   — 8,500 mRX (Lvl 5 in offices 1–4; +20% HQ)
  */
-export const AGENT_ORDER: AgentId[] = ['scout', 'oracle', 'manager', 'closer', 'sparky', 'creator'];
+export const AGENT_ORDER: AgentId[] = ['scout', 'oracle', 'creator', 'closer', 'sparky', 'manager'];
 
 export const BASIC_AGENT_IDS: AgentId[] = ['scout', 'oracle', 'manager', 'closer'];
 
@@ -48,8 +48,8 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
   },
   oracle: {
     id: 'oracle',
-    accent: '#10B981',
-    accentSoft: 'rgba(16, 185, 129, 0.16)',
+    accent: '#E23D45',
+    accentSoft: 'rgba(226, 61, 69, 0.16)',
     unlockCost: 220,
     baseCost: 95,
     baseRxOutput: 1.15,
@@ -74,8 +74,8 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
   },
   closer: {
     id: 'closer',
-    accent: '#8B5CF6',
-    accentSoft: 'rgba(139, 92, 246, 0.16)',
+    accent: '#F97316',
+    accentSoft: 'rgba(249, 115, 22, 0.16)',
     unlockCost: 1900,
     baseCost: 460,
     baseRxOutput: 4.6,
@@ -87,8 +87,8 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
   },
   sparky: {
     id: 'sparky',
-    accent: '#06B6D4',
-    accentSoft: 'rgba(6, 182, 212, 0.16)',
+    accent: '#8B5CF6',
+    accentSoft: 'rgba(139, 92, 246, 0.16)',
     unlockCost: 4200,
     baseCost: 920,
     baseRxOutput: 8.2,
@@ -100,8 +100,8 @@ export const AGENT_CONFIGS: Record<AgentId, AgentConfig> = {
   },
   creator: {
     id: 'creator',
-    accent: '#F97316',
-    accentSoft: 'rgba(249, 115, 22, 0.16)',
+    accent: '#2F86F0',
+    accentSoft: 'rgba(47, 134, 240, 0.16)',
     unlockCost: 8500,
     baseCost: 1750,
     baseRxOutput: 13.5,

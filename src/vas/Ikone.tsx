@@ -19,6 +19,6 @@ const RISBE: Record<string, React.ReactNode> = {
   rx: <><path d="m12 1.8 9 5.1v10.2l-9 5.1-9-5.1V6.9z" fill="currentColor" /><path d="m12 1.8 9 5.1-9 5.1-9-5.1z" fill={B} opacity=".45" /><path d="m12 12 9-5.1v10.2l-9 5.1z" fill={C} opacity=".28" /></>,
   dia: <><path d="M6.5 3.5h11l4.5 6-10 11.5-10-11.5z" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" /><path d="M6.5 3.5h11L15.5 9.5h-7z" fill={B} opacity=".6" /><path d="M8.5 9.5h7L12 21z" fill={B} opacity=".3" /><path d="M15.5 9.5H22L12 21z" fill={C} opacity=".22" /></>,
 };
-const MATERIALI = ['les', 'opeka', 'zlato', 'barve', 'steklo', 'jeklo'];
+const MATERIALI = ['les', 'opeka', 'jeklo', 'barve', 'steklo', 'zlato'];
 /** Ikona po imenu ali po številki robotka (0 do 5). */
 export const Ikona = ({ k, c }: { k: number | string; c?: string }) => <svg className="v-ik" viewBox="0 0 24 24" aria-hidden="true" focusable="false" style={c ? { color: c } : undefined}>{RISBE[typeof k === 'number' ? MATERIALI[k] : k]}</svg>;

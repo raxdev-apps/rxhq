@@ -378,16 +378,15 @@ export const RxShopItemArtwork: React.FC<{
     );
   }
 
-  // practical utility / slots
+  // okraski za vas: vodnjak
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
-      <rect x="13" y="13" width="38" height="11" rx="3.5" fill="#1E1913" stroke="#E6BE73" strokeWidth="1.5" />
-      <rect x="13" y="27" width="38" height="11" rx="3.5" fill="#1E1913" stroke={accentColor} strokeWidth="1.7" />
-      <rect x="13" y="41" width="38" height="11" rx="3.5" fill="#1E1913" stroke="#D6A85A" strokeOpacity="0.65" strokeWidth="1.5" />
-      <circle cx="20" cy="18.5" r="2" fill="#34D399" />
-      <circle cx="20" cy="32.5" r="2" fill={accentColor} />
-      <circle cx="20" cy="46.5" r="2" fill="#F5B951" />
-      <path d="M27 18.5H44M27 32.5H44M27 46.5H44" stroke="#FAF6EF" strokeOpacity="0.45" strokeWidth="2" strokeLinecap="round" />
+      <path d="M32 20C28 11 20 12 18 20M32 20C36 11 44 12 46 20" stroke="#7FD8FF" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M21 26H43L39 32H25L21 26Z" fill="#1E1913" stroke="#E6BE73" strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M32 32V42" stroke="#E6BE73" strokeWidth="4" />
+      <path d="M11 42H53L48 53H16L11 42Z" fill="#1E1913" stroke={accentColor} strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M16 42H48" stroke="#7FD8FF" strokeWidth="3" strokeLinecap="round" />
+      <rect x="29" y="14" width="6" height="8" rx="1.6" fill="#34D399" />
     </svg>
   );
 };

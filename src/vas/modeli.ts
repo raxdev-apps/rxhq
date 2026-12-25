@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as R from '../three/rxVoxelRobot';
-export const ROB=[{id:'scout',ime:'MOJSTER',c:'#35d07f',x:-43,n:128},{id:'oracle',ime:'ARHITEKT',c:'#22c0ad',x:-29,n:96},{id:'manager',ime:'BANKIR',c:'#f1b63a',x:-15,n:84},{id:'creator',ime:'INŽENIR',c:'#ff7f3f',x:15,n:152},{id:'closer',ime:'KREATIVC',c:'#a468f5',x:29,n:110},{id:'sparky',ime:'ANALITIK',c:'#39b4ea',x:43,n:104}];
+/** Vrstni red lijakov pri Kovnici je enak kot postavitev delavnic od leve proti desni. */
+export const ROB=[{id:'creator',ime:'INŽENIR',c:'#3d9bf5',x:-43,n:152},{id:'oracle',ime:'ARHITEKT',c:'#e23d45',x:-29,n:96},{id:'scout',ime:'MOJSTER',c:'#35d07f',x:-15,n:128},{id:'closer',ime:'KREATIVC',c:'#ff7f3f',x:15,n:110},{id:'sparky',ime:'ANALITIK',c:'#a468f5',x:29,n:104},{id:'manager',ime:'BANKIR',c:'#f1b63a',x:43,n:84}];
 export type K='hrast'|'oreh'|'stena'|'grafit'|'crna'|'jeklo'|'medenina'|'steklo'|'barvno'|'sij'|'robot'|'robotsij'|'robottemna'|'topla';
 const HZ=-65,LZ=-43.6;
 export class Modul{p=new Map<K,THREE.BufferGeometry[]>();
@@ -13,6 +14,7 @@ export class Modul{p=new Map<K,THREE.BufferGeometry[]>();
  private m=(x:number,y:number,z:number,rx=0,ry=0,rz=0)=>new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')).setPosition(x,y,z);
  /** Kvader: y je spodnji rob. o: rx, ry, rz, r = zaobljenost, c = barva */
  b(k:K,x:number,y:number,z:number,w:number,h:number,d:number,o:any={}){const r=o.r&&Math.min(w,h,d)>.13?o.r:0;this.add(k,r?new RoundedBoxGeometry(w,h,d,1,Math.min(r,w/2.01,h/2.01,d/2.01)):new THREE.BoxGeometry(w,h,d),this.m(x,y+h/2,z,o.rx,o.ry,o.rz),o.c);return this}
+ g(k:K,q:THREE.BufferGeometry,x=0,y=0,z=0,c?:string){this.add(k,q,this.m(x,y,z),c);return this}
  v(k:K,x:number,y:number,z:number,r1:number,r2:number,h:number,o:any={}){this.add(k,new THREE.CylinderGeometry(r1,r2,h,o.s||14),this.m(x,y+h/2,z,o.rx,o.ry,o.rz),o.c);return this}
  t(k:K,x:number,y:number,z:number,r:number,q:number,o:any={}){this.add(k,new THREE.TorusGeometry(r,q,8,28),this.m(x,y,z,o.rx,o.ry,o.rz),o.c);return this}
  l(x:number,y:number,z:number,s:number,c='#2d7a53'){this.add('barvno',new THREE.DodecahedronGeometry(s,0),this.m(x,y,z,.3,x*3+z,0).scale(new THREE.Vector3(1,1.15,1)),c);return this}

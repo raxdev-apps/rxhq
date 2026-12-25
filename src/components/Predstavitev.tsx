@@ -18,6 +18,9 @@ import p5 from '../assets/pred/post5.webp';
 import kovnica from '../assets/pred/kovnica.webp';
 import sklad from '../assets/pred/sklad.webp';
 import pisarne from '../assets/pred/pisarne.webp';
+import linija from '../assets/pred/linija.webp';
+import denSl from '../assets/pred/den-sl.webp';
+import denEn from '../assets/pred/den-en.webp';
 import k1 from '../assets/pred/kraj1.webp';
 import k2 from '../assets/pred/kraj2.webp';
 import k3 from '../assets/pred/kraj3.webp';
@@ -34,6 +37,7 @@ import './predstavitev.css';
 
 const RAST = [[r0, r0m], [r1, r1m], [r2, r2m], [r3, r3m]];
 const POST = [p0, p1, p2, p3, p4, p5], KRAJ = [k1, k2, k3, k4];
+const KOV = Object.entries(import.meta.glob('../assets/pred/kov[0-5].webp', { eager: true, import: 'default' }) as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)).map(([, u]) => u);
 const ZIVE = import.meta.glob('../assets/app-icons/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const IGRE: [string, string][] = [['avtoplac', 'Avtoplac'], ['sproxi', 'Sproxi'], ['rakagame', 'RAKAGAME'], ['looloot', 'LooLoot'], ['ratescape', 'RATESCAPE'], ['ratescape-academy', 'Ratescape Academy'], ['life-path', 'Life Path'], ['chefdice', 'ChefDice'], ['breath', 'Breath'], ['kolaps', 'Kolaps SI']];
 
@@ -62,9 +66,9 @@ export const Predstavitev: React.FC<Props> = ({ lang, authUser, skip, onSkip, on
   const zacel = vas.post[0] > 0 || G.krog(vas) > 0;
   const vstopi = zacel ? L('Nadaljuj igro', 'Continue playing') : L('Začni graditi', 'Start building');
   const DNEVI: [string, string][] = [
-    [L('Prvi dan', 'First day'), L('Ena lesena hiška, ena žaga in prazne parcele.', 'One wooden house, one sawmill and empty plots.')],
-    [L('Dan pozneje', 'A day later'), L('Prvi robotki so budni, skladišče se polni.', 'The first robots are awake and the warehouse is filling up.')],
-    [L('Po tednu', 'After a week'), L('Vseh šest barv dela, hiše so opečnate.', 'All six colours are working and the houses are brick.')],
+    [L('Prvi dan', 'First day'), L('Prazna parcela, prvi robotek in gradbišče za Kovnico.', 'An empty plot, the first robot and a building site for the Mint.')],
+    [L('Dan pozneje', 'A day later'), L('Les in opeka tečeta po trakovih, Kovnica že dela.', 'Wood and brick ride the belts and the Mint is running.')],
+    [L('Po tednu', 'After a week'), L('Vseh šest delavnic dela, Kovnica dobi zlato kupolo.', 'All six workshops are running and the Mint gets its golden dome.')],
     [L('Raven 100', 'Level 100'), L('Kovnica naredi 40.000 mRX na uro. Mesto je dokončano.', 'The Mint makes 40,000 mRX an hour. The city is complete.')],
   ];
   const r = G.ROB[post];
@@ -94,19 +98,30 @@ export const Predstavitev: React.FC<Props> = ({ lang, authUser, skip, onSkip, on
         <section className="pr-pot">
           <h2>{L('Od hloda do kovanca', 'From log to coin')}</h2>
           <ol>
-            <li><img src={p0} alt="" loading="lazy" /><h3>{L('Postaja naredi material', 'A station makes material')}</h3><p>{L('Mali robotki žagajo, žgejo in talijo, tudi ko igro zapreš.', 'Mini robots saw, fire and smelt, even when the game is closed.')}</p></li>
-            <li><img src={sklad} alt="" loading="lazy" /><h3>{L('Skladišče se polni', 'The warehouse fills up')}</h3><p>{L('Vsaka barva ima svoje regale. Vidiš, koliko še manjka.', 'Each colour has its own shelves, so you can see how much is missing.')}</p></li>
-            <li><img src={kovnica} alt="" loading="lazy" /><h3>{L('Kovnica zraste', 'The Mint grows')}</h3><p>{L('Zaloge pošlješ v Kovnico. Vsaka raven da več mRX na uro.', 'Send the stock to the Mint. Every level gives more mRX per hour.')}</p></li>
+            <li><img src={p0} alt="" loading="lazy" /><h3>{L('Delavnica naredi material', 'A workshop makes material')}</h3><p>{L('Mali robotki žagajo, žgejo in talijo, tudi ko igro zapreš.', 'Mini robots saw, fire and smelt, even when the game is closed.')}</p></li>
+            <li><img src={sklad} alt="" loading="lazy" /><h3>{L('Skladišče raste v višino', 'The warehouse grows upward')}</h3><p>{L('Vsaka barva ima svoje regale. Dodaš jim nadstropja, vse do šestega.', 'Each colour has its own shelves. Add floors, all the way up to six.')}</p></li>
+            <li><img src={kovnica} alt="" loading="lazy" /><h3>{L('Kovnica kuje mRX', 'The Mint makes mRX')}</h3><p>{L('Zaloge porabiš za novo raven, ta pa da več mRX na uro. Poln sef pobereš z enim dotikom.', 'Spend your stock on the next level for more mRX per hour. Collect a full vault with one tap.')}</p></li>
           </ol>
+        </section>
+
+        <section className="pr-novo pr-kov">
+          <div><h2>{L('Kovnica se šestkrat spremeni', 'The Mint changes six times')}</h2><p>{L('Najprej jo postaviš iz lesa. Vsaka nova barva jo prezida, dokler ne dobi zlate kupole.', 'You first build it from wood. Every new colour rebuilds it, until it gets a golden dome.')}</p></div>
+          <ul>{KOV.map((s, i) => <li key={i}><img src={s} alt="" loading="lazy" /><span>{G.KOV_IME[i][lang]}</span></li>)}</ul>
         </section>
 
         <section className="pr-ekipa">
           <div className="pr-post"><img key={post} src={POST[post]} alt={`${r.postaja[lang]}, ${r.mat[lang]}`} />
             <div className="pr-kdo" style={{ '--c': r.c } as React.CSSProperties}><img src={ROBOT_STILLS[r.id]} alt="" /><div><b>{G.polno(post, lang)}</b><span>{r.postaja[lang]}, {r.mat[lang]}</span></div></div></div>
           <div><h2>{L('Šest robotkov, vsak s svojim poklicem', 'Six robots, each with a trade')}</h2>
-            <p>{L('Začneš z Mojstrom in lesom. Vsak naslednji robotek prinese nov material, Kovnica pa potrebuje vse.', 'You start with Craftsman and wood. Each new robot brings a new material, and the Mint needs them all.')}</p>
+            <p>{L('Začneš z Mojstrom in lesom. Vsak naslednji robotek prinese nov material in novo barvo v mesto.', 'You start with Craftsman and wood. Each new robot brings a new material and a new colour to the city.')}</p>
             <div className="pr-izb" role="group" aria-label={L('Izberi robotka', 'Choose a robot')}>{G.ROB.map((x, i) => <button key={x.id} type="button" aria-pressed={i === post} style={{ '--c': x.c } as React.CSSProperties} onClick={() => { soundEngine.playTap(); setPost(i); }}><Ikona k={i} c={x.c} /><b>{x.ime[lang]}</b><span>{x.mat[lang]}</span></button>)}</div>
           </div>
+        </section>
+
+        <section className="pr-linija">
+          <div><h2>{L('Šest pisarn, en izdelek', 'Six offices, one product')}</h2><p>{L('Izdelek potuje od Mojstra do Bankirja, vsak robotek doda svoj del. Ko je polica polna, tovornjak odpelje škatle, ti pa dobiš mRX.', 'A product travels from Craftsman to Banker and every robot adds a part. When the shelf is full, the truck takes the boxes away and you get mRX.')}</p></div>
+          <img src={pisarne} alt={L('Pisarne robotkov', 'The robots’ offices')} loading="lazy" />
+          <img src={linija} alt={L('Polne police in tovornjak', 'Full shelves and the truck')} loading="lazy" />
         </section>
 
         <section className="pr-novo">
@@ -115,7 +130,7 @@ export const Predstavitev: React.FC<Props> = ({ lang, authUser, skip, onSkip, on
         </section>
 
         <section className="pr-rx">
-          <img src={pisarne} alt={L('Pisarne robotkov', 'The robots’ offices')} loading="lazy" />
+          <div className="pr-tel"><img src={sl ? denSl : denEn} alt={L('Denarnica v igri na telefonu', 'The in-game wallet on a phone')} loading="lazy" /></div>
           <div>
             <h2>{L('Kar zaslužiš tukaj, velja povsod', 'What you earn here works everywhere')}</h2>
             <dl><div><dt><Ikona k="mrx" c="#f4f8f6" />1.000 mRX</dt><dd><Ikona k="rx" c="#35d07f" />1 RX</dd></div><div><dt><Ikona k="rx" c="#35d07f" />100 RX</dt><dd><Ikona k="dia" c="#7fd8ff" />1 {L('diamant', 'diamond')}</dd></div></dl>

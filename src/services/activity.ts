@@ -2,6 +2,7 @@
  * Aktivne minute igralca. Šteje jih strežnik (rx_activity_ping): največ ena na minuto za cel račun.
  * V drugih RAXDEV igrah pošilja skupni rx-cloud.js, tukaj RXHQ sam. Poročilo in nagrado vrne rx_activity_report.
  */
+import { useSyncExternalStore } from 'react';
 import { getSupabaseClient } from './supabase';
 
 export const ACTIVITY_OPEN_EVENT = 'rxhq:activity-open';
@@ -33,7 +34,11 @@ export function minutaSteje(min: number, odNapredka: number, potrjeno: number): 
 }
 let odNapredka = 0;
 /** Pokliče se ob nadgradnji, oddanem naročilu, opravljenem predlogu in podobnem, ne ob navadnem dotiku. */
-export const oznaciNapredek = () => { odNapredka = 0; (window as { RXCloud?: { progress?: () => void } }).RXCloud?.progress?.(); };
+let zadnjiNapredek = 0, zadnjiDotik = 0;
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => { if (e.isTrusted) zadnjiDotik = Date.now(); }, { capture: true, passive: true });
+/** Igralec je tu in napreduje: dotik v zadnjih dveh minutah in pravi napredek v zadnjih petih. Takrat linija dela dvakrat hitreje. */
+export const igralecNapreduje = () => document.visibilityState === 'visible' && Date.now() - zadnjiDotik < 120_000 && Date.now() - zadnjiNapredek < 300_000;
+export const oznaciNapredek = () => { odNapredka = 0; zadnjiNapredek = Date.now(); (window as { RXCloud?: { progress?: () => void } }).RXCloud?.progress?.(); };
 
 /* Zasebni preizkus nima prijave: minute šteje kar naprava, da se nagrade vidijo. V objavljeni igri tega ni. */
 const TEST = Boolean(import.meta.env.VITE_RX_THEME_TEST), TEST_KEY = 'rxhq_test_minute';
@@ -71,6 +76,12 @@ async function report(ref?: string): Promise<ActivityReport | null> {
     return null;
   }
 }
+
+/** Zadnje znano poročilo: okno Nagrade ga bere sproti, nalaga ga ActivityReport. */
+let zadnje: ActivityReport | null = null;
+const poslusa = new Set<() => void>();
+export const objaviPorocilo = (r: ActivityReport | null) => { zadnje = r; poslusa.forEach((f) => f()); };
+export const usePorocilo = () => useSyncExternalStore((f) => { poslusa.add(f); return () => poslusa.delete(f); }, () => zadnje);
 
 export const loadActivityReport = () => report();
 

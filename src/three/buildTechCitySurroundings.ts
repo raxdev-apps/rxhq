@@ -665,30 +665,30 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   const roadSouth = new THREE.Mesh(new THREE.PlaneGeometry(73, 3.6), roadMatH);
   roadSouth.rotation.x = -Math.PI / 2;
   roadSouth.position.set(0, -0.14, 15.2);
-  root.add(roadSouth);
+  root.add(roadSouth); roadSouth.userData.staro = true;
 
   // North Perimeter Road (z = -27.0, x = -36.5..+36.5)
   const roadNorth = new THREE.Mesh(new THREE.PlaneGeometry(73, 3.6), roadMatH);
   roadNorth.rotation.x = -Math.PI / 2;
   roadNorth.position.set(0, -0.14, -27.0);
-  root.add(roadNorth);
+  root.add(roadNorth); roadNorth.userData.staro = true;
 
   // West & East Perimeter Avenues (x = ±36.5, z = -27.0..+15.2)
   const roadWest = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 42.2), roadMatV);
   roadWest.rotation.x = -Math.PI / 2;
   roadWest.position.set(-36.5, -0.14, -5.9);
-  root.add(roadWest);
+  root.add(roadWest); roadWest.userData.staro = true;
 
   const roadEast = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 42.2), roadMatV);
   roadEast.rotation.x = -Math.PI / 2;
   roadEast.position.set(36.5, -0.14, -5.9);
-  root.add(roadEast);
+  root.add(roadEast); roadEast.userData.staro = true;
 
   // South Highway Entry Spur (x = 0, z = +15.2..+41.5)
   const roadSpur = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 27.6), roadMatV);
   roadSpur.rotation.x = -Math.PI / 2;
   roadSpur.position.set(0, -0.14, 28.4);
-  root.add(roadSpur);
+  root.add(roadSpur); roadSpur.userData.staro = true;
 
   // 2B. Multi-Lane East-West Regional Highway (z = 41.5, x = -104..+104)
   const hwyTex = createRoadAsphaltTexture(maxAnisotropy, true);
@@ -707,18 +707,18 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   const hwyNorthLane = new THREE.Mesh(new THREE.PlaneGeometry(212, 4.6), hwyMat);
   hwyNorthLane.rotation.x = -Math.PI / 2;
   hwyNorthLane.position.set(0, -0.145, 39.1);
-  root.add(hwyNorthLane);
+  root.add(hwyNorthLane); hwyNorthLane.userData.staro = true;
 
   const hwySouthLane = new THREE.Mesh(new THREE.PlaneGeometry(212, 4.6), hwyMat);
   hwySouthLane.rotation.x = -Math.PI / 2;
   hwySouthLane.position.set(0, -0.145, 43.9);
-  root.add(hwySouthLane);
+  root.add(hwySouthLane); hwySouthLane.userData.staro = true;
 
   // Highway interchange apron & flared merge lanes at x = 0, z = 38.2..44.8
   const interchangePad = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 10.2), roadCornerMat);
   interchangePad.rotation.x = -Math.PI / 2;
   interchangePad.position.set(0, -0.138, 41.2);
-  root.add(interchangePad);
+  root.add(interchangePad); interchangePad.userData.staro = true;
 
   // Central Highway Brushed-Brass Median Divider (split cleanly around x = 0 interchange)
   const medianMat = new THREE.MeshStandardMaterial({
@@ -773,14 +773,14 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   const dockApron = new THREE.Mesh(new THREE.PlaneGeometry(12.2, 6.2), roadCornerMat);
   dockApron.rotation.x = -Math.PI / 2;
   dockApron.position.set(10.5, -0.136, 19.3);
-  root.add(dockApron);
+  root.add(dockApron); dockApron.userData.staro = true;
 
   // Entry & Exit Turnout Lanes connecting South Boulevard (z=15.2) to Loading Bay (z=19.3)
   for (const tx of [5.5, 15.5]) {
     const connector = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 4.4), roadCornerMat);
     connector.rotation.x = -Math.PI / 2;
     connector.position.set(tx, -0.137, 17.3);
-    root.add(connector);
+    root.add(connector); connector.userData.staro = true;
   }
 
   // Composite 3D Loading Ramp Platform, Canopy, Pallets & Dynamic Dock Indicator
@@ -883,7 +883,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   animatedLoadingCrate.position.set(0, 1.14, 0.4);
   loadingRampGroup.add(animatedLoadingCrate);
 
-  root.add(loadingRampGroup);
+  root.add(loadingRampGroup); loadingRampGroup.userData.staro = true;
 
   // 4 Intersection Pads + Realistic Crosswalks & Granite Curbs
   const cornerCoords: Array<[number, number]> = [
@@ -897,7 +897,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), roadCornerMat);
     pad.rotation.x = -Math.PI / 2;
     pad.position.set(cx, -0.135, cz);
-    root.add(pad);
+    root.add(pad); pad.userData.staro = true;
   }
 
   // Crisp Zebra Crosswalk Stripes at Main HQ Boulevard Intersection (0, 15.2)
@@ -916,13 +916,13 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
       const st = new THREE.Mesh(stripeGeoH, stripeMat);
       st.rotation.x = -Math.PI / 2;
       st.position.set(wx, -0.131, 15.2 + s * 0.56);
-      root.add(st);
+      root.add(st); st.userData.staro = true;
     }
     // South crosswalk across Highway Spur
     const stS = new THREE.Mesh(stripeGeoV, stripeMat);
     stS.rotation.x = -Math.PI / 2;
     stS.position.set(s * 0.62, -0.131, 17.85);
-    root.add(stS);
+    root.add(stS); stS.userData.staro = true;
   }
 
   // Raised Granite Sidewalk Curbs along South Boulevard (warm architectural street edge)
@@ -937,7 +937,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   ]) {
     const curbN = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.45), curbMat);
     curbN.position.set(cx, -0.12, 13.2);
-    root.add(curbN);
+    root.add(curbN); curbN.userData.staro = true;
   }
 
   // 3. Pedestrian Emerald Plaza, Reflective Water Canal, Benches & Warm Bollards (Front Approach z = 11.2)
@@ -948,7 +948,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   });
   const frontPlaza = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.14, 3.8), plazaMat);
   frontPlaza.position.set(0, -0.12, 11.2);
-  root.add(frontPlaza);
+  root.add(frontPlaza); frontPlaza.userData.staro = true;
 
   const waterMat = new THREE.MeshStandardMaterial({
     color: 0x0b3b49,
@@ -959,7 +959,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   });
   const waterCanal = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.06, 1.25), waterMat);
   waterCanal.position.set(0, -0.05, 11.2);
-  root.add(waterCanal);
+  root.add(waterCanal); waterCanal.userData.staro = true;
 
   const brassRimMat = new THREE.MeshStandardMaterial({
     color: 0xd6a85a,
@@ -968,10 +968,10 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   });
   const canalRimN = new THREE.Mesh(new THREE.BoxGeometry(11.9, 0.12, 0.14), brassRimMat);
   canalRimN.position.set(0, -0.02, 10.52);
-  root.add(canalRimN);
+  root.add(canalRimN); canalRimN.userData.staro = true;
   const canalRimS = canalRimN.clone();
   canalRimS.position.z = 11.88;
-  root.add(canalRimS);
+  root.add(canalRimS); canalRimS.userData.staro = true;
 
   // Warm Timber & Brass Architectural Plaza Benches flanking the reflective canal
   const woodBenchMat = new THREE.MeshStandardMaterial({
@@ -989,7 +989,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     const leg2 = leg1.clone();
     leg2.position.z = 0.68;
     bench.add(seat, leg1, leg2);
-    root.add(bench);
+    root.add(bench); bench.userData.staro = true;
   }
 
   // Warm Glowing Pathway Bollards lining the front plaza & boulevard approach
@@ -1012,7 +1012,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     post.position.set(px, 0.26, pz);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8), bollardGlowMat);
     cap.position.set(px, 0.56, pz);
-    root.add(post, cap);
+    root.add(post, cap); post.userData.staro = cap.userData.staro = true;
   }
 
   // 4. Instanced 2-Tier Sculpted Pine/Cypress Tree Groves (richer multi-layered silhouettes)
@@ -1060,7 +1060,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   trunksInst.computeBoundingSphere();
   lowerCanopiesInst.computeBoundingSphere();
   upperCanopiesInst.computeBoundingSphere();
-  root.add(trunksInst, lowerCanopiesInst, upperCanopiesInst);
+  root.add(trunksInst, lowerCanopiesInst, upperCanopiesInst); trunksInst.userData.staro = lowerCanopiesInst.userData.staro = upperCanopiesInst.userData.staro = true;
 
   // 4B. Architectural Obsidian & Brushed-Brass Perimeter Tech-City Skyline Towers
   // Placed well outside the playable campus (|x| >= 49 or z <= -38 or z >= 54) for rich atmospheric depth!
@@ -1194,7 +1194,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
   lampPoles.computeBoundingSphere();
   lampBulbs.computeBoundingSphere();
   lampPools.computeBoundingSphere();
-  root.add(lampPoles, lampBulbs, lampPools);
+  root.add(lampPoles, lampBulbs, lampPools); lampPoles.userData.staro = lampBulbs.userData.staro = lampPools.userData.staro = true;
 
   // 6. 3D Cargo Drone Helipad (East-South Plaza) + Animated Cargo Drone
   const helipadGroup = new THREE.Group();
@@ -1235,11 +1235,11 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     b.position.set(Math.cos(ang) * 2.5, 0.34, Math.sin(ang) * 2.5);
     helipadGroup.add(b);
   }
-  root.add(helipadGroup);
+  root.add(helipadGroup); helipadGroup.userData.staro = true;
 
   const cargoDrone = buildCompositeCargoDrone();
   cargoDrone.group.position.set(13.2, 0.16, 13.0);
-  root.add(cargoDrone.group);
+  root.add(cargoDrone.group); cargoDrone.group.userData.staro = true;
 
   // 7A. Campus Perimeter Vehicles (Autonomous City Shuttle + Executive EV Sedan on opposite sides of loop)
   const perimeterRigs = [
@@ -1248,7 +1248,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
       progress: 0.18,
       baseSpeed: 0.022,
       curSpeed: 0.022,
-      laneOffset: -0.78,
+      laneOffset: 0.8,
       yaw: Math.PI / 2,
     },
     {
@@ -1256,7 +1256,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
       progress: 0.68,
       baseSpeed: 0.024,
       curSpeed: 0.024,
-      laneOffset: -0.78,
+      laneOffset: 0.8,
       yaw: -Math.PI / 2,
     },
   ];
@@ -1271,7 +1271,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     { ...buildCompositeElectricTruck(0x38bdf8), cycleTime: 32.0, curSpeedMult: 1, yaw: -Math.PI / 2 },
   ];
   for (const df of dockFleetRigs) {
-    root.add(df.group);
+    root.add(df.group); df.group.userData.staro = true;
   }
 
   // 7C. Regional 4-Lane Highway Through-Traffic (Distinct EV Sedans, Autonomous Shuttles & E-Trucks in separated lanes!)
@@ -1346,7 +1346,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     const cfg = CITY_PLOT_CONFIGS[key];
     const plotRoot = new THREE.Group();
     plotRoot.position.set(cfg.worldX, -0.16, cfg.worldZ);
-    root.add(plotRoot);
+    root.add(plotRoot); plotRoot.userData.staro = true;
 
     // Base concrete/obsidian pad
     const pad = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.22, 8.4), obsidianPadMat);
@@ -1558,7 +1558,7 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
     );
     hitBox.position.set(cfg.worldX, 2.5, cfg.worldZ);
     hitBox.userData = { cityPlotKey: key };
-    root.add(hitBox);
+    root.add(hitBox); hitBox.userData.staro = true;
     plotHitBoxes[key] = hitBox;
 
     plotVisuals[key] = {
@@ -1578,6 +1578,18 @@ export function buildTechCitySurroundings(maxAnisotropy: number): TechCityRig {
 
   // Perimeter road waypoint evaluator (clockwise rectangular loop x=±36.5, z=-27.0..+15.2)
   const sampleRoadLoop = (tNorm: number, laneOffset: number, outPos: THREE.Vector3): number => {
+    const heading = sampleRoadRect(tNorm, laneOffset, outPos);
+    // zaobljen ovinek: točka z vogala se preslika na lok
+    const r = 3.3, hx = 36.5 + laneOffset - r, hz = 21.1 + laneOffset - r, cz = -5.9;
+    const a = Math.abs(outPos.x) - hx, b = Math.abs(outPos.z - cz) - hz;
+    if (a > 0 && b > 0) {
+      const t = (b >= r - 1e-4 ? 0.5 * (a / r) : 1 - 0.5 * (b / r)) * (Math.PI / 2);
+      outPos.x = Math.sign(outPos.x) * (hx + r * Math.sin(t));
+      outPos.z = cz + Math.sign(outPos.z - cz) * (hz + r * Math.cos(t));
+    }
+    return heading;
+  };
+  const sampleRoadRect = (tNorm: number, laneOffset: number, outPos: THREE.Vector3): number => {
     const t = ((tNorm % 1) + 1) % 1;
     const minX = -36.5 - laneOffset;
     const maxX = 36.5 + laneOffset;

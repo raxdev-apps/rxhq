@@ -26,6 +26,9 @@ import {
 import { AGENT_CONFIGS, AGENT_ORDER, formatCompact, getOverclockTier } from '../data/agents';
 import { soundEngine } from '../services/sound';
 import { Zlepek } from '../vas/zlepek';
+import { ura, vDelavnici } from '../vas/dan';
+import { sejnaOdprta, studioOdprt } from '../vas/pravila';
+import { zatemni } from '../vas/tema';
 import { Igra3D, pozlati, VRSTNI_RED, type Izbor } from '../vas/Vas3D';
 import type { Stanje as StanjeVasi } from '../vas/pravila';
 import { getSavedEcoMode, saveEcoMode } from '../utils/ecoMode';
@@ -122,7 +125,7 @@ interface RxHqOffice3DProps {
   onTapAgent: (id: AgentId) => void;
   onCollectCrate: (crateId: string) => void;
   /** RXHQ vas za pisarnami: stanje, povezava s prizorom in klik na postajo ali Kovnico. */
-  vas?: { stanje: () => StanjeVasi; pripni: (igra: Igra3D | null) => void; klik: (izbor: Izbor) => void };
+  vas?: { stanje: () => StanjeVasi; pripni: (igra: Igra3D | null) => void; klik: (izbor: Izbor) => void; skladisce: () => void; soba: (i: number) => void };
 }
 
 interface OfficeLayoutSpec {
@@ -146,37 +149,54 @@ interface OfficeLayoutSpec {
 const OFFICE_LAYOUTS: Record<AgentId, OfficeLayoutSpec> = {
   scout: {
     id: 'scout',
-    wing: 'north',
+    wing: 'south',
     officeCenterX: -7.35,
-    officeCenterZ: -5.1,
-    deskX: -9.13,
-    deskZ: -5.45,
+    officeCenterZ: 5.1,
+    deskX: -8.65,
+    deskZ: 4.85,
     deskYaw: 0.78,
     roomExitX: -6.8,
-    roomExitZ: -3.75,
+    roomExitZ: 3.65,
     doorX: -6.8,
-    doorZ: -2.55,
-    hallwayZ: -1.72,
+    doorZ: 2.55,
+    hallwayZ: 1.72,
     coffeeX: -1.25,
-    coffeeZ: -1.16,
-    coffeeYaw: 0.22,
+    coffeeZ: 1.18,
+    coffeeYaw: 0.35,
+  },
+  oracle: {
+    id: 'oracle',
+    wing: 'south',
+    officeCenterX: 0.0,
+    officeCenterZ: 5.1,
+    deskX: -1.3,
+    deskZ: 4.85,
+    deskYaw: 0.78,
+    roomExitX: 0.55,
+    roomExitZ: 3.65,
+    doorX: 0.55,
+    doorZ: 2.55,
+    hallwayZ: 1.72,
+    coffeeX: 0.0,
+    coffeeZ: 1.18,
+    coffeeYaw: -0.18,
   },
   creator: {
     id: 'creator',
-    wing: 'north',
-    officeCenterX: 0.0,
-    officeCenterZ: -5.1,
-    deskX: -1.78,
-    deskZ: -5.45,
+    wing: 'south',
+    officeCenterX: 7.35,
+    officeCenterZ: 5.1,
+    deskX: 6.05,
+    deskZ: 4.85,
     deskYaw: 0.78,
-    roomExitX: 0.55,
-    roomExitZ: -3.75,
-    doorX: 0.55,
-    doorZ: -2.55,
-    hallwayZ: -1.72,
-    coffeeX: 0.0,
-    coffeeZ: -1.16,
-    coffeeYaw: 0.05,
+    roomExitX: 7.9,
+    roomExitZ: 3.65,
+    doorX: 7.9,
+    doorZ: 2.55,
+    hallwayZ: 1.72,
+    coffeeX: 1.25,
+    coffeeZ: 1.18,
+    coffeeYaw: -0.35,
   },
   closer: {
     id: 'closer',
@@ -195,56 +215,39 @@ const OFFICE_LAYOUTS: Record<AgentId, OfficeLayoutSpec> = {
     coffeeZ: -1.16,
     coffeeYaw: -0.22,
   },
-  manager: {
-    id: 'manager',
-    wing: 'south',
-    officeCenterX: -7.35,
-    officeCenterZ: 5.1,
-    deskX: -8.65,
-    deskZ: 4.85,
-    deskYaw: 0.78,
-    roomExitX: -6.8,
-    roomExitZ: 3.65,
-    doorX: -6.8,
-    doorZ: 2.55,
-    hallwayZ: 1.72,
-    coffeeX: -1.25,
-    coffeeZ: 1.18,
-    coffeeYaw: 0.35,
-  },
   sparky: {
     id: 'sparky',
-    wing: 'south',
+    wing: 'north',
     officeCenterX: 0.0,
-    officeCenterZ: 5.1,
-    deskX: -1.3,
-    deskZ: 4.85,
+    officeCenterZ: -5.1,
+    deskX: -1.78,
+    deskZ: -5.45,
     deskYaw: 0.78,
     roomExitX: 0.55,
-    roomExitZ: 3.65,
+    roomExitZ: -3.75,
     doorX: 0.55,
-    doorZ: 2.55,
-    hallwayZ: 1.72,
+    doorZ: -2.55,
+    hallwayZ: -1.72,
     coffeeX: 0.0,
-    coffeeZ: 1.18,
-    coffeeYaw: -0.18,
+    coffeeZ: -1.16,
+    coffeeYaw: 0.05,
   },
-  oracle: {
-    id: 'oracle',
-    wing: 'south',
-    officeCenterX: 7.35,
-    officeCenterZ: 5.1,
-    deskX: 6.05,
-    deskZ: 4.85,
+  manager: {
+    id: 'manager',
+    wing: 'north',
+    officeCenterX: -7.35,
+    officeCenterZ: -5.1,
+    deskX: -9.13,
+    deskZ: -5.45,
     deskYaw: 0.78,
-    roomExitX: 7.9,
-    roomExitZ: 3.65,
-    doorX: 7.9,
-    doorZ: 2.55,
-    hallwayZ: 1.72,
-    coffeeX: 1.25,
-    coffeeZ: 1.18,
-    coffeeYaw: -0.35,
+    roomExitX: -6.8,
+    roomExitZ: -3.75,
+    doorX: -6.8,
+    doorZ: -2.55,
+    hallwayZ: -1.72,
+    coffeeX: -1.25,
+    coffeeZ: -1.16,
+    coffeeYaw: 0.22,
   },
 };
 
@@ -271,6 +274,8 @@ const LABELS_STORAGE_KEY = 'raxdev_bothq_show_robot_labels_v1';
 
 interface OfficeRuntime {
   id: AgentId;
+  /** 1 = veliki robotek je v pisarni, 0 = pomaga v svoji delavnici. */
+  mera?: number;
   spec: OfficeLayoutSpec;
   rig: RxVoxelRobotRig;
   workstation: ModernWorkstationProp;
@@ -982,7 +987,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
   // Daily 09:00–10:00 scheduled team meeting + manual preview toggle + brief card
   const [isClockMeetingHour, setIsClockMeetingHour] = useState<boolean>(
-    () => new Date().getHours() === 9
+    () => ura() === 9
   );
   const [manualMeetingActive, setManualMeetingActive] = useState(false);
   const [showMeetingCard, setShowMeetingCard] = useState(false);
@@ -991,9 +996,10 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   meetingActiveRef.current = isClockMeetingHour || manualMeetingActive;
 
   useEffect(() => {
-    const checkClock = () => setIsClockMeetingHour(new Date().getHours() === 9);
+    const checkClock = () => setIsClockMeetingHour(ura() === 9);
     const tid = window.setInterval(checkClock, 15_000);
-    return () => window.clearInterval(tid);
+    window.addEventListener('rxhq-ura', checkClock);
+    return () => { window.clearInterval(tid); window.removeEventListener('rxhq-ura', checkClock); };
   }, []);
 
   // Non-destructive 1-click preview toggle so users with all 6 offices already unlocked can test dark locked offices + couch sleeping anytime!
@@ -2040,6 +2046,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       innerCoreModeRef.current
     );
     hqGroup.add(expansionDeck.group);
+    if (vasRef.current) {
+      // stare ploščadi za pisarnami je zamenjalo dvorišče linije, zlati dron pa leti naprej
+      let dron: THREE.Object3D = expansionDeck.droneHitBox;
+      while (dron.parent && dron.parent !== expansionDeck.group) dron = dron.parent;
+      hqGroup.add(dron);
+      expansionDeck.group.visible = false;
+    }
 
     // 1D. KORAK 8C — LEFT WING, RIGHT WING (+ CARGO SHUTTLE) & VERTICAL SKY-DECK FLOORS
     const spatialWings = buildHqSpatialWings(
@@ -2061,6 +2074,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       innerCoreModeRef.current
     );
     hqGroup.add(spatialWings.group);
+    if (vasRef.current) spatialWings.group.visible = false;
     triggerShuttleLaunchFnRef.current = spatialWings.triggerShuttleLaunch;
 
     // 1E. RXHQ 2.0 — REALISTIC 3D RAXDEV TECH CITY SURROUNDINGS & 4 EXTERIOR CITY PLOTS
@@ -2603,9 +2617,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       hex: string;
       mode: 'radar' | 'studio' | 'deals';
     }> = [
-      { id: 'scout', x: OFFICE_LAYOUTS.scout.officeCenterX - 1.85, title: 'MOJSTER · RXDEV1', hex: '#22c55e', mode: 'radar' },
-      { id: 'creator', x: OFFICE_LAYOUTS.creator.officeCenterX - 1.85, title: 'INŽENIR · RXDEV6', hex: '#ef4444', mode: 'studio' },
-      { id: 'closer', x: OFFICE_LAYOUTS.closer.officeCenterX - 1.85, title: 'KREATIVC · RXDEV4', hex: '#8b5cf6', mode: 'deals' },
+      { id: 'manager', x: OFFICE_LAYOUTS.manager.officeCenterX - 1.85, title: 'BANKIR · RXDEV6', hex: '#f1b63a', mode: 'radar' },
+      { id: 'sparky', x: OFFICE_LAYOUTS.sparky.officeCenterX - 1.85, title: 'ANALITIK · RXDEV5', hex: '#a468f5', mode: 'studio' },
+      { id: 'closer', x: OFFICE_LAYOUTS.closer.officeCenterX - 1.85, title: 'KREATIVC · RXDEV4', hex: '#ff7f3f', mode: 'deals' },
     ];
     wallBoardConfigs.forEach((wb) => {
       const bScale = 0.74;
@@ -3268,18 +3282,20 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     });
 
     hitTargets.push(expansionDeck.droneHitBox);
-    hitTargets.push(expansionDeck.zoneHitBoxes.skyscraper);
-    hitTargets.push(expansionDeck.zoneHitBoxes.factory);
-    hitTargets.push(expansionDeck.zoneHitBoxes.campus);
-    hitTargets.push(spatialWings.wingHitBoxes.westWing);
-    hitTargets.push(spatialWings.wingHitBoxes.eastWing);
-    hitTargets.push(spatialWings.wingHitBoxes.skyDeck);
-    for (const plotKey of CITY_PLOT_ORDER) {
-      hitTargets.push(techCity.plotHitBoxes[plotKey]);
+    if (!igraVasi) {
+      hitTargets.push(expansionDeck.zoneHitBoxes.skyscraper);
+      hitTargets.push(expansionDeck.zoneHitBoxes.factory);
+      hitTargets.push(expansionDeck.zoneHitBoxes.campus);
+      hitTargets.push(spatialWings.wingHitBoxes.westWing);
+      hitTargets.push(spatialWings.wingHitBoxes.eastWing);
+      hitTargets.push(spatialWings.wingHitBoxes.skyDeck);
+      for (const plotKey of CITY_PLOT_ORDER) {
+        hitTargets.push(techCity.plotHitBoxes[plotKey]);
+      }
     }
     hitTargets.push(studioHitBox);
     hitTargets.push(boardroomHitBox);
-    hitTargets.push(expansionDeck.hitBox);
+    if (!igraVasi) hitTargets.push(expansionDeck.hitBox);
 
     applyInnerCoreFnRef.current = (mode: InnerCoreColorMode) => {
       offices.forEach((o) => setRobotInnerCoreColor(o.rig, mode));
@@ -3527,18 +3543,28 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const dx = e.clientX - pointerDownX;
       const dy = e.clientY - pointerDownY;
       const dtClick = performance.now() - pointerDownTime;
-      if (Math.hypot(dx, dy) > 8 || dtClick > 420) return;
+      if (Math.hypot(dx, dy) > 8 || dtClick > 700) return;
 
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       if (igraVasi && igraVasi.pogledZdaj === 'vas') {
-        vasRef.current?.klik(igraVasi.zadetek(pointerNdc.x, pointerNdc.y));
+        const izbor = igraVasi.zadetek(pointerNdc.x, pointerNdc.y);
+        // tudi iz pogleda na vas se dotik pisarne odpre kot pisarna
+        raycaster.setFromCamera(pointerNdc, camera);
+        const pisarna = izbor || !hqGroup.visible ? null : raycaster.intersectObjects(hitTargets, false).find((h) => h.object.userData.officeId);
+        if (pisarna) { callbacksRef.current.onSelectAgent(pisarna.object.userData.officeId as AgentId); return; }
+        if (!izbor && igraVasi.naDvoriscu(pointerNdc.x, pointerNdc.y)) { vasRef.current?.skladisce(); return; }
+        vasRef.current?.klik(izbor);
         return;
       }
       raycaster.setFromCamera(pointerNdc, camera);
 
       const hits = raycaster.intersectObjects(hitTargets, false);
+      if (igraVasi && !hits.some((h) => h.object.userData.officeId || h.object.userData.robotId) && igraVasi.naDvoriscu(pointerNdc.x, pointerNdc.y)) {
+        vasRef.current?.skladisce();
+        return;
+      }
       if (hits.length === 0) {
         callbacksRef.current.onSelectAgent(null);
         return;
@@ -3561,16 +3587,19 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         return;
       }
 
-      const studioWingHitRes = hits.find((h) => Boolean(h.object.userData.isStudioWing));
+      // dotik tal pisarne ima prednost pred sosednjim studiem in sejno sobo
+      const naPisarni = Boolean(vasRef.current) && hits.some((h) => Boolean(h.object.userData.officeId));
+      const studioWingHitRes = naPisarni ? undefined : hits.find((h) => Boolean(h.object.userData.isStudioWing));
       if (studioWingHitRes && callbacksRef.current.onOpenRobotStudio) {
         soundEngine.playTap();
         callbacksRef.current.onOpenRobotStudio();
         return;
       }
 
-      const meetingRoomHitRes = hits.find((h) => Boolean(h.object.userData.isMeetingRoom));
+      const meetingRoomHitRes = naPisarni ? undefined : hits.find((h) => Boolean(h.object.userData.isMeetingRoom));
       if (meetingRoomHitRes) {
         soundEngine.playTap();
+        if (vasRef.current && !sejnaOdprta(vasRef.current.stanje())) { vasRef.current.soba(0); return; }
         callbacksRef.current.onSelectAgent(null);
         setShowMeetingCard(true);
         focusMeetingRoomFnRef.current?.();
@@ -3740,6 +3769,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         robotskeMreze.push([q, q.geometry, l]);
       });
     }
+    const sobeTemne = [false, false];
     const zlepek = igraVasi ? new Zlepek(hqGroup, new Set(hitTargets)) : null;
 
     const animateFrame = (now: number) => {
@@ -3816,7 +3846,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const resolvedAtmos: 'day' | 'sunset' | 'night' =
         rawAtmos === 'auto'
           ? (() => {
-              const hr = new Date().getHours();
+              const hr = ura();
               if (hr >= 6 && hr < 17) return 'day';
               if (hr >= 17 && hr < 21) return 'sunset';
               return 'night';
@@ -3918,7 +3948,8 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
       // Phase 3 Robot Factory baby voxel patrol robots cruising the central hallway
       // with solid-body hardware collision avoidance around all 6 big robots, coffee bar & each other!
-      const visibleMiniCount = Math.min(miniBots.length, Math.max(0, miniRobotsCountRef.current));
+      // mali robotki delajo samo v delavnicah, pisarne so za velike
+      const visibleMiniCount = vasRef.current ? 0 : Math.min(miniBots.length, Math.max(0, miniRobotsCountRef.current));
       const BIG_HARDWARE_RADIUS = 1.32;
       const BABY_HARDWARE_RADIUS = 0.68;
       const miniLerp = 1 - Math.exp(-6.5 * dt);
@@ -4077,7 +4108,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const walkSpeed = isOverdrive ? 2.55 : 1.85;
       const dimLerpK = 1 - Math.exp(-7 * dt);
 
-      const isMeetingNow = meetingActiveRef.current;
+      // zaklenjena sejna soba in studio imata ugasnjene luči
+      if (vasRef.current) {
+        const st = vasRef.current.stanje(), a = !sejnaOdprta(st), b = !studioOdprt(st);
+        if (a !== sobeTemne[0]) { sobeTemne[0] = a; zatemni(boardroomWingGroup, a); }
+        if (b !== sobeTemne[1]) { sobeTemne[1] = b; zatemni(studioWingGroup, b); studioShowcaseRig.root.visible = !b; }
+      }
+      const isMeetingNow = meetingActiveRef.current && !sobeTemne[0];
       tableHoloMat.opacity = isMeetingNow
         ? 0.72 + Math.sin(elapsed * 3.8) * 0.18
         : 0.24 + Math.sin(elapsed * 1.4) * 0.06;
@@ -4331,6 +4368,12 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           office.rig.root.position.set(office.posX, 0, office.posZ);
           office.rig.root.rotation.y = office.yaw;
           updateRxRobot(office.rig, elapsed, dt, pose);
+          // En veliki robotek na barvo: ko pomaga v svoji delavnici, je njegova pisarna prazna.
+          const mesto = VRSTNI_RED.indexOf(office.id);
+          const odsoten = !!vasRef.current && vasRef.current.stanje().post[mesto] > 0 && vDelavnici(mesto);
+          office.mera = THREE.MathUtils.damp(office.mera ?? 1, odsoten ? 0 : 1, 5, dt);
+          office.rig.root.scale.multiplyScalar(Math.max(0.0001, office.mera));
+          office.rig.root.visible = office.mera > 0.02;
         }
 
         const badgeEl = labelRefs.current[office.id];

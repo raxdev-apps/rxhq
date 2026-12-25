@@ -374,8 +374,8 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
         bio: 'Pretvarja surove nočne ideje v jasne načrte in pripravljene prompte.',
       },
       manager: {
-        name: 'BANKIR RXDEV3',
-        role: '3. Pisarna · Trezor & statistika',
+        name: 'BANKIR RXDEV6',
+        role: '6. Pisarna · Trezor & statistika',
         workstation: 'Osrednji finančni trezor',
         ability: 'Beleži osebno statistiko, dnevni niz, donosnost pisarn in sezonsko lestvico. Upravlja 8-urni trezor in svetuje pri vlaganju RX.',
         bio: 'S skodelico espressa skrbi za rast tvojega RX premoženja in sezonskih RXP točk.',
@@ -395,8 +395,8 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
         bio: 'Dodatni specialist, ki z natančno diagnostiko dvigne izkoristek celotne stavbe.',
       },
       creator: {
-        name: 'INŽENIR RXDEV6',
-        role: '6. Pisarna (Extra) · +20 % HQ',
+        name: 'INŽENIR RXDEV3',
+        role: '3. Pisarna (Extra) · +20 % HQ',
         workstation: 'Koordinacijska inženirska miza',
         ability: 'Povezuje pisarne v samodejni tok dela, pripravlja prehod v Fazo 2–3 in pospeši nabiranje RX za vse aktivne robotke (+20 % HQ).',
         bio: 'Dodatni specialist za avtomatizacijo delovne verige in širitev v stolpnico.',
@@ -597,7 +597,7 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
         bio: 'Transforms raw nightly discoveries into crisp blueprints and reusable prompts.',
       },
       manager: {
-        name: 'BANKER RXDEV3',
+        name: 'BANKER RXDEV6',
         role: '3rd Office · Vault & Analytics',
         workstation: 'Central Financial Vault',
         ability: 'Tracks personal stats, daily streaks, office ROI, and seasonal rankings. Manages the 8-hour vault and investment guidance.',
@@ -618,7 +618,7 @@ export const TRANSLATIONS: Record<Lang, TranslationPack> = {
         bio: 'Extra specialist boosting whole-building efficiency through precision QA.',
       },
       creator: {
-        name: 'ENGINEER RXDEV6',
+        name: 'ENGINEER RXDEV3',
         role: '6th Office (Extra) · +20% HQ',
         workstation: 'Automation & Coordination Desk',
         ability: 'Links offices into an automated workflow, prepares Phase 2–3 expansion, and accelerates RX output for all active bots (+20% HQ).',

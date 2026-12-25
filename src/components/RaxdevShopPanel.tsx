@@ -63,8 +63,8 @@ const CATEGORY_TABS: Array<{
   { id: 'badges', labelSl: 'Značke', labelEn: 'Badges', icon: <Award className="w-3.5 h-3.5" /> },
   {
     id: 'practical',
-    labelSl: 'Praktično',
-    labelEn: 'Utility',
+    labelSl: 'Okraski za vas',
+    labelEn: 'Village decor',
     icon: <Layers className="w-3.5 h-3.5" />,
   },
   { id: 'boosters', labelSl: 'Boosterji', labelEn: 'Boosters', icon: <Zap className="w-3.5 h-3.5" /> },

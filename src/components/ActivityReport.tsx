@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
 import { ROBOT_STILLS } from '../three/robotStills';
 import { vas } from '../vas/stanje';
+import * as G from '../vas/pravila';
+import { Ikona } from '../vas/Ikone';
+import { Crta, Gumb, Sredina } from '../vas/okna';
 import { getAppDisplayName } from '../data/raxdevBrain';
 import {
-  ACTIVITY_APP_BONUS, ACTIVITY_OPEN_EVENT, ACTIVITY_TIERS, claimActivity, loadActivityReport, startActivityPing, type ActivityReport as Report,
+  ACTIVITY_APP_BONUS, ACTIVITY_OPEN_EVENT, ACTIVITY_TIERS, claimActivity, loadActivityReport, objaviPorocilo, startActivityPing, type ActivityReport as Report,
 } from '../services/activity';
 import type { Lang } from '../types/bothq';
 
@@ -25,6 +27,7 @@ export const ActivityReport: React.FC<Props> = ({ lang, signedIn, canPopUp, onRe
   const [state, setState] = useState<'idle' | 'loading' | 'claiming' | 'error'>('idle');
   const [got, setGot] = useState(0);
   const popped = useRef(false);
+  useEffect(() => objaviPorocilo(data), [data]);
 
   const refresh = useCallback(async () => {
     setState('loading');
@@ -36,7 +39,8 @@ export const ActivityReport: React.FC<Props> = ({ lang, signedIn, canPopUp, onRe
   useEffect(() => {
     if (!signedIn) { setData(null); return undefined; }
     void refresh();
-    return startActivityPing();
+    const id = window.setInterval(() => { if (document.visibilityState === 'visible') void loadActivityReport().then((r) => r && setData(r)); }, 120_000), konec = startActivityPing();
+    return () => { window.clearInterval(id); konec(); };
   }, [signedIn, refresh]);
 
   useEffect(() => {
@@ -68,76 +72,23 @@ export const ActivityReport: React.FC<Props> = ({ lang, signedIn, canPopUp, onRe
 
   const min = data?.today?.minutes ?? 0;
   const apps = Object.entries(data?.today?.apps ?? {}).sort((a, b) => b[1] - a[1]);
-  const top = ACTIVITY_TIERS[ACTIVITY_TIERS.length - 1][0];
   const next = ACTIVITY_TIERS.find(([m]) => min < m);
   const plural = (n: number, a: string, b: string, c: string, d: string) => { const h = n % 100; return h === 1 ? a : h === 2 ? b : h === 3 || h === 4 ? c : d; };
   const minutes = sl ? `${min} ${plural(min, 'minuto', 'minuti', 'minute', 'minut')}` : `${min} ${min === 1 ? 'minute' : 'minutes'}`;
   const games = sl ? `${apps.length} ${plural(apps.length, 'aplikaciji', 'aplikacijah', 'aplikacijah', 'aplikacijah')}` : `${apps.length} ${apps.length === 1 ? 'app' : 'apps'}`;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <div className="w-full max-w-md my-auto rounded-2xl bg-[#0D1017] border border-emerald-400/35 shadow-2xl overflow-hidden animate-panel-in" role="dialog" aria-modal="true" aria-labelledby="akt-h">
-        <div className="flex items-center gap-3 pl-5 pr-3 pt-4 pb-3 border-b border-white/8">
-          {/* Nagrado izplača Bankir, dokler spi, pa zeleni Mojster */}
-          <img src={ROBOT_STILLS[vas.pis[2] ? 'manager' : 'scout']} alt="" className="w-16 h-[76px] object-contain shrink-0" />
-          <h2 id="akt-h" className="flex-1 font-display text-lg font-bold text-[#FAF9F5]">{sl ? 'Poročilo robotkov' : 'Your robots’ report'}</h2>
-          <button type="button" onClick={() => setOpen(false)} aria-label={sl ? 'Zapri' : 'Close'} className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-neutral-300 hover:text-white hover:bg-white/8 cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4 text-sm text-neutral-200">
-          {!signedIn ? (
-            <>
-              <p>{sl ? 'Robotki štejejo, koliko si aktiven v RAXDEV igrah, in ti za to vsak dan dajo mRX. Najprej se prijavi z Google računom.' : 'The robots count how active you are in RAXDEV games and pay you mRX for it every day. Sign in with Google first.'}</p>
-              <button type="button" onClick={onSignIn} className="w-full min-h-[48px] rounded-xl bg-[#22C55E] hover:bg-[#16A34A] text-black font-bold cursor-pointer">{sl ? 'Prijava z Google' : 'Sign in with Google'}</button>
-            </>
-          ) : (
-            <>
-              <p className="text-base text-[#FAF9F5]">
-                {!data && state === 'loading' ? (sl ? 'Robotki preštevajo …' : 'The robots are counting …')
-                  : min === 0 ? (sl ? 'Danes še nimamo zapisane aktivnosti. Odigraj kaj in se vrni po nagrado.' : 'No activity recorded today yet. Play something and come back for your reward.')
-                  : sl ? `Danes si bil aktiven ${minutes} v ${games}.` : `You were active for ${minutes} today in ${games}.`}
-              </p>
-
-              <div>
-                <div className="h-3 rounded-full bg-white/8 overflow-hidden"><div className="h-full rounded-full bg-[#4ADE80]" style={{ width: `${Math.min(100, (Math.sqrt(min) / Math.sqrt(top)) * 100)}%` }} /></div>
-                <ul className="mt-3 space-y-1.5">
-                  {ACTIVITY_TIERS.map(([m, r]) => (
-                    <li key={m} className={`flex items-center justify-between gap-3 ${min >= m ? 'text-[#4ADE80] font-semibold' : 'text-neutral-300'}`}>
-                      <span className="inline-flex items-center gap-1.5">{min >= m && <Check className="w-4 h-4" />}{m < 60 ? `${m} min` : `${m / 60} h`}</span>
-                      <span className="font-mono tabular-nums">{r.toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)} mRX</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-neutral-400">
-                  {!next ? (sl ? 'Vsaka naslednja ura, v kateri v igri napreduješ, prinese še 50.000 mRX. ' : 'Every further hour in which you make progress adds 50,000 mRX. ') : ''}{next ? (sl ? `Do naslednje nagrade še ${next[0] - min} min. ` : `${next[0] - min} min to the next reward. `) : ''}
-                  {sl ? `Vsaka dodatna igra (vsaj 5 min) prinese še ${ACTIVITY_APP_BONUS.toLocaleString('sl-SI')} mRX, največ tri na dan.` : `Each extra game (5 min or more) adds ${ACTIVITY_APP_BONUS} mRX, up to three a day.`}
-                </p>
-              </div>
-
-              {apps.length > 0 && (
-                <ul className="rounded-xl bg-black/40 border border-white/10 px-4 py-3 space-y-1 max-h-36 overflow-y-auto">
-                  {apps.map(([id, m]) => (<li key={id} className="flex justify-between gap-3"><span>{id === 'rxhq' ? 'RXHQ' : getAppDisplayName(id, lang)}</span><span className="font-mono tabular-nums text-neutral-400">{m} min</span></li>))}
-                </ul>
-              )}
-
-              {got > 0 && <p role="status" className="text-[#4ADE80] font-bold">{sl ? 'Prevzeto' : 'Claimed'}: +{got.toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)} mRX</p>}
-              {state === 'error' && <p role="status" className="text-amber-300">{sl ? 'Poročila ni bilo mogoče naložiti. Nagrada te počaka, poskusi znova.' : 'The report could not load. Your reward will wait, try again.'}</p>}
-
-              {state === 'error' ? (
-                <button type="button" onClick={() => void refresh()} className="w-full min-h-[48px] rounded-xl bg-white/8 hover:bg-white/14 font-bold cursor-pointer">{sl ? 'Poskusi znova' : 'Try again'}</button>
-              ) : data && data.open > 0 ? (
-                <button type="button" onClick={() => void claim()} disabled={state === 'claiming'} className="w-full min-h-[48px] rounded-xl bg-[#22C55E] hover:bg-[#16A34A] disabled:opacity-60 text-black font-bold cursor-pointer">
-                  {sl ? 'Prevzemi' : 'Claim'} {data.open.toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)} mRX
-                </button>
-              ) : (
-                <button type="button" onClick={() => setOpen(false)} className="w-full min-h-[48px] rounded-xl bg-white/8 hover:bg-white/14 font-bold cursor-pointer">{sl ? 'V redu' : 'OK'}</button>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const L = (a: string, b: string) => (sl ? a : b), stv = (n: number) => G.st(n, lang);
+  const korak = ACTIVITY_TIERS.reduce((a, [m], i) => { const od = i ? ACTIVITY_TIERS[i - 1][0] : 0; return min >= m ? i + 1 : min > od ? i + (min - od) / (m - od) : a; }, 0) / ACTIVITY_TIERS.length;
+  return <Sredina n={L('Današnje poročilo', 'Today’s report')} p={L('nagrada za igranje', 'the reward for playing')} img={ROBOT_STILLS[vas.pis[5] ? 'manager' : 'scout']} zapri={() => setOpen(false)} zapriIme={L('Zapri', 'Close')}>
+    {!signedIn ? <><p>{L('Robotki štejejo, koliko si aktiven v RAXDEV igrah, in ti za to vsak dan dajo mRX. Najprej se prijavi z Google računom.', 'The robots count how active you are in RAXDEV games and pay you mRX for it every day. Sign in with Google first.')}</p><Gumb ime={L('Prijava z Google', 'Sign in with Google')} f={onSignIn} /></> : <>
+      <p><strong>{!data && state === 'loading' ? L('Robotki preštevajo …', 'The robots are counting …') : min === 0 ? L('Danes še nimamo zapisane aktivnosti. Odigraj kaj in se vrni po nagrado.', 'No activity recorded today yet. Play something and come back for your reward.') : L(`Danes si bil aktiven ${minutes} v ${games}.`, `You were active for ${minutes} today in ${games}.`)}</strong></p>
+      <div className="v-akt"><Crta d={korak} c="#35d07f" /><div>{ACTIVITY_TIERS.map(([m, r]) => <span key={m} className={min >= m ? 'je' : ''}><b>{stv(r)}</b>{m < 60 ? `${m} min` : `${m / 60} h`}</span>)}</div></div>
+      <p className="v-m">{next ? L(`Do naslednje nagrade še ${next[0] - min} min. `, `${next[0] - min} min to the next reward. `) : L('Vsaka naslednja ura, v kateri napreduješ, prinese še 50.000 mRX. ', 'Every further hour in which you make progress adds 50,000 mRX. ')}{L(`Vsaka dodatna igra (vsaj 5 min) prinese še ${stv(ACTIVITY_APP_BONUS)} mRX, največ tri na dan.`, `Each extra game (5 min or more) adds ${stv(ACTIVITY_APP_BONUS)} mRX, up to three a day.`)}</p>
+      {apps.length > 1 && <ul className="v-igre">{apps.map(([id, m]) => <li key={id}><span>{id === 'rxhq' ? 'RXHQ' : getAppDisplayName(id, lang)}</span><b>{m} min</b></li>)}</ul>}
+      {got > 0 && <p role="status"><strong className="zel">{L('Vzeto', 'Taken')}: +{stv(got)} mRX</strong></p>}
+      {state === 'error' && <p role="status">{L('Poročila ni bilo mogoče naložiti. Nagrada te počaka, poskusi znova.', 'The report could not load. Your reward will wait, try again.')}</p>}
+      {state === 'error' ? <button type="button" className="v-dr" onClick={() => void refresh()}>{L('Poskusi znova', 'Try again')}</button>
+        : data && data.open > 0 ? <Gumb zlat on={state !== 'claiming'} f={() => void claim()} ime={L('Vzemi nagrado', 'Take the reward')} cena={<><Ikona k="mrx" c="#5a3c00" />{stv(data.open)}</>} />
+          : <button type="button" className="v-dr" onClick={() => setOpen(false)}>{L('V redu', 'OK')}</button>}</>}
+  </Sredina>;
 };

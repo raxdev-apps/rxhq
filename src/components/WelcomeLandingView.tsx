@@ -58,11 +58,11 @@ interface WelcomeLandingViewProps {
 
 const AGENT_ACCENT_HEX: Record<AgentId, string> = {
   scout: '#4ADE80',
-  oracle: '#34D399',
+  oracle: '#F2555C',
   manager: '#FBBF24',
-  closer: '#C4B5FD',
-  sparky: '#38BDF8',
-  creator: '#FB923C',
+  closer: '#FB923C',
+  sparky: '#C4B5FD',
+  creator: '#60A5FA',
 };
 
 export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
