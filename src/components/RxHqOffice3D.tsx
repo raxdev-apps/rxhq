@@ -1120,7 +1120,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         scene, camera, THREE, pozlati, robot: (id: AgentId, f = 0) => createRxVoxelRobot(id, geomCache, f, { disableBuiltInDesk: true, innerCoreMode: 'ivory' }),
         slika: (w: number, h: number, p: number[], t: number[], fov = 42, q = 0.95) => {
           const s0 = renderer.getSize(new THREE.Vector2()), r0 = renderer.getPixelRatio();
-          const c = new THREE.PerspectiveCamera(fov, w / h, 0.5, 260);
+          const c = new THREE.PerspectiveCamera(fov, w / h, (window as unknown as { __blizu?: number }).__blizu ?? 0.5, 260);
           c.position.set(p[0], p[1], p[2]); c.lookAt(t[0], t[1], t[2]); c.updateMatrixWorld();
           renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.shadowMap.needsUpdate = true; renderer.render(scene, c);
           const u = renderer.domElement.toDataURL('image/webp', q);

@@ -82,7 +82,7 @@ const zaprta = (i: number) => !(i ? G.studioOdprt(vas) : G.sejnaOdprta(vas));
 export const VasUI: React.FC<Props> = (p) => {
   const { lang, igra, pogled, okno, nastavi, akcije } = p, sl = lang === 'sl', t = vas;
   const L = (a: string, b: string) => (sl ? a : b), st = (n: number) => G.st(n, lang);
-  const [potrdi, setPotrdi] = useState(false), [kol, setKol] = useState(1), [zav, setZav] = useState('a'), [, risi] = useState(0), akt = usePorocilo();
+  const [potrdi, setPotrdi] = useState(false), [kol, setKol] = useState(1), [zav, setZav] = useState('a'), zavB = useRef(false), [, risi] = useState(0), akt = usePorocilo();
   const nap = useRef<(HTMLButtonElement | null)[]>([]);
   // številke osvežimo 4-krat na sekundo; elementi ostanejo isti, zato nič ne utripne
   useEffect(() => { const id = window.setInterval(() => { if (document.visibilityState === 'visible') risi((n) => n + 1); }, 250); return () => window.clearInterval(id); }, []);
@@ -123,13 +123,16 @@ export const VasUI: React.FC<Props> = (p) => {
   const imaDen = t.post[0] > 0 || G.krog(t) > 0;
   const star = G.krog(t) > 0, a2 = star || t.post[0] >= 10, a3 = star || t.pis[1] > 0, a4 = star || t.pis[2] > 0, a5 = G.barv(t) === G.N, lin = G.linOdprta(t), narOk = a4 && !lin ? t.nar.l.filter((o) => G.lahkoNar(t, o)).length : 0;
   const nagSt = imaDen ? (p.nag.niz.on ? 1 : 0) + (akt?.open ? 1 : 0) + (a2 ? p.naloge : 0) + (a4 && p.predlogi ? 1 : 0) : 0, meniNovo = narOk > 0 || G.lahkoMesto(t) || (lin && t.lin.sk >= G.VELIKA);
+  /** Delavnica, odprta na zavihku Skladišče. */
+  const naSkl = (i: number) => { zavB.current = true; nastavi('vas', { v: 'post', i }); };
   const naCilj = () => {
+    if (c.skl) { naSkl(c.i); return; }
     if (c.kam === 'sef') { akcije.poberi(); const n = G.cilj(t, p.mrx + sf, lang); if (n.kam === 'pis') nastavi('pisarne', { v: 'pis', i: n.i }); return; }
     if (c.kam === 'skl') { nastavi('pisarne', { v: 'skl', i: 0 }); return; }
     if (c.kam === 'mesto') nastavi('vas', { v: 'mesto', i: 0 }); else if (c.kam === 'pis') nastavi('pisarne', { v: 'pis', i: c.i }); else nastavi('vas', { v: c.kam as 'post' | 'kov', i: c.i });
   };
   const zapri = useCallback(() => nastavi(pogled, null), [nastavi, pogled]);
-  useEffect(() => { setPotrdi(false); setZav('a'); }, [okno]);
+  useEffect(() => { setPotrdi(false); setZav(zavB.current ? 'b' : 'a'); zavB.current = false; }, [okno]);
   useEffect(() => { if (!okno) return; const f = (e: KeyboardEvent) => { if (e.key === 'Escape') zapri(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [okno, zapri]);
 
   const vsebina = (): Vs | null => {
@@ -151,7 +154,7 @@ export const VasUI: React.FC<Props> = (p) => {
         {konec ? <p>{L('Kovnica je na najvišji ravni. Mesto je dokončano!', 'The Mint is at its highest level. The city is complete!')}</p> : <div className="k-nasl"><img src={KOV_SLIKA[Math.min(5, t.kov + 1)]} alt="" /><div><small>{nova ? L('Naslednja', 'Next') : L('Palača zraste na raven', 'The palace grows to level')}</small><b>{nova ? G.KOV_IME[t.kov + 1][lang] : t.kov + 1}</b><span><s>{st(u)}</s><N k="des" s={13} w={3} /><strong>{st(G.mrxUra(n))}</strong></span><small>{L('mRX na uro', 'mRX per hour')}</small></div></div>}
         {konec ? <Gumb zlat ime={L('Poglej Novo mesto', 'See the New city')} f={() => nastavi('vas', { v: 'mesto', i: 0 })} /> : <>
           <div className="k-mat" style={{ gridTemplateColumns: `repeat(${Math.max(pot, G.barv(t)) > 4 ? 3 : Math.max(pot, G.barv(t), 2)},minmax(0,1fr))` }}>{G.ROB.map((x, k) => { if (!t.post[k] && k >= pot) return null; const ok = t.post[k] > 0 && t.mat[k] >= ce, nz = t.post[k] > 0 && G.drzi(t, k) < ce && G.polnoSkl(t, k), kam = () => nastavi(t.post[k] ? 'vas' : 'pisarne', { v: t.post[k] ? 'post' : 'pis', i: k }); return <button type="button" key={x.id} className={ok ? 'ok' : nz ? 'nz' : ''} onClick={kam} aria-label={`${x.mat[lang]}: ${st(Math.min(t.mat[k], ce))} ${L('od', 'of')} ${st(ce)}`}><i><Ikona k={k} c={x.c} />{ok && <u><N k="kl" s={12} w={3.5} /></u>}</i><b>{!t.post[k] ? <N k="klj" s={16} /> : ok ? st(ce) : G.st(Math.min(t.mat[k], ce), lang, true)}</b><small>{!t.post[k] ? x.ime[lang] : nz ? L('nizko skladišče', 'low warehouse') : ok ? L('zbrano', 'ready') : `${L('od', 'of')} ${G.st(ce, lang, true)}`}</small><Crta d={t.mat[k] / ce} c={x.c} /></button>; })}</div>
-          <Gumb on={G.lahkoK(t)} f={akcije.kovnica} ime={G.barv(t) < pot ? L('Najprej zbudi robotka', 'Wake up a robot first') : !G.lahkoK(t) && nizko >= 0 ? L(`Rabiš višje skladišče: ${G.ROB[nizko].mat.sl}`, `You need a taller warehouse: ${G.ROB[nizko].mat.en}`) : nova ? L('Zgradi', 'Build') : L('Pošlji zaloge', 'Send the stock')} cena={G.lahkoK(t) ? (nova ? G.KOV_IME[t.kov + 1][lang] : L(`raven ${t.kov + 1}`, `level ${t.kov + 1}`)) : G.barv(t) < pot || nizko >= 0 || !Number.isFinite(cakaj) || cakaj <= 0 ? undefined : `${L('čez', 'in')} ${G.cas(cakaj, lang)}`} /></>}
+          <Gumb zlat={!G.lahkoK(t) && G.barv(t) >= pot && nizko >= 0} on={G.lahkoK(t) || (G.barv(t) >= pot && nizko >= 0)} f={() => (G.lahkoK(t) ? akcije.kovnica() : naSkl(nizko))} ime={G.barv(t) < pot ? L('Najprej zbudi robotka', 'Wake up a robot first') : !G.lahkoK(t) && nizko >= 0 ? L(`Povišaj skladišče: ${G.ROB[nizko].mat.sl}`, `Raise the warehouse: ${G.ROB[nizko].mat.en}`) : nova ? L('Zgradi', 'Build') : L('Pošlji zaloge', 'Send the stock')} cena={G.lahkoK(t) ? (nova ? G.KOV_IME[t.kov + 1][lang] : L(`raven ${t.kov + 1}`, `level ${t.kov + 1}`)) : G.barv(t) < pot || nizko >= 0 || !Number.isFinite(cakaj) || cakaj <= 0 ? undefined : `${L('čez', 'in')} ${G.cas(cakaj, lang)}`} /></>}
         <div className="k-sef"><Vrsta ime={L(`Sef za ${G.SEF} ur`, `${G.SEF}-hour vault`)} vr={`${st(t.sef)} ${L('od', 'of')} ${st(G.sefMax(t))} mRX`} d={t.sef / G.sefMax(t)} c="#ffc93c" /></div>
       </> };
     }

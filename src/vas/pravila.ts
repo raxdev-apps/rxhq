@@ -261,7 +261,7 @@ export const lahkoS = (t: Stanje, s: number) => barv(t) === N && t.mat.every((m)
 export function siri(t: Stanje, s: number) { if (!lahkoS(t, s)) return false; const c = cenaS(t, s); t.mat = t.mat.map((m) => m - c); t.sir[s]++; return true; }
 
 export type Kam = 'skl' | 'pis' | 'post' | 'kov' | 'sef' | 'men' | 'mesto';
-export interface Cilj { txt: string; d: number; kam: Kam; i: number }
+export interface Cilj { txt: string; d: number; kam: Kam; i: number; /** Odpri zavihek Skladišče. */ skl?: boolean }
 /** Naslednji koristen korak, ki ga igra pokaže igralcu. */
 export function cilj(t: Stanje, mrx: number, lang: Lang): Cilj {
   const sl = lang === 'sl';
@@ -281,7 +281,7 @@ export function cilj(t: Stanje, mrx: number, lang: Lang): Cilj {
     if (t.post[i] && t.post[i] < BREZ_HISE) return { txt: naRaven(i, BREZ_HISE), d: t.post[i] / BREZ_HISE, kam: 'post', i };
     if (cakaHisa(t, i)) return { txt: sl ? `Kupi malo pisarno: ${st(HIS_CENA[i], lang)} ${r.rod.sl}` : `Buy the small office: ${st(HIS_CENA[i], lang)} ${r.rod.en}`, d: Math.min(1, t.mat[i] / HIS_CENA[i]), kam: 'post', i };
     if (t.post[i] && t.post[i] < 10) return { txt: naRaven(i, 10), d: t.post[i] / 10, kam: 'post', i };
-if (lahkoNad(t, i) && t.mat[i] >= drzi(t, i) * 0.9) return { txt: sl ? `${r.mat.sl[0].toUpperCase()}${r.mat.sl.slice(1)}: dodaj nadstropje` : `Add a warehouse floor: ${r.mat.en}`, d: 1, kam: 'post', i };
+if (lahkoNad(t, i) && t.mat[i] >= drzi(t, i) * 0.9) return { txt: sl ? `${r.mat.sl[0].toUpperCase()}${r.mat.sl.slice(1)}: dodaj nadstropje` : `Add a warehouse floor: ${r.mat.en}`, d: 1, kam: 'post', i, skl: true };
     if (!t.pis[i] && i) {
       const p = i - 1, mej = 20 + 5 * i;
       if (t.mat[p] >= ODKLEP[i] * 0.4 || t.post[p] >= mej) return { txt: sl ? `Zberi ${st(ODKLEP[i], lang)} ${ROB[p].rod.sl} in zbudi robotka: ${r.ime.sl}` : `Collect ${st(ODKLEP[i], lang)} ${ROB[p].rod.en} and wake up ${r.ime.en}`, d: Math.min(1, t.mat[p] / ODKLEP[i]), kam: 'pis', i };
