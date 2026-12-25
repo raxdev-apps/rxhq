@@ -121,7 +121,9 @@ export function preberi(raw: unknown): Stanje {
   const c = (x: unknown) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : 0; };
   z.mat = z.mat.map((_, i) => st(o.mat, i));
   // starejša shramba tega podatka nima: tam sta prva pisarna in Kovnica že odprti
-  const star = o.odp === undefined && (c(o.kov) > 0 || krogov(o) > 0 || (Array.isArray(o.post) && o.post.some((x) => Number(x) > 0))); z.odp = star || Boolean(o.odp); z.pob = star || Boolean(o.pob);
+  const star = o.odp === undefined && (c(o.kov) > 0 || krogov(o) > 0 || (Array.isArray(o.post) && o.post.some((x) => Number(x) > 0))); // Kovnica brez ene same delavnice v novi igri ni mogoča: tak zapis je od nekoga, ki je staro igro samo odprl
+  const brez = !krogov(o) && !c(o.kov) && !(Array.isArray(o.post) && o.post.some((x) => Number(x) > 0));
+  z.odp = !brez && (star || Boolean(o.odp)); z.pob = !brez && (star || Boolean(o.pob));
   z.pis = z.pis.map((_, i) => { const p = Math.floor(st(o.pis, i, i ? 0 : 1)); return star && p ? Math.max(1, p - 2) : p; });
   z.post = z.post.map((_, i) => Math.floor(st(o.post, i)));
   z.his = z.his.map((_, i) => (star ? z.post[i] > 0 : Boolean(Array.isArray(o.his) && o.his[i])));
