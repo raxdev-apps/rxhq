@@ -3,17 +3,20 @@
 import { soundEngine } from '../services/sound';
 import zeleniUrl from '../assets/orah/zeleni.webp';
 import zlatiUrl from '../assets/orah/zlati.webp';
-import kovanecUrl from '../assets/orah/kovanec.webp';
+import mrxUrl from '../assets/orah/kov-mrx.webp';
+import rxUrl from '../assets/orah/kov-rx.webp';
+import diaUrl from '../assets/orah/kov-dia.webp';
 import drobciUrl from '../assets/orah/drobci.webp';
 
 type Vrsta = 'mrx' | 'rx' | 'dia';
+const KOVANEC: Record<Vrsta, string> = { mrx: mrxUrl, rx: rxUrl, dia: diaUrl };
 /** Od tega deleža polnega sefa naprej pobiranje prinese orah. */
 export const ORAH_OD = 0.25;
 /** List oraha: 5 stolpcev, sličice 0 do 7 vrtenje, 8 do 19 odpiranje. */
 const CEL = 340, KOV = 120, KOTOV = 12, DROB = 80;
 const slike: Record<string, HTMLImageElement> = {};
 const slika = (u: string) => { if (!slike[u]) { const i = new Image(); i.decoding = 'async'; i.src = u; slike[u] = i; } return slike[u]; };
-if (typeof window !== 'undefined') window.setTimeout(() => { slika(kovanecUrl); slika(drobciUrl); slika(zeleniUrl); window.setTimeout(() => slika(zlatiUrl), 4000); }, 5000);
+if (typeof window !== 'undefined') window.setTimeout(() => { slika(mrxUrl); slika(rxUrl); slika(diaUrl); slika(drobciUrl); slika(zeleniUrl); window.setTimeout(() => slika(zlatiUrl), 4000); }, 5000);
 
 interface Kos { x: number; y: number; vx: number; vy: number; r: number; vr: number; s: number; t0: number; d: number; v: 'kov' | 'koc' | 'prah'; k: number; ras?: number; bx?: number; by?: number; zadel?: boolean }
 let zadnji: (() => void) | null = null;
@@ -31,7 +34,7 @@ export function praznuj(o: { kol: number; zapis: (n: number) => string; vrsta: V
   pl.width = W * dpr; pl.height = H * dpr; pl.setAttribute('aria-hidden', 'true'); pl.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:95'; document.body.appendChild(pl);
   const zivo = document.createElement('div'); zivo.setAttribute('role', 'status'); zivo.style.cssText = 'position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'; zivo.textContent = konec; document.body.appendChild(zivo);
   const x0 = gumb ? gumb.left + gumb.width / 2 : W / 2, y0 = gumb ? gumb.top + gumb.height / 2 : H * 0.75, V = Math.min(W * 0.86, H * 0.5, 430), X = W / 2, Y = H * 0.5;
-  const list = slika(o.poln ? zlatiUrl : zeleniUrl), kov = slika(kovanecUrl), dro = slika(drobciUrl), sij = o.poln ? '255,206,110' : '120,240,170';
+  const list = slika(o.poln ? zlatiUrl : zeleniUrl), kov = slika(KOVANEC[o.vrsta]), dro = slika(drobciUrl), sij = o.poln ? '255,206,110' : '120,240,170';
   const POK = 1, KONEC = mirno ? 1.4 : velik ? (o.poln ? 4.6 : 3.2) : 1.3, kosi: Kos[] = []; let raf = 0, zac = 0, poci = false, prej = 0, padlo = 0, iz = 0;
   const kos = (x: number, y: number, kot: number, moc: number, t: number, v: Kos['v']) => { kosi.push({ x, y, vx: Math.cos(kot) * moc, vy: Math.sin(kot) * moc, r: Math.random() * 6.28, vr: (Math.random() - 0.5) * 9, s: v === 'kov' ? (velik ? 34 + Math.random() * 22 : 24) : v === 'koc' ? 16 + Math.random() * 24 : 1.2 + Math.random() * 2.2, t0: t + (velik ? 0.75 + Math.random() * 0.75 : 0.25 + Math.random() * 0.3), d: 0.45 + Math.random() * 0.15, v, k: Math.floor(Math.random() * 6) + (o.poln ? 6 : 0), ras: velik && v === 'kov' ? t : undefined }); };
   if (!velik && !mirno) for (let i = 0; i < 9; i++) kos(x0, y0, -Math.PI * (0.15 + 0.7 * Math.random()), 200 + Math.random() * 240, 0, 'kov');

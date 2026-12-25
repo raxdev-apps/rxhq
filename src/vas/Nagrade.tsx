@@ -40,7 +40,7 @@ export const Nagrade: React.FC<NagradeProps> = (p) => {
   // najprej pripravljeni, nato najbližji cilju, na koncu že vzeti
   const red = (a: AchievementDef) => (quest.claimedAchievements.includes(a.id) ? -1 : Math.min(1, a.getCurrent(p.ctx) / a.target)), dos = [...CAREER_ACHIEVEMENTS].sort((a, b) => red(b) - red(a));
   const vrstica = (k: string, ik: string, ime: string, op: React.ReactNode, desno: React.ReactNode, ok = false) => <div className={`v-vr${ok ? ' konec' : ''}`} key={k}><i className="v-zn">{ok ? <N k="kl" s={18} w={3} /> : <N k={ik} s={19} />}</i><span><b>{ime}</b>{op && <small>{op}</small>}</span>{desno}</div>;
-  const vzemi = (n: string, f: () => void) => <button type="button" className="v-vzemi" onClick={f}>{L('Vzemi', 'Take')} {n}</button>;
+  const vzemi = (n: React.ReactNode, f: () => void) => <button type="button" className="v-vzemi" onClick={f}>{L('Vzemi', 'Take')} {n}</button>;
   return <>
     <Zav ime={L('Nagrade', 'Rewards')} k={zav} f={setZav} l={[['danes', L('Danes', 'Today'), (p.niz.on ? 1 : 0) + (akt?.open ? 1 : 0)], ['nal', L('Naloge', 'Quests'), p.odprto.naloge ? cakaN + (vse && !quest.dailyMasterClaimed ? 1 : 0) + (p.odprto.predlogi && p.predlog ? 1 : 0) : 0], ['dos', L('Dosežki', 'Goals'), cakaD], ['liga', L('Liga', 'League')]]} />
     {zav === 'danes' && <>
@@ -58,11 +58,11 @@ export const Nagrade: React.FC<NagradeProps> = (p) => {
           {vrstica('mojster', 'dar', L('Vse štiri naloge', 'All four quests'), quest.dailyMasterClaimed ? null : `${quest.claimedQuests.length} ${L('od', 'of')} ${DAILY_QUESTS.length}`, quest.dailyMasterClaimed ? null : vse ? vzemi(tis(DAILY_MASTER_BONUS.rewardRx), p.mojster) : <em>{tis(DAILY_MASTER_BONUS.rewardRx)}</em>, quest.dailyMasterClaimed)}</>}
       {p.odprto.predlogi && p.predlog && <div className="v-vr v-predlog"><i className="v-zn"><N k="zarn" s={19} /></i><span><b>{L(`${G.ROB.find((r) => r.id === p.predlog!.agentId)?.ime.sl ?? 'Robotek'} ima predlog`, `${G.ROB.find((r) => r.id === p.predlog!.agentId)?.ime.en ?? 'A robot'} has an idea`)}</b><small>{L('za boljše delo pisarne', 'for a better working office')}</small></span><button type="button" className="v-vzemi t" onClick={() => p.odobri(p.predlog!.id)}>{L('Odobri', 'Approve')} +{tis(p.predlog.rewardRx)}</button></div>}
     </>}
-    {zav === 'dos' && <div className="v-dos">{(vsi ? dos : dos.slice(0, 5)).map((a) => { const cur = Math.min(a.getCurrent(p.ctx), a.target), ok = quest.claimedAchievements.includes(a.id), t = getQuestText(a, lang), nag = a.rewardDiamonds > 0 ? `${a.rewardDiamonds} 💎` : tis(a.rewardRx);
+    {zav === 'dos' && <div className="v-dos">{(vsi ? dos : dos.slice(0, 5)).map((a) => { const cur = Math.min(a.getCurrent(p.ctx), a.target), ok = quest.claimedAchievements.includes(a.id), t = getQuestText(a, lang), nag = a.rewardDiamonds > 0 ? <>{a.rewardDiamonds}<Ikona k="dia" /></> : tis(a.rewardRx);
       return <div className={`v-vr${ok ? ' konec' : ''}`} key={a.id}><i className="v-zn">{ok ? <N k="kl" s={18} w={3} /> : <N k="znac" s={19} />}</i><span><b>{t.title}</b>{!ok && <><small>{t.desc}</small><Crta d={cur / a.target} c="#ffc93c" /></>}</span>{ok ? null : cur >= a.target ? vzemi(nag, () => p.dosezek(a)) : <em>{nag}</em>}</div>; })}{!vsi && <button type="button" className="v-pov" onClick={() => setVsi(true)}>{L(`Pokaži vseh ${dos.length}`, `Show all ${dos.length}`)}</button>}</div>}
     {zav === 'liga' && (!p.odprto.liga ? vrstica('zakl', 'klj', L('Mesečna liga', 'Monthly league'), L('odpre se, ko zbudiš Arhitekta', 'opens when the Architect wakes up'), null) : <>
       <Vrsta ime={L('Tvoje točke ta mesec', 'Your points this month')} vr={`${st(p.rxp)} RXP`} />
-      {MONTHLY_SEASON_MILESTONES.map((m) => { const ok = p.prevzeti.includes(m.id), je = p.rxp >= m.rxpRequired; return vrstica(m.id, 'pok', `${st(m.rxpRequired)} RXP`, null, ok ? null : je ? vzemi(`${m.diamonds} 💎`, () => p.mejnik(m)) : <em>{m.diamonds} 💎</em>, ok); })}
+      {MONTHLY_SEASON_MILESTONES.map((m) => { const ok = p.prevzeti.includes(m.id), je = p.rxp >= m.rxpRequired; return vrstica(m.id, 'pok', `${st(m.rxpRequired)} RXP`, null, ok ? null : je ? vzemi(<>{m.diamonds}<Ikona k="dia" /></>, () => p.mejnik(m)) : <em>{m.diamonds}<Ikona k="dia" /></em>, ok); })}
       <LeagueBoard lang={lang} isLive={p.prijavljen} rxp={p.rxp} /></>)}
   </>;
 };

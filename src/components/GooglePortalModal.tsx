@@ -22,6 +22,7 @@ import {
   getContextualQuickActions,
   type SecretCodeReward,
 } from '../data/raxdevBrain';
+import { ZNAKI } from '../vas/znaki';
 import { MRX_PER_RX, RX_PER_DIAMOND } from '../data/economyV2';
 import { PROFILE_BADGE_META } from '../data/evolutionAndShop';
 import { getRaxdevBridge, type RaxdevBridgeState } from '../services/raxdevBridge';
@@ -376,6 +377,33 @@ const Shranjevanje: React.FC<{ sl: boolean; text: string; state?: string; onSync
   );
 };
 
+/** Skupni znak denarja: mrx, rx ali dia. */
+const Znak: React.FC<{ k: 'mrx' | 'rx' | 'dia'; s?: number }> = ({ k, s = 24 }) => <img src={ZNAKI[k]} width={s} height={s} alt="" draggable={false} className="shrink-0 object-contain" style={{ width: s, height: s }} />;
+
+/** Zaloga, iz katere prodajaš: velika, v barvi valute. Ob menjavi se številka odšteje pred očmi. */
+const Zaloga: React.FC<{ sl: boolean; k: 'mrx' | 'rx'; n: number }> = ({ sl, k, n }) => {
+  const cel = Math.floor(n), [v, setV] = useState(cel), [minus, setMinus] = useState(0), prej = useRef(cel);
+  useEffect(() => {
+    const od = prej.current; prej.current = cel;
+    if (cel >= od || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setV(cel); return; }
+    setMinus(od - cel); let r = 0; const t0 = performance.now();
+    const f = (t: number) => { const p = Math.min(1, Math.max(0, (t - t0) / 700)); setV(Math.round(od + (cel - od) * (1 - Math.pow(1 - p, 3)))); if (p < 1) r = requestAnimationFrame(f); };
+    r = requestAnimationFrame(f); const h = window.setTimeout(() => setMinus(0), 1800);
+    return () => { cancelAnimationFrame(r); window.clearTimeout(h); setV(cel); };
+  }, [cel]);
+  const st = (x: number) => x.toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions), mrx = k === 'mrx';
+  return (
+    <div data-zaloga={k} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 ${mrx ? 'bg-[#111914] border-emerald-400/35' : 'bg-[#19140E] border-[#F5B951]/42'}`}>
+      <Znak k={k} s={34} />
+      <div className="min-w-0 flex-1">
+        <div className="text-[12px] text-stone-300 leading-tight">{sl ? 'Imaš' : 'You have'}</div>
+        <div className={`tabular-nums text-xl font-extrabold leading-tight ${mrx ? 'text-[#4ADE80]' : 'text-[#F5B951]'}`}>{st(v)} {mrx ? 'mRX' : 'RX'}</div>
+      </div>
+      {minus > 0 && <b className="tabular-nums text-[14px] text-rose-300 whitespace-nowrap">−{st(minus)}</b>}
+    </div>
+  );
+};
+
 /** Menjalnica v samem oknu: mRX → RX → diamanti, vedno po istem tečaju. */
 const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number | null; toRx?: (n: number) => boolean | void; toGems: (n: number) => boolean | void; rxhq?: () => void }> = ({ sl, mrx, rx, left, toRx, toGems, rxhq }) => {
   const [msg, setMsg] = useState(''), zaklep = useRef(false);
@@ -386,13 +414,13 @@ const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number 
     zaklep.current = true; window.setTimeout(() => { zaklep.current = false; }, 500);
     const ok = f(n) !== false;
     if (ok) soundEngine.playCrate();
-    setMsg(ok ? `${sl ? 'Zamenjano' : 'Exchanged'}: +${st(n)} ${enota}` : sl ? 'Ni uspelo. Nič ti nismo odšteli.' : 'That didn’t work. Nothing was taken.');
+    setMsg(ok ? `${sl ? 'Zamenjano' : 'Exchanged'}: +${st(n)} ${enota === 'RX' ? 'RX' : sl ? (n % 100 === 1 ? 'diamant' : n % 100 === 2 ? 'diamanta' : n % 100 === 3 || n % 100 === 4 ? 'diamanti' : 'diamantov') : n === 1 ? 'diamond' : 'diamonds'}` : sl ? 'Ni uspelo. Nič ti nismo odšteli.' : 'That didn’t work. Nothing was taken.');
   };
   const gumbi = (max: number, f: (n: number) => boolean | void, enota: string, razred: string) => (
     <div className="grid grid-cols-3 gap-2">
       {[1, 5, max].map((n, i) => (
-        <button key={i} type="button" disabled={n < 1 || n > max} onClick={() => naredi(f, n, enota)} className={`${razred} min-h-[46px] px-1.5 rounded-xl border text-[13px] font-bold leading-tight cursor-pointer disabled:opacity-45 disabled:cursor-default`}>
-          {i === 2 ? <>{sl ? 'Vse' : 'All'}{max > 0 && <>, {st(max)} {enota}</>}</> : <>+{n} {enota}</>}
+        <button key={i} type="button" disabled={n < 1 || n > max} onClick={() => naredi(f, n, enota)} aria-label={`${i === 2 ? (sl ? 'Vse, ' : 'All, ') : '+'}${n} ${enota}`} className={`${razred} min-h-[46px] px-1.5 rounded-xl border text-[13px] font-bold leading-tight cursor-pointer disabled:opacity-45 disabled:cursor-default inline-flex items-center justify-center gap-1.5`}>
+          <Znak k={enota === 'RX' ? 'rx' : 'dia'} s={26} />{i === 2 ? <>{sl ? 'Vse' : 'All'}{max > 0 && ` ${st(max)}`}</> : <>+{n}</>}
         </button>
       ))}
     </div>
@@ -402,17 +430,19 @@ const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number 
     <div className="rounded-xl bg-black/30 border border-white/10 p-3 space-y-3" data-menjalnica>
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'mRX v RX' : 'mRX to RX'}</b><span className="text-[12px] text-stone-300">{sl ? '1.000' : '1,000'} mRX = 1 RX</span></div>
+        {toRx && <Zaloga sl={sl} k="mrx" n={mrx} />}
         {toRx ? <>
           {gumbi(maxRx, toRx, 'RX', 'rx-k-gold border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998]')}
           {maxRx < 1 && crta((mrx % MRX_PER_RX) / MRX_PER_RX)}
-          <p className="text-[12px] text-stone-300 leading-snug">{left === 0 ? (sl ? 'Danes je menjava že polna. mRX ti ostanejo.' : 'Today’s exchange is full. You keep your mRX.') : maxRx < 1 ? (sl ? `Do naslednjega RX še ${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX.` : `${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX to your next RX.`) : left !== null && left < 100 ? (sl ? `Danes lahko zamenjaš še ${st(left)} RX.` : `You can exchange ${st(left)} more RX today.`) : sl ? `Imaš ${st(mrx)} mRX.` : `You have ${st(mrx)} mRX.`}</p>
+          <p className="text-[12px] text-stone-300 leading-snug">{left === 0 ? (sl ? 'Danes je menjava že polna. mRX ti ostanejo.' : 'Today’s exchange is full. You keep your mRX.') : maxRx < 1 ? (sl ? `Do naslednjega RX še ${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX.` : `${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX to your next RX.`) : left !== null && left < 100 ? (sl ? `Danes lahko zamenjaš še ${st(left)} RX.` : `You can exchange ${st(left)} more RX today.`) : sl ? 'RX veljajo v vseh igrah.' : 'RX work in every game.'}</p>
         </> : <div className="flex items-center justify-between gap-3">
           <p className="text-[12px] text-stone-300 leading-snug">{sl ? 'mRX kuje Kovnica v igri RXHQ. Tam jih tudi zamenjaš.' : 'The Mint in RXHQ makes mRX. You exchange them there.'}</p>
           {rxhq && <button type="button" onClick={rxhq} className="rx-k-gold min-h-[44px] px-3.5 rounded-xl border border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998] text-[13px] font-bold whitespace-nowrap cursor-pointer shrink-0">{sl ? 'Odpri RXHQ' : 'Open RXHQ'}</button>}
         </div>}
       </div>
       <div className="space-y-2 pt-3 border-t border-white/10">
-        <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'RX v diamante' : 'RX to diamonds'}</b><span className="text-[12px] text-stone-300">100 RX = 1 💎</span></div>
+        <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'RX v diamante' : 'RX to diamonds'}</b><span className="text-[12px] text-stone-300">{sl ? '100 RX = 1 diamant' : '100 RX = 1 diamond'}</span></div>
+        <Zaloga sl={sl} k="rx" n={rx} />
         {gumbi(maxG, toGems, '💎', 'rx-k-blue border-sky-400/45 bg-sky-500/14 text-sky-100')}
         {maxG < 1 && crta(rx / RX_PER_DIAMOND)}
         <p className="text-[12px] text-stone-300 leading-snug">{maxG < 1 ? (sl ? `Do naslednjega diamanta še ${st(Math.ceil(RX_PER_DIAMOND - rx))} RX.` : `${st(Math.ceil(RX_PER_DIAMOND - rx))} RX to your next diamond.`) : sl ? 'Menjava nazaj ni mogoča.' : 'You can’t exchange back.'}</p>
@@ -708,11 +738,12 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   {/* Scarce RX */}
                   <div className="rounded-xl bg-[#19140E] border border-[#F5B951]/42 p-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-[#E6BE73]">
-                      {sl ? 'Redki RX Wallet' : 'Scarce RX Wallet'}
-                    </div>
-                    <div className="font-mono tabular-nums text-lg font-extrabold text-[#F5B951] mt-0.5">
-                      {rxCoins.toLocaleString('en-US', { maximumFractionDigits: 1 })} RX
+                    <div className="flex items-center gap-2">
+                      <Znak k="rx" s={38} />
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-bold leading-tight text-[#E6BE73]">RX</div>
+                        <div className="tabular-nums text-[17px] font-extrabold leading-tight text-[#F5B951]">{rxCoins.toLocaleString(sl ? 'sl-SI' : 'en-GB', { maximumFractionDigits: 1, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)}</div>
+                      </div>
                     </div>
                     <div className="text-[10px] text-stone-400 mt-0.5 leading-snug">
                       {sl ? 'Glavna valuta za Trgovino & Portal' : 'Main coin for Shop & Portal'}
@@ -721,11 +752,12 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
 
                   {/* Working mRX */}
                   <div className="rounded-xl bg-[#111914] border border-emerald-400/35 p-3">
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-300/90">
-                      {sl ? 'Delovni mRX Wallet' : 'Working mRX Wallet'}
-                    </div>
-                    <div className="font-mono tabular-nums text-lg font-extrabold text-[#4ADE80] mt-0.5">
-                      {Math.floor(mRxCoins).toLocaleString('en-US')} mRX
+                    <div className="flex items-center gap-2">
+                      <Znak k="mrx" s={38} />
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-bold leading-tight text-emerald-300/90">{sl ? 'Delovni mRX' : 'Working mRX'}</div>
+                        <div className="tabular-nums text-[17px] font-extrabold leading-tight text-[#4ADE80]">{Math.floor(mRxCoins).toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)}</div>
+                      </div>
                     </div>
                     <div className="text-[10px] text-stone-400 mt-0.5 leading-snug">
                       {ownMrx
@@ -771,11 +803,11 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                 <div className={`grid gap-2 pt-1 border-t border-white/8 ${energija ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-amber-400/20">
                     <span className="text-[11px] text-stone-300 inline-flex items-center gap-1.5">
-                      <Gem className="max-[400px]:hidden w-3.5 h-3.5 text-amber-300" />
+                      <Znak k="dia" s={20} />
                       <span>{sl ? 'Diamanti' : 'Diamonds'}</span>
                     </span>
                     <span className="font-mono tabular-nums text-xs font-bold text-amber-200 whitespace-nowrap">
-                      {Math.floor(gems).toLocaleString('en-US')} 💎
+                      {Math.floor(gems).toLocaleString(sl ? 'sl-SI' : 'en-GB')}
                     </span>
                   </div>
                   {energija && <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-sky-400/20">

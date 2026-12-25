@@ -42,3 +42,7 @@
 .pr-novo ul{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-18px;padding-inline:18px!important;gap:10px}.pr-novo li{flex:0 0 78%;scroll-snap-align:center}.pr-novo li img{height:320px;border-radius:18px!important}}
 @media(max-height:760px) and (max-width:700px){.pr-slike img{object-position:50% 0}.pr h1{font-size:2.2rem}}
 @media(prefers-reduced-motion:reduce){.pr-slike picture,.pr .pr-cta{transition:none}}
+
+.rx-lg{display:block;text-align:right;line-height:1}.rx-lg img{display:block;width:100%;height:auto}.rx-lg small{display:block;margin:3px 22% 0 0;font:600 13px Outfit,sans-serif;color:inherit}
+.pr-gl .rx-lg{width:clamp(158px,19vw,250px);color:#fff}.pr-gl .rx-lg img{filter:drop-shadow(0 3px 6px #0007)}
+@media(min-width:900px){.pr-gl .rx-lg small{font-size:15px}}

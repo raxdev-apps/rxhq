@@ -18,7 +18,7 @@ export const Denarnica: React.FC<DenarnicaProps> = ({ lang, mrx, rx, gems, rxDan
   const [a, setA] = useState(0), [b, setB] = useState(0);
   const mR = Math.max(0, Math.min(Math.floor(mrx / MRX_PER_RX), rxDanes ?? Infinity)), mD = Math.floor(rx / RX_PER_DIAMOND);
   const kR = a && a <= mR ? a : mR, kD = b && b <= mD ? b : mD;
-  const izbira = (l: number[], m: number, k: number, f: (n: number) => void, enota: string) => <div className="v-kol">{l.map((n) => <button type="button" key={n} disabled={m < n} aria-pressed={k === n && m !== n} onClick={() => f(n)}>{n} {enota}</button>)}<button type="button" aria-pressed={k === m} onClick={() => f(0)}>{L('Vse', 'All')}, {st(m)} {enota}</button></div>;
+  const izbira = (l: number[], m: number, k: number, f: (n: number) => void, enota: React.ReactNode) => <div className="v-kol">{l.map((n) => <button type="button" key={n} disabled={m < n} aria-pressed={k === n && m !== n} onClick={() => f(n)}>{n} {enota}</button>)}<button type="button" aria-pressed={k === m} onClick={() => f(0)}>{L('Vse', 'All')}, {st(m)} {enota}</button></div>;
   const vrsta = (k: string, v: string, op: string, ime: string) => <div className="d-vr"><Ikona k={k} c={k === 'mrx' ? 'var(--kov)' : k === 'rx' ? '#35d07f' : '#7fd8ff'} /><span><b>{v}</b><small>{op}</small></span><em>{ime}</em></div>;
   return <>
     {vrsta('mrx', st(mrx), L('kuje jih Kovnica', 'made by the Mint'), 'mRX')}
@@ -26,7 +26,7 @@ export const Denarnica: React.FC<DenarnicaProps> = ({ lang, mrx, rx, gems, rxDan
       : <Vrsta ime={rxDanes === 0 ? L('Danes je menjava že polna', 'Today’s conversion is full') : L('Do naslednjega RX', 'To the next RX')} vr={`${L('še', '')} ${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX`} d={(mrx % MRX_PER_RX) / MRX_PER_RX} c="#35d07f" />}
       {rxDanes !== null && rxDanes > 0 && rxDanes < 100 && <p className="v-m">{L(`Danes lahko zamenjaš še ${rxDanes} RX.`, `You can convert ${rxDanes} more RX today.`)}</p>}</div>
     {vrsta('rx', st(rx), L('1.000 mRX je 1 RX', '1,000 mRX is 1 RX'), 'RX')}
-    <div className="d-kor">{mD > 0 ? <>{mD > 1 && izbira([1, 5], mD, kD, setB, '💎')}<button type="button" className="v-gl s-ceno d-dia" onClick={() => { vDia(kD * RX_PER_DIAMOND, kD); setB(0); }}><span>{L('Zamenjaj', 'Convert')} {st(kD * RX_PER_DIAMOND)} RX</span><b><Ikona k="dia" c="#0b4b66" />{st(kD)}</b></button></>
+    <div className="d-kor">{mD > 0 ? <>{mD > 1 && izbira([1, 5], mD, kD, setB, <Ikona k="dia" />)}<button type="button" className="v-gl s-ceno d-dia" onClick={() => { vDia(kD * RX_PER_DIAMOND, kD); setB(0); }}><span>{L('Zamenjaj', 'Convert')} {st(kD * RX_PER_DIAMOND)} RX</span><b><Ikona k="dia" c="#0b4b66" />{st(kD)}</b></button></>
       : <Vrsta ime={L('Do naslednjega diamanta', 'To the next diamond')} vr={`${L('še', '')} ${st(RX_PER_DIAMOND - rx)} RX`} d={rx / RX_PER_DIAMOND} c="#7fd8ff" />}</div>
     {vrsta('dia', st(gems), L('100 RX je 1 diamant', '100 RX is 1 diamond'), L('diamanti', 'diamonds'))}
     <Gumb zlat ime={L('Porabi v Trgovini', 'Spend in the Shop')} f={trgovina} />

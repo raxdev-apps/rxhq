@@ -31,7 +31,7 @@ import type { AuthUserProfile, Lang } from '../types/bothq';
 import { Ikona } from '../vas/Ikone';
 import * as G from '../vas/pravila';
 import { vas } from '../vas/stanje';
-import { RxHqVoxelLogo } from './RxHqVoxelLogo';
+import { Logotip } from './RxHqVoxelLogo';
 import { RxPortalHubButton } from './GooglePortalModal';
 import './predstavitev.css';
 
@@ -77,7 +77,7 @@ export const Predstavitev: React.FC<Props> = ({ lang, authUser, skip, onSkip, on
       <section className="pr-vrh">
         <div className="pr-slike" aria-hidden="true">{RAST.map(([a, m], i) => <picture key={i} className={i <= dan ? 'da' : ''}><source media="(max-width:700px)" srcSet={m} /><img src={a} alt="" decoding="async" /></picture>)}</div>
         <header className="pr-gl">
-          <RxHqVoxelLogo height={26} />
+          <Logotip />
           <span className="pr-raz" />
           <button type="button" className="pr-ik" onClick={onToggleLang} aria-label={L('Switch to English', 'Preklopi v slovenščino')}>{sl ? 'EN' : 'SL'}</button>
           <button type="button" className="pr-ik" aria-pressed={glasba} aria-label={glasba ? L('Izklopi glasbo', 'Music off') : L('Vklopi glasbo', 'Music on')} onClick={() => soundEngine.setMusicEnabled(!glasba)}>{glasba ? <Music size={18} /> : <VolumeX size={18} />}</button>
