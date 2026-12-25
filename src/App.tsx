@@ -172,6 +172,7 @@ import {
   updateRemoteApprovalStatus,
 } from './services/supabase';
 import { OKRASI } from './vas/okraski';
+import { Vodic } from './vas/Vodic';
 import * as G from './vas/pravila';
 import { vDelavnici } from './vas/dan';
 import { ORAH_OD, praznuj } from './vas/orah';
@@ -3971,6 +3972,8 @@ export default function App() {
           }}
         />
       )}
+
+      <Vodic lang={lang} t={vas} prosto={!showWelcomePage && !showRobotStudio && !cinemaMode && !showPocketOs && !showGooglePortal && !oglas && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)} naZacetek={() => nastaviPogled('pisarne', null)} />
 
       {/* Korak 7: Welcome Back Offline Earnings Vault Modal */}
       {!showWelcomePage && !cinemaMode && welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10 && (

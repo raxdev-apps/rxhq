@@ -111,21 +111,24 @@ export const nova = (): Stanje => ({
 });
 
 /** Shranjeno stanje, očiščeno napačnih vrednosti. */
+/** Končana mesta v surovem zapisu. */
+const krogov = (o: Partial<Stanje>) => (Array.isArray(o.mesta) ? o.mesta.length : 0);
 export function preberi(raw: unknown): Stanje {
+
   const o = raw as Partial<Stanje> | null, z = nova();
   if (!o || typeof o !== 'object' || o.v !== 1) return z;
   const st = (a: unknown, i: number, m = 0) => { const x = Array.isArray(a) ? Number(a[i]) : 0; return Number.isFinite(x) ? Math.max(m, x) : m; };
   const c = (x: unknown) => { const n = Number(x); return Number.isFinite(n) && n > 0 ? n : 0; };
   z.mat = z.mat.map((_, i) => st(o.mat, i));
   // starejša shramba tega podatka nima: tam sta prva pisarna in Kovnica že odprti
-  const star = o.odp === undefined; z.odp = star || Boolean(o.odp); z.pob = star || Boolean(o.pob);
+  const star = o.odp === undefined && (c(o.kov) > 0 || krogov(o) > 0 || (Array.isArray(o.post) && o.post.some((x) => Number(x) > 0))); z.odp = star || Boolean(o.odp); z.pob = star || Boolean(o.pob);
   z.pis = z.pis.map((_, i) => { const p = Math.floor(st(o.pis, i, i ? 0 : 1)); return star && p ? Math.max(1, p - 2) : p; });
   z.post = z.post.map((_, i) => Math.floor(st(o.post, i)));
   z.his = z.his.map((_, i) => (star ? z.post[i] > 0 : Boolean(Array.isArray(o.his) && o.his[i])));
   z.nad = z.nad.map((_, i) => Math.min(NADSTROPIJ, Math.floor(star || !Array.isArray(o.nad) ? NADSTROPIJ : st(o.nad, i, 1))));
   z.sir = z.sir.map((_, i) => Math.floor(st(o.sir, i)));
   z.kov = Math.min(KOV_MAX, Math.floor(c(o.kov)));
-  if (Array.isArray(o.mesta)) z.mesta = o.mesta.filter((q) => q && typeof q === 'object').map((q) => ({ dan: String(q.dan || ''), post: c(q.post) })); z.sef = c(o.sef);
+  if (Array.isArray(o.mesta)) z.mesta = o.mesta.filter((q) => q && typeof q === 'object').map((q) => ({ dan: String(q.dan || ''), post: c(q.post) })); z.sef = z.odp ? c(o.sef) : 0;
   if (o.lin && typeof o.lin === 'object') {
     const zb: Record<string, number> = {}; if (o.lin.zb && typeof o.lin.zb === 'object') for (const [k, v] of Object.entries(o.lin.zb).slice(0, 200)) zb[k] = Math.floor(c(v)) & 7;
     z.lin = { sk: c(o.lin.sk), n: Math.floor(c(o.lin.n)), skl: Math.min(SKL.length - 1, Math.floor(c(o.lin.skl))), zb }; z.lin.sk = Math.min(z.lin.sk, sklMax(z));
