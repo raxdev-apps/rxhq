@@ -39,14 +39,14 @@ export const Pisarna: React.FC<Props> = ({ i, lang, mrx, igra, pojdi, zbudi, nad
     return <>{glava}
       <ul className="p-dobis"><li><b>{d.nov[lang]}</b><span>{L('v pisarnah', 'in the offices')}</span></li><li><b><Ikona k={i} c={r.c} />{L('Nov material', 'New material')}: {mat}</b><span>{L('v vasi', 'in the village')}</span></li></ul>
       <div className="v-mat"><span><Ikona k={i - 1} c={q.c} />{q.mat[lang]}</span><b>{st(Math.min(ce, t.mat[i - 1]))} {L('od', 'of')} {st(ce)}</b>{crta(t.mat[i - 1] / ce, q.c)}</div>
-      <Gumb zlat on={G.lahkoZbudi(t, i)} f={zbudi} ime={cakam ? L(`Najprej mora delati ${q.ime.sl}`, `${q.ime.en} has to work first`) : L('Zbudi robotka', 'Wake him up')} cena={cakam ? undefined : <><Ikona k={i - 1} c={G.lahkoZbudi(t, i) ? '#5a3c00' : q.c} />{st(ce)}</>} />{krog}</>;
+      <Gumb zlat on={G.lahkoZbudi(t, i)} d={cakam ? undefined : t.mat[i - 1] / ce} f={zbudi} ime={cakam ? L(`Najprej mora delati ${q.ime.sl}`, `${q.ime.en} has to work first`) : L('Zbudi robotka', 'Wake him up')} cena={cakam ? undefined : <><Ikona k={i - 1} c={G.lahkoZbudi(t, i) ? '#5a3c00' : q.c} />{st(ce)}</>} />{krog}</>;
   }
   const ce = G.cenaPis(l);
   return <>{glava}
     {p && z && <div className="p-zdaj"><i style={{ backgroundImage: `url(${skatle})`, backgroundPosition: `${((z.p % 4) / 3) * 100}% ${(Math.floor(z.p / 4) / 3) * 100}%` }} /><div><small>{sest ? L('Na vrsti danes', 'Up next today') : d.zdaj[lang]}</small><b>{p.ime}</b>{!sest && crta(z.f, r.c)}</div></div>}
     {!t.post[i] ? <Gumb zlat f={delavnica} ime={L('Odpri delavnico', 'Open the workshop')} cena={r.postaja[lang]} /> : <>
     <div className="v-dve"><div><b>{L('Nivo', 'Level')} {l}</b><small>{L(`${r.postaja.sl} do ravni ${l * 25}`, `${r.postaja.en} up to level ${l * 25}`)}</small></div><i><N k="des" s={18} w={2.6} /></i><div className="nov"><b>{L('Nivo', 'Level')} {l + 1}</b><small>{L(`do ravni ${l * 25 + 25}`, `up to level ${l * 25 + 25}`)}</small></div></div>
-    <Gumb on={mrx >= ce} f={nadgradi} ime={L(`Nadgradi na nivo ${l + 1}`, `Upgrade to level ${l + 1}`)} cena={<><Ikona k="mrx" c={mrx >= ce ? '#0b5b31' : 'currentColor'} />{st(ce)}</>} />
+    <Gumb on={mrx >= ce} d={mrx / ce} f={nadgradi} ime={L(`Nadgradi na nivo ${l + 1}`, `Upgrade to level ${l + 1}`)} cena={<><Ikona k="mrx" c={mrx >= ce ? '#0b5b31' : 'currentColor'} />{st(ce)}</>} />
     {mrx < ce && t.sef >= 1 && <button type="button" className="v-dr" onClick={poberi}>{L(`Poberi ${st(t.sef)} mRX iz Kovnice`, `Collect ${st(t.sef)} mRX from the Mint`)}</button>}
     {!!t.post[i] && <button type="button" className="v-dr" onClick={delavnica}>{L('Njegova delavnica', 'His workshop')}: {r.postaja[lang]}</button>}</>}{krog}</>;
 };

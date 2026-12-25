@@ -175,7 +175,7 @@ import { OKRASI } from './vas/okraski';
 import { Vodic } from './vas/Vodic';
 import * as G from './vas/pravila';
 import { vDelavnici } from './vas/dan';
-import { ORAH_OD, praznuj } from './vas/orah';
+import { ORAH_OD, praznuj, prevzem } from './vas/orah';
 import { IZDELKI, imeIzdelka, izdelekId } from './vas/izdelki';
 import { skatel } from './vas/Skladisce';
 import { vas, VAS_KEY, shraniVas, smemPisati, spremenjeno, obSpremembi, gostRxOstane, gostRxDobil } from './vas/stanje';
@@ -1226,7 +1226,8 @@ export default function App() {
         }));
         const parts: string[] = [];
         if (pending.mRx > 0) parts.push(`+${pending.mRx} mRX`);
-        pushToast(
+        prevzem(pending.mRx, lang, 'mini');
+    pushToast(
           lang === 'sl' ? 'Pocket OS prenos' : 'Pocket OS Sync',
           parts.join(' · '),
           'emerald'
@@ -1521,8 +1522,8 @@ export default function App() {
     const rxp = Math.max(1, Math.round(k / 5));
     dodajXp(Math.max(1, Math.round(k / 10)), mrx, rxp);
     getRaxdevBridge().addDelta({ seasonalRxp: rxp });
-    if (velika) praznuj({ kol: mrx, zapis: (n) => `+${G.st(n, lang)} mRX`, vrsta: 'mrx', velik: true, poln: k >= 200 });
-    else { soundEngine.playDelivery(); pushToast(sl ? `Tovornjak pelje: ${skatel(k, lang)}` : `Truck on its way: ${skatel(k, lang)}`, `+${G.st(mrx, lang)} mRX`, 'emerald'); }
+    prevzem(mrx, lang, k >= 200 ? 'zlati' : velika ? 'zeleni' : 'mini');
+    if (!velika) { pushToast(sl ? `Tovornjak pelje: ${skatel(k, lang)}` : `Truck on its way: ${skatel(k, lang)}`, `+${G.st(mrx, lang)} mRX`, 'emerald'); }
     const p = novo.sort((a, b) => b.iz - a.iz)[0];
     if (p) {
       const ime = imeIzdelka(IZDELKI.findIndex((x) => x.id === p.id), lang), iz = [sl ? 'Nova škatla' : 'New box', sl ? 'Srebrna škatla' : 'Silver box', sl ? 'Zlata škatla' : 'Gold box'][p.iz];
@@ -1547,7 +1548,7 @@ export default function App() {
 
   const oddajNarocilo = useCallback((id: string) => {
     if (!G.oddaj(vas, id, Date.now())) return;
-    soundEngine.playDelivery();
+    prevzem(G.NAR_MRX, lang);
     shraniVas();
     dodajXp(10, G.NAR_MRX, G.NAR_RXP);
     getRaxdevBridge().addDelta({ seasonalRxp: G.NAR_RXP });
@@ -1618,7 +1619,7 @@ export default function App() {
         return;
       }
 
-      soundEngine.playCoin();
+      prevzem(target.rewardRx, lang);
 
       if (target.source === 'supabase') {
         if (syncMode === 'rpc_verified') {
@@ -1785,7 +1786,7 @@ export default function App() {
 
   const vzemiZaboj = useCallback(
     (zaboj: GoldenCrate) => {
-      soundEngine.playCrate();
+      if (zaboj.rewardRx >= 1) prevzem(zaboj.rewardRx, lang, 'zlati'); else soundEngine.playCrate();
       const { rewardRx, rewardGems, rewardLp } = zaboj;
       const dobil = kosi(G.darilo(vas, ZABOJ_MIN));
 
@@ -1915,7 +1916,7 @@ export default function App() {
       if (!vipContract || vipContract.id !== contractId) return;
       const { agentId, rewardRx, rewardEnergy, rewardLp } = vipContract;
       setVipContract(null);
-      soundEngine.playCrate();
+      
 
       const bState = latestStateRef.current.bridgeState;
       getRaxdevBridge().updateWallet({
@@ -1937,7 +1938,8 @@ export default function App() {
         return updated;
       });
 
-      triggerPulse(agentId, `⚡ VIP +${formatCompact(rewardRx, 1)} mRX`, '#A78BFA');
+      prevzem(rewardRx, lang, 'zlati');
+    triggerPulse(agentId, `⚡ VIP +${formatCompact(rewardRx, 1)} mRX`, '#A78BFA');
       pushToast(
         lang === 'sl' ? 'VIP naročilo zaključeno!' : 'VIP Contract Completed!',
         `+${formatCompact(rewardRx, 1)} mRX · +${rewardEnergy} ⚡ · +${rewardLp} RXP`,
@@ -1969,8 +1971,8 @@ export default function App() {
     const bridge = getRaxdevBridge();
     const res = bridge.claimDailyStreakReward();
     if (!res.ok || !res.reward) return;
-    soundEngine.playCrate();
     const r = res.reward;
+    if (r.mRx >= 1) prevzem(r.mRx, lang, r.day === 7 ? 'zlati' : 'zeleni'); else soundEngine.playCrate();
     setPlayer((prev) => {
       const updated = {
         ...prev,
@@ -2968,7 +2970,7 @@ export default function App() {
       if (exp.claimedSeasonMilestones.includes(claimKey) || curLp < milestone.rxpRequired) return;
 
       const bonusScarceRx = milestone.scarceRx ?? 0;
-      soundEngine.playCrate();
+      if (milestone.rx >= 1) prevzem(milestone.rx, lang, 'zeleni'); else soundEngine.playCrate();
       setExpansion((prev) => ({
         ...prev,
         claimedSeasonMilestones: [...prev.claimedSeasonMilestones, claimKey],
@@ -3007,7 +3009,7 @@ export default function App() {
   const handleClaimDailyMeetingBonus = useCallback(() => {
     const dayKey = new Date().toISOString().slice(0, 10);
     if (dailyMeetingClaimedDay === dayKey) return;
-    soundEngine.playCrate();
+    
     const bonusRx = 10_000;
     setDailyMeetingClaimedDay(dayKey);
     try {
@@ -3028,6 +3030,7 @@ export default function App() {
       pushWalletToSupabase(updated);
       return updated;
     });
+    prevzem(bonusRx, lang, 'zeleni');
     pushToast(
       lang === 'sl' ? 'Dnevni plan potrjen!' : 'Daily standup plan confirmed!',
       `+${formatCompact(bonusRx, 0)} mRX · +10 ⚡`,
@@ -3064,7 +3067,7 @@ export default function App() {
       if (normalized.claimedQuests.includes(quest.id)) return;
       if (quest.getCurrent(normalized) < quest.target) return;
 
-      soundEngine.playUnlock();
+      
       const next: DailyQuestProgressState = {
         ...normalized,
         claimedQuests: [...normalized.claimedQuests, quest.id],
@@ -3088,7 +3091,8 @@ export default function App() {
         pushWalletToSupabase(updated);
         return updated;
       });
-      const copy = getQuestText(quest, lang);
+      prevzem(quest.rewardRx, lang, 'mini');
+    const copy = getQuestText(quest, lang);
       const parts = [`+${formatCompact(quest.rewardRx, 0)} mRX`];
       if (quest.rewardDiamonds > 0) parts.push(`+${quest.rewardDiamonds} 💎`);
       parts.push(`+${quest.rewardRxp} RXP`);
@@ -3102,7 +3106,7 @@ export default function App() {
     const normalized = normalizeQuestState(questState, getLocalDayKey());
     if (normalized.dailyMasterClaimed || normalized.claimedQuests.length < 4) return;
 
-    soundEngine.playCrate();
+    
     const next: DailyQuestProgressState = {
       ...normalized,
       dailyMasterClaimed: true,
@@ -3129,6 +3133,7 @@ export default function App() {
       pushWalletToSupabase(updated);
       return updated;
     });
+    prevzem(DAILY_MASTER_BONUS.rewardRx, lang, 'zlati');
     pushToast(
       lang === 'sl' ? 'Dnevni mojstrski bonus!' : 'Daily Master Bonus!',
       `+${formatCompact(DAILY_MASTER_BONUS.rewardRx, 0)} mRX${scarceBonus > 0 ? ` · +${scarceBonus} RX` : ''}${DAILY_MASTER_BONUS.rewardDiamonds > 0 ? ` · +${DAILY_MASTER_BONUS.rewardDiamonds} 💎` : ''}`,
@@ -3143,7 +3148,7 @@ export default function App() {
       if (normalized.claimedAchievements.includes(ach.id)) return;
       if (ach.getCurrent({ agents, expansion, player }) < ach.target) return;
 
-      soundEngine.playCrate();
+      
       const next: DailyQuestProgressState = {
         ...normalized,
         claimedAchievements: [...normalized.claimedAchievements, ach.id],
@@ -3166,7 +3171,8 @@ export default function App() {
         return updated;
       });
       if (ach.rewardDiamonds > 0) nagradi(ach.id, ach.rewardDiamonds);
-      const copy = getQuestText(ach, lang);
+      prevzem(ach.rewardRx, lang, 'zeleni');
+    const copy = getQuestText(ach, lang);
       pushToast(
         copy.title,
         `+${formatCompact(ach.rewardRx, 0)} mRX${ach.rewardDiamonds > 0 ? ` · +${ach.rewardDiamonds} 💎` : ''} · +${ach.rewardRxp} RXP`,
@@ -3643,7 +3649,8 @@ export default function App() {
         return updated;
       });
       const parts: string[] = [];
-      if (reward.rewardMrx > 0) parts.push(`+${reward.rewardMrx} mRX`);
+      prevzem(reward.rewardMrx, lang, 'mini');
+    if (reward.rewardMrx > 0) parts.push(`+${reward.rewardMrx} mRX`);
       if (reward.rewardRx > 0) parts.push(`+${reward.rewardRx} RX`);
       if (reward.rewardGems > 0) parts.push(`+${reward.rewardGems} 💎`);
       pushToast(
@@ -3871,6 +3878,7 @@ export default function App() {
               return updated;
             });
             const parts: string[] = [];
+            if (reward.mRx) prevzem(reward.mRx, lang);
             if (reward.mRx) parts.push(`+${reward.mRx} mRX`);
             if (reward.rx) parts.push(`+${reward.rx} RX`);
             if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
@@ -3926,6 +3934,7 @@ export default function App() {
               return updated;
             });
             const parts: string[] = [];
+            if (reward.mRx) prevzem(reward.mRx, lang);
             if (reward.mRx) parts.push(`+${reward.mRx} mRX`);
             if (reward.rx) parts.push(`+${reward.rx} RX`);
             if (reward.diamonds) parts.push(`+${reward.diamonds} 💎`);
@@ -4010,7 +4019,8 @@ export default function App() {
         canPopUp={!showWelcomePage && !cinemaMode && !showRobotStudio && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)}
         onReward={(mrx) => {
           setPlayer((prev) => ({ ...prev, coins: prev.coins + mrx }));
-          pushToast(lang === 'sl' ? 'Nagrada za aktivnost' : 'Activity reward', `+${G.st(mrx, lang)} mRX`);
+          prevzem(mrx, lang, 'mini');
+    pushToast(lang === 'sl' ? 'Nagrada za aktivnost' : 'Activity reward', `+${G.st(mrx, lang)} mRX`);
         }}
         onSignIn={() => void getRaxdevBridge().signInWithGoogle()}
       />
