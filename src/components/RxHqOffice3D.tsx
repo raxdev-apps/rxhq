@@ -34,6 +34,7 @@ import type { Stanje as StanjeVasi } from '../vas/pravila';
 import { getSavedEcoMode, saveEcoMode } from '../utils/ecoMode';
 import type { AgentId, AgentState, GoldenCrate, Lang } from '../types/bothq';
 import { MeetingRoomBriefCard } from './MeetingRoomBriefCard';
+import kovanecRx from '../assets/znaki/rx-ploskev.webp';
 import { drawRxHqVoxelLogoCanvas } from './RxHqVoxelLogo';
 import {
   createModernWorkstationProp,
@@ -264,6 +265,13 @@ const BOARDROOM_SEATS: Record<AgentId, { x: number; z: number; yaw: number }> = 
 };
 
 const QUALITY_KEY = 'rxhq_kakovost_v1';
+/** Ploskev pravega kovanca RX za vitrino v Bankirjevi pisarni. */
+let kovMat: THREE.MeshStandardMaterial | null = null;
+function kovanecMat() {
+  if (!kovMat) { const t = new THREE.TextureLoader().load(kovanecRx); t.colorSpace = THREE.SRGBColorSpace; t.center.set(0.5, 0.5); kovMat = new THREE.MeshStandardMaterial({ map: t, metalness: 0.35, roughness: 0.38 }); }
+  return kovMat;
+}
+
 function loadQualityStep(): number {
   try { return Math.max(0, Math.min(2, Math.floor(Number(localStorage.getItem(QUALITY_KEY)) || 0))); } catch { return 0; }
 }
@@ -2943,16 +2951,17 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         caseGlass.position.set(sigX, 1.21, sigZ);
         officeGroup.add(caseGlass);
         const trophyCoin = new THREE.Mesh(
-          trackG(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 20)),
-          brassMat
+          trackG(new THREE.CylinderGeometry(0.19, 0.19, 0.045, 48)),
+          [brassMat, kovanecMat(), kovanecMat()]
         );
+        trophyCoin.rotation.order = 'YXZ';
         trophyCoin.rotation.x = Math.PI / 2;
         trophyCoin.position.set(sigX, 1.22, sigZ);
         officeGroup.add(trophyCoin);
         animatedProps.push({
           id,
           fn: (t) => {
-            trophyCoin.rotation.z = t * 1.4;
+            trophyCoin.rotation.y = t * 1.4;
             trophyCoin.position.y = 1.22 + Math.sin(t * 2.5) * 0.04;
           },
         });

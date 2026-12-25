@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Bes } from '../vas/Ikone';
 import { turboOdprt } from '../services/turboOdprt';
 import {
   ArrowRightLeft,
@@ -360,8 +361,8 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                           ? `${authUser.email || 'Google račun'} · ${bridgeState.streakDays}-dnevni niz`
                           : `${authUser.email || 'Google account'} · ${bridgeState.streakDays}-day streak`
                         : lang === 'sl'
-                          ? 'Prijavi se, da se RX, ⚡, 💎 in barva robotka prenašajo povsod'
-                          : 'Sign in to sync RX, ⚡, 💎 & robot colors across all apps'}
+                          ? 'Prijavi se, da se RX, ⚡, diamanti in barva robotka prenašajo povsod'
+                          : 'Sign in to sync RX, ⚡, diamonds & robot colors across all apps'}
                     </div>
                   </div>
                 </div>
@@ -451,7 +452,7 @@ export const PocketOsModal: React.FC<PocketOsModalProps> = ({
                       {lang === 'sl' ? 'Diamanti' : 'Diamonds'}
                     </div>
                     <div className="font-mono tabular-nums text-sm font-bold text-amber-300 mt-0.5">
-                      {Math.floor(gems).toLocaleString('en-US')} 💎
+                      <Bes t={`${Math.floor(gems).toLocaleString('en-US')} 💎`} />
                     </div>
                   </div>
                   <div className="rxhq-obsidian-card rounded-xl p-2.5 border-violet-400/24">

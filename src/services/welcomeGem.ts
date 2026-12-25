@@ -52,7 +52,7 @@ function toast(): void {
   const el = document.createElement('div');
   el.setAttribute('role', 'status');
   el.style.cssText = 'position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;width:max-content;padding:13px 20px;border-radius:20px;background:#15803d;color:#fff;font:700 15px/1.25 "Plus Jakarta Sans",system-ui,sans-serif;box-shadow:0 12px 34px #0007;max-width:calc(100vw - 32px);text-align:center';
-  el.textContent = en ? '+10 💎 for your first sign-in. Your progress is safe.' : '+10\u00a0💎 za prvo prijavo. Tvoj napredek je na varnem.';
+  el.textContent = en ? '+10 diamonds for your first sign-in. Your progress is safe.' : '+10 diamantov za prvo prijavo. Tvoj napredek je na varnem.';
   document.body.appendChild(el);
   window.setTimeout(() => el.remove(), 5200);
 }

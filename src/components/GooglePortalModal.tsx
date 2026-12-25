@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ZnakVelik, type ZnakIme } from './ZnakVelik';
 import { turboOdprt } from '../services/turboOdprt';
 import {
   ArrowRightLeft,
@@ -416,11 +417,11 @@ const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number 
     if (ok) soundEngine.playCrate();
     setMsg(ok ? `${sl ? 'Zamenjano' : 'Exchanged'}: +${st(n)} ${enota === 'RX' ? 'RX' : sl ? (n % 100 === 1 ? 'diamant' : n % 100 === 2 ? 'diamanta' : n % 100 === 3 || n % 100 === 4 ? 'diamanti' : 'diamantov') : n === 1 ? 'diamond' : 'diamonds'}` : sl ? 'Ni uspelo. Nič ti nismo odšteli.' : 'That didn’t work. Nothing was taken.');
   };
-  const gumbi = (max: number, f: (n: number) => boolean | void, enota: string, razred: string) => (
+  const gumbi = (max: number, f: (n: number) => boolean | void, enota: string, razred: string, slog?: React.CSSProperties) => (
     <div className="grid grid-cols-3 gap-2">
       {[1, 5, max].map((n, i) => (
-        <button key={i} type="button" disabled={n < 1 || n > max} onClick={() => naredi(f, n, enota)} aria-label={`${i === 2 ? (sl ? 'Vse, ' : 'All, ') : '+'}${n} ${enota}`} className={`${razred} min-h-[46px] px-1.5 rounded-xl border text-[13px] font-bold leading-tight cursor-pointer disabled:opacity-45 disabled:cursor-default inline-flex items-center justify-center gap-1.5`}>
-          <Znak k={enota === 'RX' ? 'rx' : 'dia'} s={26} />{i === 2 ? <>{sl ? 'Vse' : 'All'}{max > 0 && ` ${st(max)}`}</> : <>+{n}</>}
+        <button key={i} type="button" style={n < 1 || n > max ? undefined : slog} disabled={n < 1 || n > max} onClick={() => naredi(f, n, enota)} aria-label={`${i === 2 ? (sl ? 'Vse, ' : 'All, ') : '+'}${n} ${enota}`} className={`${razred} min-h-[46px] px-1.5 rounded-xl border text-[13px] font-bold leading-tight cursor-pointer disabled:opacity-45 disabled:cursor-default inline-flex items-center justify-center gap-1.5`}>
+          <Znak k={enota === 'RX' ? 'rx' : 'dia'} s={30} />{i === 2 ? <>{sl ? 'Vse' : 'All'}{max > 0 && ` ${st(max)}`}</> : <>+{n}</>}
         </button>
       ))}
     </div>
@@ -432,7 +433,7 @@ const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number 
         <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'mRX v RX' : 'mRX to RX'}</b><span className="text-[12px] text-stone-300">{sl ? '1.000' : '1,000'} mRX = 1 RX</span></div>
         {toRx && <Zaloga sl={sl} k="mrx" n={mrx} />}
         {toRx ? <>
-          {gumbi(maxRx, toRx, 'RX', 'rx-k-gold border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998]')}
+          {gumbi(maxRx, toRx, 'RX', 'border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998]', { background: '#2c1e10', borderColor: '#f5b951', color: '#ffe3a6' })}
           {maxRx < 1 && crta((mrx % MRX_PER_RX) / MRX_PER_RX)}
           <p className="text-[12px] text-stone-300 leading-snug">{left === 0 ? (sl ? 'Danes je menjava že polna. mRX ti ostanejo.' : 'Today’s exchange is full. You keep your mRX.') : maxRx < 1 ? (sl ? `Do naslednjega RX še ${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX.` : `${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX to your next RX.`) : left !== null && left < 100 ? (sl ? `Danes lahko zamenjaš še ${st(left)} RX.` : `You can exchange ${st(left)} more RX today.`) : sl ? 'RX veljajo v vseh igrah.' : 'RX work in every game.'}</p>
         </> : <div className="flex items-center justify-between gap-3">
@@ -443,7 +444,7 @@ const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number 
       <div className="space-y-2 pt-3 border-t border-white/10">
         <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'RX v diamante' : 'RX to diamonds'}</b><span className="text-[12px] text-stone-300">{sl ? '100 RX = 1 diamant' : '100 RX = 1 diamond'}</span></div>
         <Zaloga sl={sl} k="rx" n={rx} />
-        {gumbi(maxG, toGems, '💎', 'rx-k-blue border-sky-400/45 bg-sky-500/14 text-sky-100')}
+        {gumbi(maxG, toGems, sl ? 'diamantov' : 'diamonds', 'border-sky-400/45 bg-sky-500/14 text-sky-100', { background: '#10264a', borderColor: '#4f8fe0', color: '#fff' })}
         {maxG < 1 && crta(rx / RX_PER_DIAMOND)}
         <p className="text-[12px] text-stone-300 leading-snug">{maxG < 1 ? (sl ? `Do naslednjega diamanta še ${st(Math.ceil(RX_PER_DIAMOND - rx))} RX.` : `${st(Math.ceil(RX_PER_DIAMOND - rx))} RX to your next diamond.`) : sl ? 'Menjava nazaj ni mogoča.' : 'You can’t exchange back.'}</p>
       </div>
@@ -479,6 +480,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   onDeleteAccount,
 }) => {
   const sl = lang === 'sl';
+  const [velik, setVelik] = useState<ZnakIme | null>(null);
   const bridge = getRaxdevBridge();
   const energija = turboOdprt();
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() => bridge.getState());
@@ -585,6 +587,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
         aria-label={sl ? 'Google račun & RX Portal' : 'Google Account & RX Portal'}
       >
         <RxFrameCorners />
+        {velik && <ZnakVelik k={velik} sl={sl} zapri={() => setVelik(null)} />}
         <div className="rxhq-brass-hairline h-[2px] w-full shrink-0" aria-hidden="true" />
 
         {/* Header */}
@@ -687,8 +690,8 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                           ? `${authUser.email || 'Povezan račun'} · ${bridgeState.streakDays}-dnevni niz · Oblak aktiven`
                           : `${authUser.email || 'Connected'} · ${bridgeState.streakDays}-day streak · Cloud synced`
                         : sl
-                          ? '+10 💎 za prvo prijavo. RX, 💎 in napredek na vseh napravah.'
-                          : '+10 💎 for your first sign-in. RX, 💎 & progress on all devices.'}
+                          ? '+10 diamantov za prvo prijavo. RX, diamanti in napredek na vseh napravah.'
+                          : '+10 diamonds for your first sign-in. RX, diamonds & progress on all devices.'}
                     </div>
                   </div>
                 </div>
@@ -739,7 +742,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                   {/* Scarce RX */}
                   <div className="rounded-xl bg-[#19140E] border border-[#F5B951]/42 p-3">
                     <div className="flex items-center gap-2">
-                      <Znak k="rx" s={38} />
+                      <button type="button" aria-label={sl ? 'Kovanec RX na veliko' : 'View the RX coin'} onClick={() => setVelik('rx')} className="shrink-0 cursor-pointer -m-1 p-1"><Znak k="rx" s={46} /></button>
                       <div className="min-w-0">
                         <div className="text-[12px] font-bold leading-tight text-[#E6BE73]">RX</div>
                         <div className="tabular-nums text-[17px] font-extrabold leading-tight text-[#F5B951]">{rxCoins.toLocaleString(sl ? 'sl-SI' : 'en-GB', { maximumFractionDigits: 1, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)}</div>
@@ -753,7 +756,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                   {/* Working mRX */}
                   <div className="rounded-xl bg-[#111914] border border-emerald-400/35 p-3">
                     <div className="flex items-center gap-2">
-                      <Znak k="mrx" s={38} />
+                      <button type="button" aria-label={sl ? 'Kovanec mRX na veliko' : 'View the mRX coin'} onClick={() => setVelik('mrx')} className="shrink-0 cursor-pointer -m-1 p-1"><Znak k="mrx" s={46} /></button>
                       <div className="min-w-0">
                         <div className="text-[12px] font-bold leading-tight text-emerald-300/90">{sl ? 'Delovni mRX' : 'Working mRX'}</div>
                         <div className="tabular-nums text-[17px] font-extrabold leading-tight text-[#4ADE80]">{Math.floor(mRxCoins).toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)}</div>
@@ -803,7 +806,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                 <div className={`grid gap-2 pt-1 border-t border-white/8 ${energija ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/30 border border-amber-400/20">
                     <span className="text-[11px] text-stone-300 inline-flex items-center gap-1.5">
-                      <Znak k="dia" s={20} />
+                      <button type="button" aria-label={sl ? 'Diamant na veliko' : 'View the diamond'} onClick={() => setVelik('dia')} className="shrink-0 cursor-pointer -my-2 p-1"><Znak k="dia" s={36} /></button>
                       <span>{sl ? 'Diamanti' : 'Diamonds'}</span>
                     </span>
                     <span className="font-mono tabular-nums text-xs font-bold text-amber-200 whitespace-nowrap">

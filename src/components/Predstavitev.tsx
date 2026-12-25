@@ -125,7 +125,7 @@ export const Predstavitev: React.FC<Props> = ({ lang, authUser, skip, onSkip, on
         </section>
 
         <section className="pr-novo">
-          <div><h2>{L('Na ravni 100 se začne Novo mesto', 'At level 100, a New city begins')}</h2><p>{L('Dobiš 300 💎, zlatega robotka in novo pokrajino. Staro mesto ostane ob poti kot maketa, zato se vidi, koliko si jih že zgradil.', 'You get 300 💎, a golden robot and a new landscape. Your old city stays by the path as a model, so everyone can see how many you have built.')}</p></div>
+          <div><h2>{L('Na ravni 100 se začne Novo mesto', 'At level 100, a New city begins')}</h2><p>{L('Dobiš 300 diamantov, zlatega robotka in novo pokrajino. Staro mesto ostane ob poti kot maketa, zato se vidi, koliko si jih že zgradil.', 'You get 300 diamonds, a golden robot and a new landscape. Your old city stays by the path as a model, so everyone can see how many you have built.')}</p></div>
           <ul>{KRAJ.map((s, i) => <li key={i}><img src={s} alt="" loading="lazy" /><span>{G.POKRAJINE[i + 1][lang]}</span></li>)}</ul>
         </section>
 

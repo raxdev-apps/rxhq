@@ -75,8 +75,8 @@ export const FounderMigrationModal: React.FC<FounderMigrationModalProps> = ({
               <CheckCircle2 className="w-4 h-4 text-sky-400 shrink-0" />
               <span>
                 {sl
-                  ? `Ohranjeni tvoji RAX Diamanti (${preservedDiamonds} 💎), kupljene teme, preobleke in dnevni niz.`
-                  : `Preserved your RAX Diamonds (${preservedDiamonds} 💎), owned themes, skins, and daily streak.`}
+                  ? `Ohranjeni tvoji RAX Diamanti (${preservedDiamonds}), kupljene teme, preobleke in dnevni niz.`
+                  : `Preserved your RAX Diamonds (${preservedDiamonds}), owned themes, skins, and daily streak.`}
               </span>
             </div>
           </div>

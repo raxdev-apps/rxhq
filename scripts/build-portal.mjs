@@ -20,7 +20,7 @@ fs.writeFileSync(entry, "import './.build.css';\nimport './portalWindow';\n");
 try {
   await build({
     configFile: false, root, publicDir: false, logLevel: 'warn',
-    plugins: [react(), tailwindcss(), { name: 'brez-3d', enforce: 'pre', resolveId: (id) => (id.endsWith('three/robotPortraitCache') ? path.join(root, 'src/portal/robotPortraitLite.ts') : id.endsWith('services/sound') ? path.join(root, 'src/portal/zvokLite.ts') : null) }],
+    plugins: [react(), tailwindcss(), { name: 'brez-3d', enforce: 'pre', resolveId: (id) => (id.endsWith('three/robotPortraitCache') ? path.join(root, 'src/portal/robotPortraitLite.ts') : id.endsWith('services/sound') ? path.join(root, 'src/portal/zvokLite.ts') : /vas\/znaki$/.test(id) ? path.join(root, 'src/portal/znakiSplet.ts') : null) }],
     define: { 'process.env.NODE_ENV': '"production"' },
     build: { outDir: out, emptyOutDir: true, assetsInlineLimit: 1e6, target: 'es2020', cssCodeSplit: false,
       lib: { entry, formats: ['iife'], name: 'RXPortalBundle', fileName: () => 'rx-portal.js' } },

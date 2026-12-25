@@ -10,10 +10,11 @@ import drobciUrl from '../assets/orah/drobci.webp';
 
 type Vrsta = 'mrx' | 'rx' | 'dia';
 const KOVANEC: Record<Vrsta, string> = { mrx: mrxUrl, rx: rxUrl, dia: diaUrl };
+/** List kovanca: 12 sličic, pol obrata (obe strani sta enaki). */
 /** Od tega deleža polnega sefa naprej pobiranje prinese orah. */
 export const ORAH_OD = 0.25;
 /** List oraha: 5 stolpcev, sličice 0 do 7 vrtenje, 8 do 19 odpiranje. */
-const CEL = 340, KOV = 120, KOTOV = 12, DROB = 80;
+const CEL = 340, KOV = 160, KOTOV = 12, DROB = 80;
 const slike: Record<string, HTMLImageElement> = {};
 const slika = (u: string) => { if (!slike[u]) { const i = new Image(); i.decoding = 'async'; i.src = u; slike[u] = i; } return slike[u]; };
 if (typeof window !== 'undefined') window.setTimeout(() => { slika(mrxUrl); slika(rxUrl); slika(diaUrl); slika(drobciUrl); slika(zeleniUrl); window.setTimeout(() => slika(zlatiUrl), 4000); }, 5000);
