@@ -22,7 +22,7 @@ import {
   getContextualQuickActions,
   type SecretCodeReward,
 } from '../data/raxdevBrain';
-import { MRX_PER_RX } from '../data/economyV2';
+import { MRX_PER_RX, RX_PER_DIAMOND } from '../data/economyV2';
 import { PROFILE_BADGE_META } from '../data/evolutionAndShop';
 import { getRaxdevBridge, type RaxdevBridgeState } from '../services/raxdevBridge';
 import { soundEngine } from '../services/sound';
@@ -318,7 +318,14 @@ interface GooglePortalModalProps {
   initialTab?: 'portal' | 'pocket';
   onSignIn: () => void;
   onSignOut: () => void;
-  onOpenExchange?: () => void;
+  /** mRX te igre v RX (celo število RX). Brez tega se mRX menjajo v RXHQ. Vrne false, če menjava ni uspela. */
+  onConvertRx?: (rx: number) => boolean | void;
+  /** RX v diamante; brez tega menja skupna denarnica. */
+  onConvertGems?: (gems: number) => boolean | void;
+  /** Koliko RX je danes še mogoče dobiti; null = ni meje. */
+  rxLeft?: number | null;
+  /** Odpri RXHQ, kjer nastajajo mRX. */
+  onOpenRxhq?: () => void;
   onOpenFullPocketOs?: () => void;
   onOpenShop?: () => void;
   onRedeemReward?: (reward: SecretCodeReward) => void;
@@ -369,6 +376,52 @@ const Shranjevanje: React.FC<{ sl: boolean; text: string; state?: string; onSync
   );
 };
 
+/** Menjalnica v samem oknu: mRX → RX → diamanti, vedno po istem tečaju. */
+const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number | null; toRx?: (n: number) => boolean | void; toGems: (n: number) => boolean | void; rxhq?: () => void }> = ({ sl, mrx, rx, left, toRx, toGems, rxhq }) => {
+  const [msg, setMsg] = useState(''), zaklep = useRef(false);
+  const st = (n: number) => Math.floor(n).toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions);
+  const maxRx = Math.max(0, Math.min(Math.floor(mrx / MRX_PER_RX), left ?? Infinity)), maxG = Math.floor(rx / RX_PER_DIAMOND);
+  const naredi = (f: (n: number) => boolean | void, n: number, enota: string) => {
+    if (zaklep.current || n < 1) return;
+    zaklep.current = true; window.setTimeout(() => { zaklep.current = false; }, 500);
+    const ok = f(n) !== false;
+    if (ok) soundEngine.playCrate();
+    setMsg(ok ? `${sl ? 'Zamenjano' : 'Exchanged'}: +${st(n)} ${enota}` : sl ? 'Ni uspelo. Nič ti nismo odšteli.' : 'That didn’t work. Nothing was taken.');
+  };
+  const gumbi = (max: number, f: (n: number) => boolean | void, enota: string, razred: string) => (
+    <div className="grid grid-cols-3 gap-2">
+      {[1, 5, max].map((n, i) => (
+        <button key={i} type="button" disabled={n < 1 || n > max} onClick={() => naredi(f, n, enota)} className={`${razred} min-h-[46px] px-1.5 rounded-xl border text-[13px] font-bold leading-tight cursor-pointer disabled:opacity-45 disabled:cursor-default`}>
+          {i === 2 ? <>{sl ? 'Vse' : 'All'}{max > 0 && <>, {st(max)} {enota}</>}</> : <>+{n} {enota}</>}
+        </button>
+      ))}
+    </div>
+  );
+  const crta = (d: number) => <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-[#F5B951]" style={{ width: `${Math.max(3, Math.min(100, d * 100))}%` }} /></div>;
+  return (
+    <div className="rounded-xl bg-black/30 border border-white/10 p-3 space-y-3" data-menjalnica>
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'mRX v RX' : 'mRX to RX'}</b><span className="text-[12px] text-stone-300">{sl ? '1.000' : '1,000'} mRX = 1 RX</span></div>
+        {toRx ? <>
+          {gumbi(maxRx, toRx, 'RX', 'rx-k-gold border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998]')}
+          {maxRx < 1 && crta((mrx % MRX_PER_RX) / MRX_PER_RX)}
+          <p className="text-[12px] text-stone-300 leading-snug">{left === 0 ? (sl ? 'Danes je menjava že polna. mRX ti ostanejo.' : 'Today’s exchange is full. You keep your mRX.') : maxRx < 1 ? (sl ? `Do naslednjega RX še ${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX.` : `${st(MRX_PER_RX - (Math.floor(mrx) % MRX_PER_RX))} mRX to your next RX.`) : left !== null && left < 100 ? (sl ? `Danes lahko zamenjaš še ${st(left)} RX.` : `You can exchange ${st(left)} more RX today.`) : sl ? `Imaš ${st(mrx)} mRX.` : `You have ${st(mrx)} mRX.`}</p>
+        </> : <div className="flex items-center justify-between gap-3">
+          <p className="text-[12px] text-stone-300 leading-snug">{sl ? 'mRX kuje Kovnica v igri RXHQ. Tam jih tudi zamenjaš.' : 'The Mint in RXHQ makes mRX. You exchange them there.'}</p>
+          {rxhq && <button type="button" onClick={rxhq} className="rx-k-gold min-h-[44px] px-3.5 rounded-xl border border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998] text-[13px] font-bold whitespace-nowrap cursor-pointer shrink-0">{sl ? 'Odpri RXHQ' : 'Open RXHQ'}</button>}
+        </div>}
+      </div>
+      <div className="space-y-2 pt-3 border-t border-white/10">
+        <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'RX v diamante' : 'RX to diamonds'}</b><span className="text-[12px] text-stone-300">100 RX = 1 💎</span></div>
+        {gumbi(maxG, toGems, '💎', 'rx-k-blue border-sky-400/45 bg-sky-500/14 text-sky-100')}
+        {maxG < 1 && crta(rx / RX_PER_DIAMOND)}
+        <p className="text-[12px] text-stone-300 leading-snug">{maxG < 1 ? (sl ? `Do naslednjega diamanta še ${st(Math.ceil(RX_PER_DIAMOND - rx))} RX.` : `${st(Math.ceil(RX_PER_DIAMOND - rx))} RX to your next diamond.`) : sl ? 'Menjava nazaj ni mogoča.' : 'You can’t exchange back.'}</p>
+      </div>
+      <p role="status" className={msg ? 'rounded-lg bg-emerald-500/16 px-3 py-2 text-center text-[13px] font-bold text-emerald-100' : 'sr-only'}>{msg}</p>
+    </div>
+  );
+};
+
 export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   lang,
   authUser,
@@ -379,7 +432,10 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   initialTab = 'portal',
   onSignIn,
   onSignOut,
-  onOpenExchange,
+  onConvertRx,
+  onConvertGems,
+  rxLeft = null,
+  onOpenRxhq,
   onOpenFullPocketOs,
   onOpenShop,
   onRedeemReward,
@@ -397,7 +453,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
   const energija = turboOdprt();
   const [bridgeState, setBridgeState] = useState<RaxdevBridgeState>(() => bridge.getState());
   const [tab, setTab] = useState<'portal' | 'pocket'>(initialTab);
-  const [inputVal, setInputVal] = useState('');
+  const [inputVal, setInputVal] = useState(''), [menja, setMenja] = useState(false);
   const [messages, setMessages] = useState<EmbeddedChatMsg[]>([
     {
       id: 1,
@@ -698,21 +754,18 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                           : `Toward next 1 RX: ${mrxRemainder} / ${MRX_PER_RX} mRX`}
                     </div>
                   </div>
-                  {onOpenExchange && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playTap();
-                        onClose();
-                        onOpenExchange();
-                      }}
-                      className="rx-k-gold min-h-[38px] px-3 rounded-xl border border-[#F5B951]/55 bg-[#F5B951]/14 hover:bg-[#F5B951]/24 text-[#F6D998] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      <ArrowRightLeft className="w-3.5 h-3.5" />
-                      <span>{sl ? 'RX Menjalnica' : 'RX Exchange'}</span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    aria-expanded={menja}
+                    onClick={() => { soundEngine.playTap(); setMenja((v) => !v); }}
+                    className="rx-k-gold min-h-[44px] px-3 rounded-xl border border-[#F5B951]/55 bg-[#F5B951]/14 hover:bg-[#F5B951]/24 text-[#F6D998] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <ArrowRightLeft className="w-3.5 h-3.5" />
+                    <span>{menja ? (sl ? 'Zapri menjalnico' : 'Close exchange') : sl ? 'Menjalnica' : 'Exchange'}</span>
+                  </button>
                 </div>
+
+                {menja && <Menjalnica sl={sl} mrx={mRxCoins} rx={rxCoins} left={rxLeft} toRx={onConvertRx} toGems={onConvertGems ?? ((n) => { if (bridge.getState().rxCoins < n * RX_PER_DIAMOND) return false; bridge.recordForge(n * RX_PER_DIAMOND, n); return true; })} rxhq={onOpenRxhq} />}
 
                 {/* Compact secondary resources: Diamonds + Energy + Guardrail */}
                 <div className={`grid gap-2 pt-1 border-t border-white/8 ${energija ? 'grid-cols-2' : 'grid-cols-1'}`}>

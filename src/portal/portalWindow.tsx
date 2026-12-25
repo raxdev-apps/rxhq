@@ -24,8 +24,8 @@ interface PortalOptions {
   deleteAccount?: () => void;
   onClose?: () => void;
 }
-/** Igra lahko pove, koliko mRX ima igralec v njej in kaj odpreta gumba Menjalnica in Trgovina. */
-interface PortalHooks { mrx?: () => number; exchange?: () => void; shop?: () => void }
+/** Igra lahko pove, koliko mRX ima igralec v njej in kaj menja in kaj odpre gumb Trgovina. */
+interface PortalHooks { mrx?: () => number; exchange?: () => void; shop?: () => void; toRx?: (rx: number) => boolean | void; toGems?: (gems: number) => boolean | void; rxLeft?: () => number | null }
 type W = Window & {
   RX_PORTAL?: PortalHooks;
   RXPortal?: { open: (o?: PortalOptions) => void; close: () => void; isOpen: () => boolean };
@@ -105,7 +105,10 @@ const PortalHost: React.FC = () => {
       seasonalRxp={st.seasonalRxp}
       onSignIn={() => (opts.signIn ? opts.signIn() : void bridge.signInWithGoogle())}
       onSignOut={() => (opts.signOut ? opts.signOut() : void bridge.signOut())}
-      onOpenExchange={() => (hooks?.exchange ? hooks.exchange() : window.location.assign(RXHQ))}
+      onConvertRx={hooks?.toRx && ((n) => hooks.toRx!(n))}
+      onConvertGems={hooks?.toGems && ((n) => hooks.toGems!(n))}
+      rxLeft={hooks?.rxLeft?.() ?? null}
+      onOpenRxhq={() => (hooks?.exchange ? (close(), hooks.exchange()) : window.location.assign(RXHQ))}
       onOpenShop={() => (hooks?.shop ? hooks.shop() : window.location.assign(RXHQ))}
       onOpenFullPocketOs={openPocket}
       syncText={opts.statusText?.()}

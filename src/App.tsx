@@ -44,7 +44,7 @@ import {
   FOUNDER_V1_BONUS_RX,
   FOUNDER_V1_START_MRX,
   MEGAPROJECT_STAGES,
-  MRX_PER_RX,
+  MRX_PER_RX, RX_PER_DIAMOND,
   RESEARCH_NODES,
   computePowerGridSummary,
   formatLongDuration,
@@ -2247,6 +2247,20 @@ export default function App() {
     [appendLocalLog, lang, persistNow, pushToast, pushWalletToSupabase]
   );
 
+  /* Skupno okno RX Portal: pove mu mRX te igre, menja kar v oknu in pokaže pravo trgovino. Brez tega bi okno igro naložilo na novo. */
+  const portalMenja = useRef({ toRx: (_: number): boolean => false, toGems: (_: number): boolean => false, rxLeft: (): number | null => null, okno: (_: 'den' | 'trg') => {} });
+  portalMenja.current = {
+    toRx: (n) => { const p = latestStateRef.current.player.coins, l = portalMenja.current.rxLeft(); if (n < 1 || p < n * MRX_PER_RX || (l !== null && n > l)) return false; handleConvertMrxToRx(n); return true; },
+    toGems: (n) => { if (n < 1 || latestStateRef.current.player.rxCoins < n * RX_PER_DIAMOND) return false; handleConvertRxToDiamonds(n * RX_PER_DIAMOND, n); return true; },
+    rxLeft: () => (authUser ? (getRaxdevBridge().getWalletLimits()?.rxLeftToday ?? null) : gostRxOstane()),
+    okno: (v) => { setShowWelcomePage(false); setShowRobotStudio(false); setShowPocketOs(false); setOkno({ v, i: 0 }); },
+  };
+  useEffect(() => {
+    const w = window as unknown as { RX_PORTAL?: unknown };
+    w.RX_PORTAL = { mrx: () => latestStateRef.current.player.coins, exchange: () => portalMenja.current.okno('den'), shop: () => portalMenja.current.okno('trg'), toRx: (n: number) => portalMenja.current.toRx(n), toGems: (n: number) => portalMenja.current.toGems(n), rxLeft: () => portalMenja.current.rxLeft() };
+    return () => { delete w.RX_PORTAL; };
+  }, []);
+
   const handleExpansionAction = useCallback(
     (action: ExpansionAction) => {
       const exp = latestStateRef.current.expansion;
@@ -3886,11 +3900,9 @@ export default function App() {
           seasonalRxp={player.leaguePoints}
           onSignIn={handleSignIn}
           onSignOut={handleSignOut}
-          onOpenExchange={() => {
-            soundEngine.playTap();
-            setShowWelcomePage(false);
-            setOkno({ v: 'den', i: 0 });
-          }}
+          onConvertRx={(n) => portalMenja.current.toRx(n)}
+          onConvertGems={(n) => portalMenja.current.toGems(n)}
+          rxLeft={portalMenja.current.rxLeft()}
           onOpenFullPocketOs={() => {
             soundEngine.playTap();
             setShowWelcomePage(false);
