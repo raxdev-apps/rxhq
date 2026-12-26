@@ -176,3 +176,6 @@ html[data-rxui='cista'] .v-lg img,html[data-rxui='jutro'] .v-lg img{filter:drop-
 
 .v-deska.z-img h2{font-size:19px}
 .p-dob{display:flex;align-items:center;gap:14px;padding:4px 4px 6px}.p-dob>.v-ik{width:54px;height:54px}.p-dob>span{display:grid;gap:3px}.p-dob small{font-size:14px;color:var(--sub);line-height:1.3}.p-dob b{white-space:nowrap}.p-dob b i{font:700 16px/1 Outfit,Inter,sans-serif;align-self:flex-end;padding-bottom:2px}.p-dob b{display:flex;align-items:center;gap:9px;font:700 28px/1 Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums}.p-dob b .n-ik{color:var(--sub)}.p-dob em{color:var(--zel);font-style:normal}
+
+.t-iz.pak{padding:8px 9px}.t-iz.pak>img{width:78px;height:72px;object-fit:contain;border-radius:0}.t-iz.pak b{font-size:18px}.t-iz .t-dan{color:var(--zl);font-weight:600}
+.v-telo>.v-preklop:has(button:nth-child(5)){grid-template-columns:1.35fr repeat(4,1fr)!important;gap:2px}.vas-ui .v-telo>.v-preklop:has(button:nth-child(5)) button{font-size:13px}

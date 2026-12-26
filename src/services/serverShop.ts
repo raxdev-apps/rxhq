@@ -4,7 +4,7 @@
  */
 import { RAXDEV_SHOP_ITEMS } from '../data/evolutionAndShop';
 
-export type BuyResult = 'bought' | 'owned' | 'insufficient' | 'unknown' | 'signin' | 'busy' | 'error';
+export type BuyResult = 'limit' | 'bought' | 'owned' | 'insufficient' | 'unknown' | 'signin' | 'busy' | 'error';
 interface ShopApp { owned: (item: string) => boolean; buy: (item: string) => Promise<BuyResult>; onChange: (f: () => void) => void; refresh: () => Promise<boolean>; use?: (item: string) => Promise<BuyResult | 'spent'>; used?: (item: string) => void }
 
 function shop(): ShopApp | null {
@@ -35,3 +35,15 @@ export async function spendOnce(itemId: string, give: () => void): Promise<BuyRe
   if (r === 'spent') { give(); s.used(itemId); }
   return r;
 }
+
+/** Diamanti nazaj v RX. Strežnik odšteje diamante in prišteje RX v enem koraku (rx_gems_to_rx). */
+export async function gemsToRx(gems: number): Promise<BuyResult | 'spent'> {
+  const s = (window as unknown as { RXShop?: { gemsToRx?: (n: number) => Promise<BuyResult | 'spent'> } }).RXShop;
+  return s?.gemsToRx ? s.gemsToRx(gems) : 'error';
+}
+export const imaMenjavoNazaj = (): boolean => Boolean((window as unknown as { RXShop?: { gemsToRx?: unknown } }).RXShop?.gemsToRx);
+/** Koliko enkratnih izdelkov je ta naprava danes že kupila; samo za prikaz in za goste, prava meja je na strežniku. */
+const dan = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Ljubljana' });
+const stevec = (): { d: string; n: Record<string, number> } => { try { const o = JSON.parse(localStorage.getItem('rxhq_nakupi_dan') ?? ''); if (o?.d === dan()) return o; } catch { /* nov dan */ } return { d: dan(), n: {} }; };
+export const danesKupljeno = (id: string): number => stevec().n[id] ?? 0;
+export function zapisiNakup(id: string, n = danesKupljeno(id) + 1): void { const o = stevec(); o.n[id] = n; try { localStorage.setItem('rxhq_nakupi_dan', JSON.stringify(o)); } catch { /* zasebno okno */ } }

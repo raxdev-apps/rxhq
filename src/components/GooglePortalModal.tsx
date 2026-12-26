@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { gemsToRx, imaMenjavoNazaj } from '../services/serverShop';
 import { ZnakVelik, type ZnakIme } from './ZnakVelik';
 import { turboOdprt } from '../services/turboOdprt';
 import {
@@ -24,7 +25,7 @@ import {
   type SecretCodeReward,
 } from '../data/raxdevBrain';
 import { ZNAKI } from '../vas/znaki';
-import { MRX_PER_RX, RX_PER_DIAMOND } from '../data/economyV2';
+import { MRX_PER_RX, RX_PER_DIAMOND, RX_ZA_DIAMANT } from '../data/economyV2';
 import { PROFILE_BADGE_META } from '../data/evolutionAndShop';
 import { getRaxdevBridge, type RaxdevBridgeState } from '../services/raxdevBridge';
 import { soundEngine } from '../services/sound';
@@ -382,7 +383,7 @@ const Shranjevanje: React.FC<{ sl: boolean; text: string; state?: string; onSync
 const Znak: React.FC<{ k: 'mrx' | 'rx' | 'dia'; s?: number }> = ({ k, s = 24 }) => <img src={ZNAKI[k]} width={s} height={s} alt="" draggable={false} className="shrink-0 object-contain" style={{ width: s, height: s }} />;
 
 /** Zaloga, iz katere prodajaš: velika, v barvi valute. Ob menjavi se številka odšteje pred očmi. */
-const Zaloga: React.FC<{ sl: boolean; k: 'mrx' | 'rx'; n: number }> = ({ sl, k, n }) => {
+const Zaloga: React.FC<{ sl: boolean; k: 'mrx' | 'rx' | 'dia'; n: number }> = ({ sl, k, n }) => {
   const cel = Math.floor(n), [v, setV] = useState(cel), [minus, setMinus] = useState(0), prej = useRef(cel);
   useEffect(() => {
     const od = prej.current; prej.current = cel;
@@ -398,7 +399,7 @@ const Zaloga: React.FC<{ sl: boolean; k: 'mrx' | 'rx'; n: number }> = ({ sl, k, 
       <Znak k={k} s={34} />
       <div className="min-w-0 flex-1">
         <div className="text-[12px] text-stone-300 leading-tight">{sl ? 'Imaš' : 'You have'}</div>
-        <div className={`tabular-nums text-xl font-extrabold leading-tight ${mrx ? 'text-[#4ADE80]' : 'text-[#F5B951]'}`}>{st(v)} {mrx ? 'mRX' : 'RX'}</div>
+        <div className={`tabular-nums text-xl font-extrabold leading-tight ${mrx ? 'text-[#4ADE80]' : 'text-[#F5B951]'}`}>{st(v)} {mrx ? 'mRX' : k === 'rx' ? 'RX' : sl ? 'diamantov' : 'diamonds'}</div>
       </div>
       {minus > 0 && <b className="tabular-nums text-[14px] text-rose-300 whitespace-nowrap">−{st(minus)}</b>}
     </div>
@@ -406,8 +407,8 @@ const Zaloga: React.FC<{ sl: boolean; k: 'mrx' | 'rx'; n: number }> = ({ sl, k, 
 };
 
 /** Menjalnica v samem oknu: mRX → RX → diamanti, vedno po istem tečaju. */
-const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number | null; toRx?: (n: number) => boolean | void; toGems: (n: number) => boolean | void; rxhq?: () => void }> = ({ sl, mrx, rx, left, toRx, toGems, rxhq }) => {
-  const [msg, setMsg] = useState(''), zaklep = useRef(false);
+const Menjalnica: React.FC<{ sl: boolean; gems: number; mrx: number; rx: number; left: number | null; toRx?: (n: number) => boolean | void; toGems: (n: number) => boolean | void; rxhq?: () => void }> = ({ sl, gems, mrx, rx, left, toRx, toGems, rxhq }) => {
+  const [msg, setMsg] = useState(''), [dela, setDela] = useState(false), zaklep = useRef(false), bridge0 = getRaxdevBridge;
   const st = (n: number) => Math.floor(n).toLocaleString(sl ? 'sl-SI' : 'en-GB', { useGrouping: 'always' } as unknown as Intl.NumberFormatOptions);
   const maxRx = Math.max(0, Math.min(Math.floor(mrx / MRX_PER_RX), left ?? Infinity)), maxG = Math.floor(rx / RX_PER_DIAMOND);
   const naredi = (f: (n: number) => boolean | void, n: number, enota: string) => {
@@ -446,8 +447,13 @@ const Menjalnica: React.FC<{ sl: boolean; mrx: number; rx: number; left: number 
         <Zaloga sl={sl} k="rx" n={rx} />
         {gumbi(maxG, toGems, sl ? 'diamantov' : 'diamonds', 'border-sky-400/45 bg-sky-500/14 text-sky-100', { background: '#10264a', borderColor: '#4f8fe0', color: '#fff' })}
         {maxG < 1 && crta(rx / RX_PER_DIAMOND)}
-        <p className="text-[12px] text-stone-300 leading-snug">{maxG < 1 ? (sl ? `Do naslednjega diamanta še ${st(Math.ceil(RX_PER_DIAMOND - rx))} RX.` : `${st(Math.ceil(RX_PER_DIAMOND - rx))} RX to your next diamond.`) : sl ? 'Menjava nazaj ni mogoča.' : 'You can’t exchange back.'}</p>
+        <p className="text-[12px] text-stone-300 leading-snug">{maxG < 1 ? (sl ? `Do naslednjega diamanta še ${st(Math.ceil(RX_PER_DIAMOND - rx))} RX.` : `${st(Math.ceil(RX_PER_DIAMOND - rx))} RX to your next diamond.`) : sl ? 'Diamante lahko zamenjaš tudi nazaj v RX.' : 'You can also turn diamonds back into RX.'}</p>
       </div>
+      {imaMenjavoNazaj() && bridge0().getUser() && <div className="space-y-2 pt-3 border-t border-white/10" data-nazaj>
+        <div className="flex items-baseline justify-between gap-2"><b className="text-[14px] text-[#FAF6EF]">{sl ? 'Diamanti v RX' : 'Diamonds to RX'}</b><span className="text-[12px] text-stone-300">{sl ? '1 diamant = 100 RX' : '1 diamond = 100 RX'}</span></div>
+        <Zaloga sl={sl} k="dia" n={gems} />
+        <div className="grid grid-cols-3 gap-2">{[1, 5, 10].map((n) => <button key={n} type="button" disabled={gems < n || dela} style={gems < n || dela ? undefined : { background: '#2c1e10', borderColor: '#f5b951', color: '#ffe3a6' }} onClick={() => { setDela(true); void gemsToRx(n).then((r) => { setDela(false); const ok = r === 'spent'; if (ok) soundEngine.playCrate(); setMsg(ok ? `${sl ? 'Zamenjano' : 'Exchanged'}: +${st(n * RX_ZA_DIAMANT)} RX` : sl ? 'Ni potrjeno. Poskusi znova, dvakrat ne plačaš nikoli.' : 'Not confirmed. Try again, you never pay twice.'); }); }} aria-label={`${n} ${sl ? 'diamantov v' : 'diamonds to'} ${n * RX_ZA_DIAMANT} RX`} className="border-[#F5B951]/55 bg-[#F5B951]/14 text-[#F6D998] min-h-[46px] px-1.5 rounded-xl border text-[13px] font-bold leading-tight cursor-pointer disabled:opacity-45 disabled:cursor-default inline-flex items-center justify-center gap-1.5"><Znak k="rx" s={30} />+{st(n * RX_ZA_DIAMANT)}</button>)}</div>
+      </div>}
       <p role="status" className={msg ? 'rounded-lg bg-emerald-500/16 px-3 py-2 text-center text-[13px] font-bold text-emerald-100' : 'sr-only'}>{msg}</p>
     </div>
   );
@@ -800,7 +806,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
                   </button>
                 </div>
 
-                {menja && <Menjalnica sl={sl} mrx={mRxCoins} rx={rxCoins} left={rxLeft} toRx={onConvertRx} toGems={onConvertGems ?? ((n) => { if (bridge.getState().rxCoins < n * RX_PER_DIAMOND) return false; bridge.recordForge(n * RX_PER_DIAMOND, n); return true; })} rxhq={onOpenRxhq} />}
+                {menja && <Menjalnica gems={gems} sl={sl} mrx={mRxCoins} rx={rxCoins} left={rxLeft} toRx={onConvertRx} toGems={onConvertGems ?? ((n) => { if (bridge.getState().rxCoins < n * RX_PER_DIAMOND) return false; bridge.recordForge(n * RX_PER_DIAMOND, n); return true; })} rxhq={onOpenRxhq} />}
 
                 {/* Compact secondary resources: Diamonds + Energy + Guardrail */}
                 <div className={`grid gap-2 pt-1 border-t border-white/8 ${energija ? 'grid-cols-2' : 'grid-cols-1'}`}>

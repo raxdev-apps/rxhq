@@ -219,7 +219,7 @@ export type ProfileBadgeId =
   | 'rax_visionary'
   | 'ceo_month';
 
-export type ShopCategory = 'themes' | 'skins' | 'badges' | 'practical' | 'boosters';
+export type ShopCategory = 'themes' | 'skins' | 'badges' | 'practical' | 'boosters' | 'paketi';
 
 export interface ShopItem {
   id: string;
@@ -239,6 +239,10 @@ export interface ShopItem {
   saveSlotUnlock?: number;
   permanentMultBonus?: number;
   boosterEffect?: 'rx_2x_30m' | 'full_energy';
+  /** paket: toliko mRX dobi igralec */
+  mrx?: number;
+  /** največ na dan; mejo drži strežnik (rx_shop_items.day_max) */
+  naDan?: number;
 }
 
 export const RXDEV1_SKIN_STYLES: Record<
@@ -290,6 +294,19 @@ export const PROFILE_BADGE_META: Record<
 };
 
 export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
+  // Paketi mRX: vedno manj kot 100.000 mRX za diamant, sicer bi menjava v krogu delala diamante iz nič.
+  {
+    id: 'mrx_paket_1', category: 'paketi', currency: 'diamonds', price: 1, consumable: true, mrx: 80000,
+    nameSl: '80.000 mRX', nameEn: '80,000 mRX', descSl: 'Za hitro nadgradnjo.', descEn: 'For a quick upgrade.', previewColor: '#E9E8E4',
+  },
+  {
+    id: 'mrx_paket_5', category: 'paketi', currency: 'diamonds', price: 5, consumable: true, mrx: 425000,
+    nameSl: '425.000 mRX', nameEn: '425,000 mRX', descSl: '6 % več za diamant.', descEn: '6% more per diamond.', previewColor: '#E9E8E4',
+  },
+  {
+    id: 'mrx_paket_20', category: 'paketi', currency: 'diamonds', price: 20, consumable: true, mrx: 1800000,
+    nameSl: '1.800.000 mRX', nameEn: '1,800,000 mRX', descSl: '12 % več za diamant.', descEn: '12% more per diamond.', previewColor: '#E9E8E4',
+  },
   // Portal Themes (including Pure OLED Black per Build Plan!)
   {
     id: 'theme_obsidian',
@@ -522,6 +539,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     descEn: 'For 30 minutes every village station works 35% faster. Stacks with Turbo.',
     previewColor: '#F59E0B',
     boosterEffect: 'rx_2x_30m',
+    naDan: 8,
   },
   {
     id: 'booster_full_energy',
@@ -535,6 +553,7 @@ export const RAXDEV_SHOP_ITEMS: ShopItem[] = [
     descEn: 'Instantly refills Energy to 100 ⚡ for Turbo or construction speedups.',
     previewColor: '#38BDF8',
     boosterEffect: 'full_energy',
+    naDan: 2,
   },
   {
     id: 'perm_mult_x2',

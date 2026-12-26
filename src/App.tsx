@@ -10,7 +10,7 @@ import { ActivityReport } from './components/ActivityReport';
 import { ACTIVITY_OPEN_EVENT, igralecNapreduje, oznaciNapredek } from './services/activity';
 import { SiSeTu } from './components/SiSeTu';
 import { OglasDron, OGLAS_NAGRADA, ZABOJ_MIN, type OglasNagrada, type OglasVir } from './components/OglasDron';
-import { buyPermanent, spendOnce, watchOwned } from './services/serverShop';
+import { buyPermanent, danesKupljeno, gemsToRx, spendOnce, watchOwned, zapisiNakup } from './services/serverShop';
 import { dodajNagrado, izplacajNagrade, prijavljenVTrgovini } from './services/nagrade';
 import { rpcLeagueSync } from './services/supabase';
 import { Predstavitev } from './components/Predstavitev';
@@ -44,7 +44,7 @@ import {
   FOUNDER_V1_BONUS_RX,
   FOUNDER_V1_START_MRX,
   MEGAPROJECT_STAGES,
-  MRX_PER_RX, RX_PER_DIAMOND,
+  MRX_PER_RX, RX_PER_DIAMOND, RX_ZA_DIAMANT,
   RESEARCH_NODES,
   computePowerGridSummary,
   formatLongDuration,
@@ -176,6 +176,7 @@ import { Vodic } from './vas/Vodic';
 import * as G from './vas/pravila';
 import { vDelavnici } from './vas/dan';
 import { pot } from './vas/pot';
+import { flushSync } from 'react-dom';
 import { ORAH_OD, praznuj, prevzem } from './vas/orah';
 import { IZDELKI, imeIzdelka, izdelekId } from './vas/izdelki';
 import { skatel } from './vas/Skladisce';
@@ -2037,12 +2038,20 @@ export default function App() {
 
       // Trajne stvari kupi strežnik in jih zapiše v Google račun; enkratni pospeški gredo prek denarnice.
       let res: { ok: boolean; spentRx?: number; spentDiamonds?: number };
+      const meja = () => pushToast(lang === 'sl' ? 'Za danes je dovolj' : 'That is all for today', lang === 'sl' ? `Največ ${item.naDan} na dan. Jutri spet.` : `Up to ${item.naDan} a day. Again tomorrow.`, 'neutral');
+      if (item.naDan && danesKupljeno(item.id) >= item.naDan) { meja(); return; }
+      if (item.mrx && !prijavljenVTrgovini()) { pushToast(lang === 'sl' ? 'Najprej se prijavi z Google' : 'Sign in with Google first', lang === 'sl' ? 'Diamanti so shranjeni v tvojem računu.' : 'Your diamonds are kept in your account.', 'amber'); return; }
       if (item.consumable) {
         if (prijavljenVTrgovini()) {
           // plača strežnik v enem koraku; oznaka nakupa ostane, dokler pospešek ni podeljen
           if (shopBusyRef.current) return;
           shopBusyRef.current = true;
-          const r = await spendOnce(item.id, () => { bridge.purchaseShopItem(item.id, undefined, true); }).finally(() => { shopBusyRef.current = false; });
+          const r = await spendOnce(item.id, () => {
+            if (!item.mrx) { bridge.purchaseShopItem(item.id, undefined, true); return; }
+            // paket: mRX morajo biti shranjeni, preden se oznaka nakupa pobriše
+            flushSync(() => setPlayer((prev) => ({ ...prev, coins: prev.coins + (item.mrx ?? 0) }))); persistNow();
+          }).finally(() => { shopBusyRef.current = false; });
+          if (r === 'limit') { zapisiNakup(item.id, item.naDan); meja(); return; }
           if (r !== 'spent' && r !== 'insufficient') {
             pushToast(lang === 'sl' ? 'Nakup ni potrjen' : 'Purchase not confirmed', lang === 'sl' ? 'Poskusi znova, dvakrat ne plačaš nikoli.' : 'Try again, you never pay twice.', 'neutral');
             return;
@@ -2072,6 +2081,8 @@ export default function App() {
         );
         return;
       }
+      if (item.naDan) zapisiNakup(item.id);
+      if (item.mrx) { prevzem(item.mrx, lang, item.price >= 20 ? 'zlati' : 'zeleni'); return; }
       soundEngine.playUnlock();
       if (item.skinId) {
         const skinStyle = RXDEV1_SKIN_STYLES[item.skinId] ?? RXDEV1_SKIN_STYLES.classic;
@@ -2262,6 +2273,14 @@ export default function App() {
     },
     [appendLocalLog, lang, persistNow, pushToast, pushWalletToSupabase]
   );
+
+  /** Diamanti nazaj v RX: vse naredi strežnik, stanje popravi denarnica sama. */
+  const vNazaj = useCallback(async (n: number) => {
+    const r = await gemsToRx(n), sl = lang === 'sl';
+    if (r === 'spent') { praznuj({ kol: n * RX_ZA_DIAMANT, zapis: (x) => `+${G.st(x, lang)} RX`, vrsta: 'rx', velik: n >= 5 }); return true; }
+    pushToast(sl ? (r === 'insufficient' ? 'Premalo diamantov' : 'Menjava ni potrjena') : r === 'insufficient' ? 'Not enough diamonds' : 'Exchange not confirmed', r === 'insufficient' ? '' : sl ? 'Poskusi znova, dvakrat ne plačaš nikoli.' : 'Try again, you never pay twice.', 'neutral');
+    return false;
+  }, [lang, pushToast]);
 
   /* Skupno okno RX Portal: pove mu mRX te igre, menja kar v oknu in pokaže pravo trgovino. Brez tega bi okno igro naložilo na novo. */
   const portalMenja = useRef({ toRx: (_: number): boolean => false, toGems: (_: number): boolean => false, rxLeft: (): number | null => null, okno: (_: 'den' | 'trg') => {} });
@@ -3835,7 +3854,7 @@ export default function App() {
           naloge={claimableQuestsCount}
           predlogi={pendingApprovalsCount}
           nag={{ quest: questState, ctx: { agents, expansion, player }, niz: { dan: bridgeState.streakCycleDay, on: canClaimStreak, vzemi: handleClaimDailyStreak }, naloga: handleClaimDailyQuest, mojster: handleClaimDailyMaster, dosezek: handleClaimAchievement, predlog: activeApprovals.find((a) => a.status === 'pending'), odobri: handleApproveItem, sestanekOk: dailyMeetingClaimed, rxp: player.leaguePoints, prijavljen: isLiveMode, prevzeti: expansion.claimedSeasonMilestones.filter((k) => k.startsWith(`${mesecLige}:`)).map((k) => k.slice(mesecLige.length + 1)), mejnik: handleClaimSeasonMilestone }}
-          den={{ rxDanes: authUser ? (getRaxdevBridge().getWalletLimits()?.rxLeftToday ?? null) : gostRxOstane(), zgodovina: player.exchangeHistory ?? [], vRx: handleConvertMrxToRx, vDia: handleConvertRxToDiamonds }}
+          den={{ rxDanes: authUser ? (getRaxdevBridge().getWalletLimits()?.rxLeftToday ?? null) : gostRxOstane(), zgodovina: player.exchangeHistory ?? [], vRx: handleConvertMrxToRx, vDia: handleConvertRxToDiamonds, vNazaj: authUser ? vNazaj : null }}
           trg={{ most: bridgeState, pospesek: bridgeState.shopBoosterExpiresAt ? Math.max(0, bridgeState.shopBoosterExpiresAt - nowMs) / 36e5 : 0, kupi: (x) => void handleBuyOrEquipShopItem(x) }}
           dnevnik={combinedLogs}
           zakrito={showPocketOs || showGooglePortal || showStage2Modal || Boolean(oglas)}

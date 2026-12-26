@@ -58,7 +58,7 @@ export const RxExchangeModal: React.FC<RxExchangeModalProps> = ({
           naslov: 'RX → 💎', tecaj: '100 RX = 1 💎', imas: `${st(rxCoins)} RX`, do: moznihD ? 1 : rxCoins / RX_PER_DIAMOND,
           doTxt: moznihD ? '' : `${L('še', 'need')} ${st(RX_PER_DIAMOND - rxCoins)} RX`, moznih: moznihD, enota: '💎', koliko: [1, 5, 10], f: (n) => onConvertRxToDiamonds(n * RX_PER_DIAMOND, n), barva: '#7fd8ff',
         })}
-        <p className="v-m">{L(`Imaš ${st(gems)} 💎. Nazaj v RX se ne zamenjajo.`, `You have ${st(gems)} 💎. They can't be turned back into RX.`)}</p>
+        <p className="v-m">{L(`Imaš ${st(gems)} 💎. `, `You have ${st(gems)} 💎. `)}</p>
         {history.length > 0 && <details className="v-zgod"><summary>{L('Zadnje menjave', 'Recent conversions')}</summary><ul>{history.slice(0, 6).map((e) => (
           <li key={e.id}><span>{e.kind === 'rx_to_diamond' ? `${st(e.rxSpent ?? 0)} RX` : `${st(e.mRxSpent)} mRX`}</span><b>{e.kind === 'rx_to_diamond' ? `+${st(e.diamondsMinted ?? 0)} 💎` : `+${st(e.rxMinted)} RX`}</b></li>))}</ul></details>}
         <button type="button" className="v-dr" onClick={() => openEconomyGuide(lang)}><CircleHelp className="w-4 h-4 inline mr-2" />{L('Kako deluje ekonomija?', 'How does the economy work?')}</button>

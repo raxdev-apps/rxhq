@@ -11,6 +11,8 @@ import type { AgentId, AgentState, Lang } from '../types/bothq';
 
 export const ECONOMY_VERSION = 3;
 export const MRX_PER_RX = 1000;
+/** Diamant nazaj v RX, isti tečaj v obe smeri. Enako v rx_gems_to_rx na strežniku. */
+export const RX_ZA_DIAMANT = 100;
 export const RX_PER_DIAMOND = 100;
 /** Internal balancing anchor only (1 RX = 1 euro cent -> 100 RX = 1 EUR). NEVER display EUR in UI. */
 export const INTERNAL_RX_PER_EUR = 100;
