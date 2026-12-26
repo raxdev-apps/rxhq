@@ -13,9 +13,9 @@ export interface DenarnicaProps {
   lang: Lang; mrx: number; rx: number; gems: number;
   /** Tiho varovalo: pokaže se samo, če je res skoraj doseženo. null = ni meje. */
   rxDanes: number | null; zgodovina: ExchangeLedgerEntry[];
-  vRx: (rx: number) => void; vDia: (rx: number, dia: number) => void; vNazaj: ((dia: number) => Promise<boolean>) | null; trgovina: () => void;
+  vRx: (rx: number) => void; vDia: (rx: number, dia: number) => void; vNazaj: ((dia: number) => Promise<boolean>) | null; trgovina: () => void; dodaj?: () => void;
 }
-export const Denarnica: React.FC<DenarnicaProps> = ({ lang, mrx, rx, gems, rxDanes, zgodovina, vRx, vDia, vNazaj, trgovina }) => {
+export const Denarnica: React.FC<DenarnicaProps> = ({ lang, mrx, rx, gems, rxDanes, zgodovina, vRx, vDia, vNazaj, trgovina, dodaj }) => {
   const L = (a: string, b: string) => (lang === 'sl' ? a : b), st = (n: number) => G.st(n, lang);
   const [vel, setVel] = useState<ZnakIme | null>(null);
   const [a, setA] = useState(0), [b, setB] = useState(0), [c, setC] = useState(1), [naz, setNaz] = useState(false), [dela, setDela] = useState(false);
@@ -34,6 +34,7 @@ export const Denarnica: React.FC<DenarnicaProps> = ({ lang, mrx, rx, gems, rxDan
     <div className="d-kor">{mD > 0 ? <>{mD > 1 && izbira([1, 5], mD, kD, setB, <Ikona k="dia" />)}<button type="button" className="v-gl s-ceno d-dia" onClick={() => { vDia(kD * RX_PER_DIAMOND, kD); setB(0); }}><span>{L('Zamenjaj', 'Convert')} {st(kD * RX_PER_DIAMOND)} RX</span><b><Ikona k="dia" c="#0b4b66" />{st(kD)}</b></button></>
       : <Vrsta ime={L('Do naslednjega diamanta', 'To the next diamond')} vr={`${L('še', '')} ${st(RX_PER_DIAMOND - rx)} RX`} d={rx / RX_PER_DIAMOND} c="#7fd8ff" />}</div>
     {vrsta('dia', st(gems), L('100 RX je 1 diamant', '100 RX is 1 diamond'), L('diamanti', 'diamonds'))}
+    {dodaj && <div className="d-kor"><button type="button" className="v-gl s-ceno d-dia" onClick={dodaj}><span>{L('Dodaj diamante', 'Add diamonds')}</span><b><Ikona k="dia" />+</b></button></div>}
     {vNazaj && gems >= 1 && <div className="d-kor">{!naz ? <button type="button" className="v-dr" onClick={() => setNaz(true)}>{L('Diamante zamenjaj v RX', 'Turn diamonds into RX')}</button> : <>{gems > 1 && izbira([1, 5], gems, kN, setC, <Ikona k="dia" />)}<button type="button" className="v-gl s-ceno v-zlat" disabled={dela} onClick={() => { setDela(true); void vNazaj(kN).then((ok) => { setDela(false); if (ok) { setNaz(false); setC(1); } }); }}><span>{dela ? L('Menjam …', 'Converting …') : L('Zamenjaj', 'Convert')}<small>{st(kN)} {L(kN === 1 ? 'diamant' : kN === 2 ? 'diamanta' : kN < 5 ? 'diamante' : 'diamantov', kN === 1 ? 'diamond' : 'diamonds')}</small></span><b><Ikona k="rx" />{st(kN * RX_ZA_DIAMANT)} RX</b></button></>}</div>}
     <Gumb zlat ime={L('Porabi v Trgovini', 'Spend in the Shop')} f={trgovina} />
     <p className="v-m sr">{L('RX in diamanti veljajo v vseh igrah RAXDEV.', 'RX and diamonds work in every RAXDEV game.')}</p>
