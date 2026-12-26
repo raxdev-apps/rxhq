@@ -74,8 +74,11 @@ export const KOV_MAX = 100, NOVO_GEMS = 300, TEMELJ = 20_000;
 /** Veliki robotek, ki pomaga v svoji delavnici, jo pospeši za toliko. */
 export const POMOC = 0.1;
 export const mnoz = (t: Stanje) => (1 + KOV_BONUS * t.kov) * (1 + 0.3 * krog(t)) * (1 + 0.05 * vsota(t.sir)) * t.dod;
+/** Vsak nivo glavnega robotka takoj doda 2 % materiala njegovi delavnici, največ 20 % (pri nivoju 11). */
+export const NIVO_BONUS = 0.02, NIVO_NAJ = 10;
+export const nivoBonus = (l: number) => NIVO_BONUS * Math.max(0, Math.min(NIVO_NAJ, l - 1));
 /** Materiala na uro (brez Turbo). */
-export const proizv = (t: Stanje, i: number) => (t.post[i] ? osn(t.post[i]) * mnoz(t) : 0);
+export const proizv = (t: Stanje, i: number) => (t.post[i] ? osn(t.post[i]) * mnoz(t) * (1 + nivoBonus(t.pis[i])) : 0);
 export const cenaP = (n: number) => Math.max(2, Math.ceil(osn(n) * cakaj(n)));
 export const cenaPis = (l: number) => 40 * (l + 2) * (l + 2);
 /** Cena delavnice v mRX (prva je darilo) in male pisarne v lastnem materialu, po robotkih. */
