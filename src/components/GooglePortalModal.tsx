@@ -911,7 +911,7 @@ export const GooglePortalModal: React.FC<GooglePortalModalProps> = ({
 
               {/* Oblak, zasebnost in račun */}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-0.5 text-[12px] text-stone-400">
-                <a href="https://raxdev-apps.github.io/zasebnost.html" className="min-h-[36px] inline-flex items-center underline underline-offset-4 hover:text-white">
+                <a href="https://raxdevlab.com/zasebnost.html" className="min-h-[36px] inline-flex items-center underline underline-offset-4 hover:text-white">
                   {sl ? 'Zasebnost' : 'Privacy'}
                 </a>
                 {authUser && onDeleteAccount && (

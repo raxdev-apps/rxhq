@@ -1,6 +1,6 @@
 /**
  * RXDEV1 spomin: shranjuje samo teme in obiske, nikoli besedila vprašanj.
- * Lokalno v localStorage (isti izvor raxdev-apps.github.io = deljeno med vsemi aplikacijami),
+ * Lokalno v localStorage (isti izvor raxdevlab.com = deljeno med vsemi aplikacijami),
  * po prijavi z Google pa še v Supabase (tabela rx_memory, ena vrstica na uporabnika).
  */
 import { getSupabaseClient } from './supabase';

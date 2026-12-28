@@ -1,8 +1,8 @@
 # RXHQ
 
 3D voxel headquarters of the RAXDEV robots.
-Part of the RX Portal: https://raxdev-apps.github.io/
-Live: https://raxdev-apps.github.io/rxhq/
+Part of the RX Portal: https://raxdevlab.com/
+Live: https://raxdevlab.com/rxhq/
 
 ## Build
 ```bash

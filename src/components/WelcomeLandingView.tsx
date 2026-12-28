@@ -905,7 +905,7 @@ export const WelcomeLandingView: React.FC<WelcomeLandingViewProps> = ({
           </div>
           <div className="flex items-center gap-5">
             <a
-              href="https://raxdev-apps.github.io/"
+              href="https://raxdevlab.com/"
               className="inline-flex items-center gap-1.5 hover:text-[#E6BE73] transition-colors whitespace-nowrap"
             >
               <span>RAXDEV Portal</span>

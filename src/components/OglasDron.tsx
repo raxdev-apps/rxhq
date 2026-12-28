@@ -57,8 +57,8 @@ export const OglasDron: React.FC<{ lang: Lang; vir: OglasVir; onKonec: (n: Oglas
       <div className="ogl-okno" ref={okno} tabIndex={-1}>
         <header><span>{L('Reklama', 'Ad')}</span>
           <button type="button" onClick={() => koncaj(null)} aria-label={L('Zapri brez nagrade', 'Close without a reward')}>×</button></header>
-        <a href={`https://raxdev-apps.github.io/${igra.pot}/`} target="_blank" rel="noopener noreferrer">
-          <img src={`https://raxdev-apps.github.io/assets/products/${igra.id}/keyart-${sl ? 'sl' : 'en'}.webp`} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
+        <a href={`https://raxdevlab.com/${igra.pot}/`} target="_blank" rel="noopener noreferrer">
+          <img src={`https://raxdevlab.com/assets/products/${igra.id}/keyart-${sl ? 'sl' : 'en'}.webp`} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
           <span><b>{igra.ime}</b>{sl ? igra.sl : igra.en}</span>
         </a>
         <div className="ogl-cas" aria-hidden="true"><u style={{ transform: `scaleX(${(s / OGLAS_VELIKA_S).toFixed(4)})` }} />{P.mala !== null && <i />}</div>

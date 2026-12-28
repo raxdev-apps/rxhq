@@ -39,7 +39,7 @@ const AWAY_MAX_MS = 20 * 60 * 1000; // po 20 min se robotek vrne sam
 
 // =========================================================================
 // RAXDEV PAMET (/bot-sdk/): večja baza znanja portala, ki jo uporablja tudi stari RX Bot.
-// Naloži se lenivo ob prvem vprašanju z istega strežnika kot ta skripta (raxdev-apps.github.io).
+// Naloži se lenivo ob prvem vprašanju z istega strežnika kot ta skripta (raxdevlab.com).
 // =========================================================================
 const SDK_BASE = (() => {
   try {
@@ -50,7 +50,7 @@ const SDK_BASE = (() => {
   } catch {
     // ignore
   }
-  return 'https://raxdev-apps.github.io/bot-sdk/';
+  return 'https://raxdevlab.com/bot-sdk/';
 })();
 const HQ_URL = (() => {
   try {
@@ -61,7 +61,7 @@ const HQ_URL = (() => {
   } catch {
     // ignore
   }
-  return 'https://raxdev-apps.github.io/rxhq/';
+  return 'https://raxdevlab.com/rxhq/';
 })();
 const SDK_FILES = [
   'raxdev-brain-core.js?v=6', // Jedro: natančni odgovori za pogosta vprašanja (ima prednost)

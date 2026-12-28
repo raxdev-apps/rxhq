@@ -112,7 +112,7 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      onNotify(t.stage2.exportReadyToast, 'raxdev-apps.github.io/rxhq/index.html', 'emerald');
+      onNotify(t.stage2.exportReadyToast, 'raxdevlab.com/rxhq/index.html', 'emerald');
     } catch {
       onNotify(t.stage2.exportMissingToast, undefined, 'neutral');
     } finally {
@@ -364,12 +364,12 @@ export const Stage2DeployModal: React.FC<Stage2DeployModalProps> = ({
 
             <div className="mt-3">
               <a
-                href="https://raxdev-apps.github.io/"
+                href="https://raxdevlab.com/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E6BE73] hover:text-emerald-300 transition-colors"
               >
-                <span>raxdev-apps.github.io</span>
+                <span>raxdevlab.com</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>

@@ -143,7 +143,7 @@ export const Predstavitev: React.FC<Props> = ({ lang, authUser, skip, onSkip, on
           <img src={r0} alt="" loading="lazy" />
           <div><h2>{zacel ? L('Tvoje mesto te čaka', 'Your city is waiting') : L('Tvoja parcela je še prazna', 'Your plot is still empty')}</h2><button type="button" className="pr-cta" onClick={onEnter}>{vstopi}</button><label><input type="checkbox" checked={skip} onChange={(e) => onSkip(e.target.checked)} />{L('Naslednjič odpri kar igro', 'Next time, open the game directly')}</label></div>
         </section>
-        <footer><span>© 2026 RAXDEV</span><a href="https://raxdev-apps.github.io/">{L('Vse igre RAXDEV', 'All RAXDEV games')}</a><a href="https://raxdev-apps.github.io/pravice.html#ekonomija">{L('Pravila RX', 'RX rules')}</a><a href="https://raxdev-apps.github.io/zasebnost.html">{L('Zasebnost', 'Privacy')}</a></footer>
+        <footer><span>© 2026 RAXDEV</span><a href="https://raxdevlab.com/">{L('Vse igre RAXDEV', 'All RAXDEV games')}</a><a href="https://raxdevlab.com/pravice.html#ekonomija">{L('Pravila RX', 'RX rules')}</a><a href="https://raxdevlab.com/zasebnost.html">{L('Zasebnost', 'Privacy')}</a></footer>
       </main>
     </div>
   );

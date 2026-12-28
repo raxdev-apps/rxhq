@@ -32,7 +32,7 @@ type W = Window & {
   RAXDEV_POCKET_OS?: { open: (t: string) => void };
 };
 const w = window as W;
-const HOME = 'https://raxdev-apps.github.io/';
+const HOME = 'https://raxdevlab.com/';
 const RXHQ = `${HOME}rxhq/`;
 
 let host: HTMLDivElement | null = null;

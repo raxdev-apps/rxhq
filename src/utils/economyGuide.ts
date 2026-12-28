@@ -1,5 +1,5 @@
 /** Skupna razlaga ekonomije (portal: assets/rx-cloud/rx-economy.js). Besedila se urejajo samo tam. */
-const GUIDE_URL = 'https://raxdev-apps.github.io/assets/rx-cloud/rx-economy.js?v=1';
+const GUIDE_URL = 'https://raxdevlab.com/assets/rx-cloud/rx-economy.js?v=1';
 
 interface EconomyGuideApi {
   open: (o?: { lang?: 'sl' | 'en'; app?: { sl: string[]; en: string[] } }) => void;

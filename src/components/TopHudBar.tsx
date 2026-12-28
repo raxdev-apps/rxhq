@@ -472,7 +472,7 @@ export const TopHudBar: React.FC<TopHudBarProps> = ({
           {/* Zone 1: Back to RAXDEV + RXHQ brand wordmark */}
           <div className="order-1 flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
             <a
-              href="https://raxdev-apps.github.io/"
+              href="https://raxdevlab.com/"
               className="inline-flex items-center gap-1 min-h-[40px] min-w-[34px] justify-center sm:justify-start px-1 text-xs font-medium text-neutral-400 hover:text-white transition-colors whitespace-nowrap shrink-0"
               title="RAXDEV Portal"
             >

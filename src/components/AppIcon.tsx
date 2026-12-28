@@ -14,7 +14,7 @@ export const AppIcon: React.FC<{ id: string; name: string; accent: string; class
 }) => {
   // ikona nove aplikacije, ki je še ni v igri, pride s portala
   const [missing, setMissing] = useState(false);
-  const src = ICONS[id] ?? (missing ? '' : `https://raxdev-apps.github.io/assets/icons/apps/${id}.png`);
+  const src = ICONS[id] ?? (missing ? '' : `https://raxdevlab.com/assets/icons/apps/${id}.png`);
   return src ? (
     <img src={src} alt="" width={96} height={96} draggable={false} onError={() => setMissing(true)} className={`rx-app-icon ${className} object-cover shrink-0 select-none`} />
   ) : (

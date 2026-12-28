@@ -51,9 +51,9 @@ declare global {
   })();
   const baseHref = (() => {
     try {
-      return scriptSrc ? new URL('./', scriptSrc).href : 'https://raxdev-apps.github.io/';
+      return scriptSrc ? new URL('./', scriptSrc).href : 'https://raxdevlab.com/';
     } catch {
-      return 'https://raxdev-apps.github.io/';
+      return 'https://raxdevlab.com/';
     }
   })();
   const coreUrl = `${baseHref}rxdev-pocket-os-core.js${query}`;

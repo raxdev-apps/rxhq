@@ -1,5 +1,5 @@
 /* Skupni znaki denarja RAXDEV: srebrno-zlat mRX, zlat RX z brušenimi kamni in moder diamant. Vrtijo se sami (WebP), brez ozadja.
-   Izvirniki so v raxdev-apps.github.io/assets/rx-cloud/znaki/ za vse igre. Kdor ima izklopljene animacije, vidi mirne. */
+   Izvirniki so v raxdevlab.com/assets/rx-cloud/znaki/ za vse igre. Kdor ima izklopljene animacije, vidi mirne. */
 import mrx from '../assets/znaki/mrx.webp';
 import rx from '../assets/znaki/rx.webp';
 import dia from '../assets/znaki/dia.webp';

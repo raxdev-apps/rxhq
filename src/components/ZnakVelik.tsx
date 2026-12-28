@@ -3,7 +3,7 @@ import React, { useEffect, useRef } from 'react';
 import { ZNAKI } from '../vas/znaki';
 
 export type ZnakIme = 'mrx' | 'rx' | 'dia';
-const B = 'https://raxdev-apps.github.io/assets/rx-cloud/znaki/';
+const B = 'https://raxdevlab.com/assets/rx-cloud/znaki/';
 /** List: 6 stolpcev po 512 točk. Kovanec ima obe strani enaki, zato 24 sličic pokaže pol obrata; diamant se ponovi na osmino. */
 const LIST: Record<ZnakIme, [string, number, number]> = { mrx: ['mrx', 24, 9], rx: ['rx', 24, 9], dia: ['diamant', 12, 6] };
 const OPIS: Record<ZnakIme, [string, string, string, string]> = {

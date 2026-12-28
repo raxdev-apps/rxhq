@@ -7,4 +7,4 @@ export const IZDELKI = SEZNAM as { id: string; ime: string | { sl: string; en: s
 export const izdelek = (n: number) => (skupina(Math.max(0, n)) * 5) % IZDELKI.length;
 export const izdelekId = (n: number) => IZDELKI[izdelek(n)].id;
 export const imeIzdelka = (i: number, l: Lang) => { const x = IZDELKI[i].ime; return typeof x === 'string' ? x : x[l] || x.sl; };
-export const stranIzdelka = (id: string) => `https://raxdev-apps.github.io/izdelki/${id}/`;
+export const stranIzdelka = (id: string) => `https://raxdevlab.com/izdelki/${id}/`;

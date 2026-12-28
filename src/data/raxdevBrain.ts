@@ -36,7 +36,7 @@ export interface BrainReply {
   generic?: boolean;
 }
 
-const PORTAL_ORIGIN = 'https://raxdev-apps.github.io';
+const PORTAL_ORIGIN = 'https://raxdevlab.com';
 const CATALOG_CACHE_KEY = 'raxdev_live_catalog_v2';
 const CATALOG_CACHE_TTL_MS = 60 * 60 * 1000; // 1 ura
 
@@ -51,7 +51,7 @@ export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
     accent: '#22c55e',
     category: 'portal',
     status: 'live',
-    matchTokens: ['raxdev-apps.github.io/$', 'raxdev-apps.github.io/index.html'],
+    matchTokens: ['raxdevlab.com/$', 'raxdevlab.com/index.html'],
     keywords: ['portal', 'raxdev', 'stran', 'naroči', 'naroci', 'storitev', 'website'],
   },
   {
