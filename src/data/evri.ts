@@ -1,7 +1,7 @@
 /** Diamanti za evre. EDINO mesto s cenami v evrih; igre poznajo samo diamante.
  *  Zaenkrat brez spletnega plačila: igralec pošlje naročilo po e-pošti, plačilo se uredi po dogovoru. */
 export const EVRI = true;
-export const NAROCILA = 'janez.rakovec28@gmail.com';
+export const NAROCILA = 'info@raxdevlab.com';
 export interface EvroPaket { dia: number; centi: number }
 export const EVRO_PAKETI: EvroPaket[] = [{ dia: 17, centi: 200 }, { dia: 45, centi: 500 }, { dia: 100, centi: 1000 }, { dia: 220, centi: 2000 }];
 export const evro = (centi: number, lang: 'sl' | 'en') => new Intl.NumberFormat(lang === 'sl' ? 'sl-SI' : 'en-IE', { style: 'currency', currency: 'EUR' }).format(centi / 100);
