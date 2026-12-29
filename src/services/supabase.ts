@@ -269,7 +269,7 @@ export async function rpcLeagueSync(rxp: number, nick?: string): Promise<LeagueB
       p_rxp: Math.max(0, Math.floor(rxp)),
       p_nick: nick ?? null,
     });
-    return error || !data ? null : (data as LeagueBoardData);
+    return error || !Array.isArray((data as LeagueBoardData | null)?.rows) ? null : (data as LeagueBoardData);
   } catch {
     return null;
   }

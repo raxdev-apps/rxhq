@@ -33,6 +33,7 @@ import kov5 from '../assets/kovnice/k5.webp';
 import kov6 from '../assets/kovnice/k6.webp';
 import { korakNaprej, pot } from './pot';
 import './vas.css';
+import './usnje.css';
 
 const KOV_SLIKA = [kov1, kov2, kov3, kov4, kov5, kov6];
 
@@ -101,7 +102,7 @@ export const VasUI: React.FC<Props> = (p) => {
     if (!igra) return;
     const dpr = Math.min(3, window.devicePixelRatio || 1), na = (x: number) => (Math.round(x * dpr) / dpr).toFixed(2);
     igra.naSlicico = (g) => {
-      const e0 = g.x.renderer.domElement, w = e0.clientWidth, h = e0.clientHeight, ozko = w < 700; let lv = 0, ds = 0;
+      const e0 = g.x.renderer.domElement, w = e0.clientWidth, h = e0.clientHeight, ozko = w < 700; let lv = 0, ds = 0; const zas: number[][] = [];
       NAPISI.forEach((a, n) => {
         const e = nap.current[n]; if (!e) return;
         let kaze = proste && !g.prenasa && (a.v === 'pis' || a.v === 'skl' || a.v === 'soba' ? pogled === 'pisarne' : pogled === 'vas');
@@ -116,13 +117,20 @@ export const VasUI: React.FC<Props> = (p) => {
         }
         if (kaze !== viden.current[n]) { viden.current[n] = kaze; e.classList.toggle('da', kaze); }
         const m = kaze ? e.offsetWidth / 2 + 6 : 0;
-        if (kaze) e.style.transform = `translate3d(${na(Math.max(m, Math.min(w - m, x * w)))}px,${na(y * h)}px,0) translate(-50%,-100%)`;
+        if (kaze) {
+          // napisa se ne smeta prekrivati: poznejši se umakne za svojo višino
+          const px = Math.max(m, Math.min(w - m, x * w)); let py = y * h;
+          for (const [qx, qy, qm] of zas) if (Math.abs(px - qx) < m + qm - 8 && Math.abs(py - qy) < 40) py = py < qy ? qy - 40 : qy + 40;
+          zas.push([px, py, m]); e.style.transform = `translate3d(${na(px)}px,${na(py)}px,0) translate(-50%,-100%)`;
+        }
       });
     };
     return () => { igra.naSlicico = null; };
   }, [igra, pogled, proste]);
 
   const w0 = window.innerWidth < 700;
+  /** Kratek zapis za ozka mesta: 52k namesto 52 tisoč. */
+  const kr = (n: number) => G.st(n, lang, true).replace(' tisoč', 'k'), naUro = G.mrxUra(t) + (G.linOdprta(t) ? G.linUra(t, false) * G.SKATLA : 0);
   const kor = G.korak(t), c = G.cilj(t, p.mrx, lang), sf = Math.floor(t.sef), poln = t.sef >= G.sefMax(t) - 1, turbo = p.turboDo ? Math.max(0, (p.turboDo - Date.now()) / 36e5) : 0;
   const budne = G.ROB.map((_, i) => i).filter((i) => i < G.kovBarv(t) || t.post[i]), polnost = budne.reduce((x, i) => x + G.zaloga(t, i), 0) / budne.length;
   const imaDen = t.post[0] > 0 || G.krog(t) > 0;
@@ -267,7 +275,7 @@ export const VasUI: React.FC<Props> = (p) => {
       })}</div>
       <header className="v-gl0" ref={glava}>
         <div className="v-den">
-          <button type="button" className="v-chip velik" disabled={!imaDen} onClick={() => nastavi(pogled, okno?.v === 'den' ? null : { v: 'den', i: 0 })} aria-label={`${st(p.mrx)} mRX, ${L('denarnica', 'wallet')}`}><Ikona k="mrx" c={zeton} /><span><b>{st(p.mrx)}</b><small>{t.odp ? `+${st(G.mrxUra(t) + (lin ? G.linUra(t, false) * G.SKATLA : 0))} ${L('na uro', 'per hour')}` : L('prvi zaslužek čaka', 'first earnings await')}</small></span></button>
+          <button type="button" className="v-chip velik" disabled={!imaDen} onClick={() => nastavi(pogled, okno?.v === 'den' ? null : { v: 'den', i: 0 })} aria-label={`${st(p.mrx)} mRX, ${L('denarnica', 'wallet')}`}><Ikona k="mrx" c={zeton} /><span><b>{st(p.mrx)}</b><small>{t.odp ? <><em className="u-d">+{st(naUro)} {L('na uro', 'per hour')}</em><em className="u-k">+{kr(naUro)}/h</em></> : L('prvi zaslužek čaka', 'first earnings await')}</small></span></button>
           {imaDen && <div className="v-par"><button type="button" className="v-chip" onClick={() => nastavi(pogled, okno?.v === 'den' ? null : { v: 'den', i: 0 })} aria-label={`${st(p.rx)} RX`}><Ikona k="rx" c="#35d07f" /><b>{st(p.rx)}</b></button><button type="button" className="v-chip" onClick={() => nastavi(pogled, okno?.v === 'trg' ? null : { v: 'trg', i: 0 })} aria-label={`${st(p.gems)} ${L('diamantov', 'diamonds')}`}><Ikona k="dia" c="#7fd8ff" /><b>{st(p.gems)}</b></button></div>}
         </div>
         {p.skupniRacun ? <div data-rx-slot data-compact className="v-racun" /> : <button type="button" className="v-racun" onClick={() => akcije.odpri('racun')} aria-label={L('Račun in prijava', 'Account and sign-in')}>{p.prijavljen ? <N k="rob" s={24} /> : 'G'}</button>}
@@ -287,7 +295,7 @@ export const VasUI: React.FC<Props> = (p) => {
         <nav className="v-zav" aria-label={L('Glavni meni', 'Main menu')}>
           {zavih('vas', !meniOkna && !brezZav && pogled === 'vas', 'vas', L('Vas', 'Village'), pogled !== 'vas' && (G.lahkoK(t) || t.post.some((n, i) => n && G.nakup(t, i, 1).ok)), () => koren('vas', null))}
           {zavih('pisarne', !meniOkna && !brezZav && pogled === 'pisarne', 'pis', L('Pisarne', 'Offices'), pogled !== 'pisarne' && G.ROB.some((_, i) => lahkoPis(i)), () => koren('pisarne', null))}
-          <button type="button" className={`v-pober${poln ? ' poln' : ''}${orah ? ' orah' : ''}${t.odp ? '' : ' zakl'}`} disabled={!t.odp || sf < 1} onClick={akcije.poberi} aria-label={t.odp ? `${L('Poberi', 'Collect')} ${st(sf)} mRX` : L('Sef se odpre s Kovnico', 'The vault opens with the Mint')} style={{ '--d': `${(sefD * 100).toFixed(1)}%` } as React.CSSProperties}><span><Orah zlat={poln} /></span><b>{t.odp ? <>{L('Poberi', 'Collect')} {G.st(sf, lang, true)}</> : L('Zaprto', 'Closed')}</b></button>
+          <button type="button" className={`v-pober${poln ? ' poln' : ''}${orah ? ' orah' : ''}${t.odp ? '' : ' zakl'}`} disabled={!t.odp || sf < 1} onClick={akcije.poberi} aria-label={t.odp ? `${L('Poberi', 'Collect')} ${st(sf)} mRX` : L('Sef se odpre s Kovnico', 'The vault opens with the Mint')} style={{ '--d': `${(sefD * 100).toFixed(1)}%` } as React.CSSProperties}><span><Orah zlat={poln} /></span><b>{t.odp ? <>{L('Poberi', 'Collect')} {kr(sf)}</> : L('Zaprto', 'Closed')}</b></button>
           {zavih('nag', okno?.v === 'nag', 'dar', L('Nagrade', 'Rewards'), nagSt, () => koren(pogled, okno?.v === 'nag' ? null : { v: 'nag', i: 0 }), !imaDen)}
           {zavih('vec', !!meniOkna, 'men', L('Meni', 'Menu'), meniNovo, () => koren(pogled, okno?.v === 'vec' ? null : { v: 'vec', i: 0 }))}
         </nav>
@@ -306,7 +314,7 @@ function Nastavitve({ p, L }: { p: Props; L: (a: string, b: string) => string })
   const zvok = soundEngine.isMuted() ? 'brez' : soundEngine.getSfxVolume() < 0.45 ? 'tiho' : 'vsi';
   return <>
     {vr(L('Jezik', 'Language'), [['sl', 'Slovenščina'], ['en', 'English']], p.lang, (k) => { if (k !== p.lang) p.akcije.jezik(); })}
-    {vr(L('Videz', 'Look'), [['t', L('Topla temna', 'Warm dark')], ['s', L('Svetla', 'Light')]], tema === 'cista-temna' ? 't' : 's', (k) => setUiTheme(k === 't' ? 'cista-temna' : 'cista'))}
+    {vr(L('Videz', 'Look'), [['t', L('Temna', 'Dark')], ['s', L('Svetla', 'Light')]], tema === 'cista-temna' ? 't' : 's', (k) => setUiTheme(k === 't' ? 'cista-temna' : 'cista'))}
     {vr(L('Glasba', 'Music'), [['lounge', L('Topla', 'Warm')], ['zen', L('Mirna', 'Calm')], ['groove', L('Živahna', 'Lively')], ['brez', L('Brez', 'Off')]], soundEngine.isMusicEnabled() && !soundEngine.isMuted() ? soundEngine.getMood() : 'brez', (k) => { if (k === 'brez') { soundEngine.setMusicEnabled(false); return; } if (soundEngine.isMuted()) soundEngine.setMuted(false); soundEngine.setMood(k as 'lounge'); soundEngine.setMusicEnabled(true); })}
     {vr(L('Zvoki', 'Sounds'), [['vsi', L('Vsi', 'All')], ['tiho', L('Tiho', 'Quiet')], ['brez', L('Brez', 'Off')]], zvok, (k) => { soundEngine.setMuted(k === 'brez'); if (k !== 'brez') { soundEngine.setSfxVolume(k === 'vsi' ? 0.8 : 0.35); soundEngine.playCoin(); } })}
     {vr(L('Svetloba v vasi', 'Village light'), [['day', L('Dan', 'Day')], ['sunset', L('Zahod', 'Sunset')], ['night', L('Noč', 'Night')], ['auto', L('Po uri', 'By clock')]], nac, (k) => { setNac(k as Nac); poslji({ atmos: k as Nac }); })}

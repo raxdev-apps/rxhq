@@ -244,7 +244,9 @@ function getInitialLang(): Lang {
   } catch {
     // ignore storage errors
   }
-  return 'sl';
+  // prvi obisk: jezik naprave; slovenščina tudi za sosednje jezike, vsi drugi dobijo angleščino
+  const j = typeof navigator !== 'undefined' ? navigator.languages?.length ? navigator.languages : [navigator.language] : [];
+  return !j[0] || j.some((x) => /^(sl|hr|sr|bs|me|sh)\b/i.test(x)) ? 'sl' : 'en';
 }
 
 function createInitialSimApprovals(lang: Lang): ApprovalItem[] {

@@ -1,0 +1,59 @@
+/* Videz raxdevlab v igri: okna so iz usnja z zelenimi šivi, gumbi iz karbona. Naloži se za vas.css in spremeni samo površine, ne razporeda. */
+html .vas-ui{
+--usn-s:url('../assets/usnje/usnje.webp');--nit:url('../assets/usnje/nit.webp');--usn:linear-gradient(rgba(0,0,0,.22),rgba(0,0,0,.42)),var(--usn-s) 0 0/720px 144px;
+--rob:inset 0 0 0 1.5px rgba(74,212,134,.62),inset 0 0 0 4px rgba(0,0,0,.5),0 8px 20px -6px rgba(0,0,0,.65);--okr:0 0 0 2px #2f9a5e,0 0 0 6px #15402a,0 18px 40px rgba(0,0,0,.6);
+--plo:linear-gradient(118deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 27%,transparent 27.6%),linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.55)),url('../assets/usnje/k-tk.webp') center/78px auto #141816;--plr:inset 0 0 0 1.5px rgba(74,212,134,.38),inset 0 0 0 3px rgba(0,0,0,.45);
+--izbo:linear-gradient(rgba(74,212,134,.34),rgba(74,212,134,.16));--izbr:inset 0 0 0 1.5px #4ad486;--izbs:#d3f5df;--zleb:rgba(0,0,0,.5);--nas:#edf6ef}
+html:not([data-rxui='cista']):not([data-rxui='jutro']) .vas-ui{--bg:#101312;--b1:rgba(255,255,255,.055);--b2:rgba(255,255,255,.10);--ink:#edf6ef;--sub:#b3c2b9;--crta:rgba(255,255,255,.14);--tir:rgba(0,0,0,.62);--izb:#1d7a46;--izbt:#fff;--off:#232826;--offt:#9dada4}
+html:is([data-rxui='cista'],[data-rxui='jutro']) .vas-ui{
+--usn-s:url('../assets/usnje/usnje-svetlo.webp');--nit:url('../assets/usnje/nit-svetla.webp');--usn:linear-gradient(rgba(255,253,248,.55),rgba(255,250,240,.35)),var(--usn-s) 0 0/720px 144px;
+--rob:inset 0 0 0 1.5px #2b7f52,inset 0 0 0 4px rgba(255,255,255,.6),0 6px 14px -6px rgba(40,28,14,.5);--okr:0 0 0 2px #1f7a4a,0 0 0 6px #d9ccb6,0 16px 34px rgba(40,28,14,.4);
+--plo:linear-gradient(rgba(255,255,255,.72),rgba(255,250,240,.5));--plr:inset 0 0 0 1.5px rgba(31,122,74,.34),0 1px 0 rgba(255,255,255,.7);
+--izbo:linear-gradient(#1f7a4a,#176039);--izbr:inset 0 0 0 1.5px #0e4a2a;--izbs:#dff5e7;--zleb:rgba(90,66,36,.16);--nas:#241c15}
+
+/* vrstica zgoraj, cilj, spodnji gumbi */
+html .vas-ui :is(.v-chip.velik,.v-par,.v-mats,.v-cilj,.v-zav,.v-ob span){background:var(--usn);box-shadow:var(--rob)}
+html .vas-ui .v-par .v-chip{background:none;box-shadow:none}
+html .vas-ui .v-nap button{box-shadow:0 0 0 2px var(--c),0 0 0 4px rgba(0,0,0,.45),0 5px 10px rgba(0,0,0,.45)}
+html .vas-ui .v-zav button[aria-pressed=true]{background:none;color:#fff;border:20px solid transparent;border-width:0 20px;border-image:url('../assets/usnje/k-mali.webp') 1 58 fill/0 26px stretch;padding:0;text-shadow:0 1px 2px rgba(0,25,10,.8)}
+html .vas-ui .v-zav button[aria-pressed=true]>:not(i){margin-inline:-20px}
+html .v-pober>span{background:radial-gradient(circle,var(--bg) 33px,transparent 33.5px),conic-gradient(#ffc93c var(--d),var(--pr,#26302b) 0)}
+
+/* okno */
+html .vas-ui .v-okno{background:var(--usn);box-shadow:var(--okr)}
+html .vas-ui .v-deska{background:var(--nit) 0 100%/720px 11px repeat-x,linear-gradient(rgba(255,255,255,.05),rgba(0,0,0,.12)),var(--usn-s) 0 0/720px 144px;color:var(--nas)}
+html .vas-ui .v-deska p{color:var(--sub)}html .vas-ui .v-zapri{color:var(--nas)}
+html .vas-ui :is(.v-deska>i,.v-nazaj){border-radius:50%;background:url('../assets/usnje/znak.webp') center/100%;box-shadow:0 4px 8px rgba(0,0,0,.45);width:50px;height:50px;top:7px;color:#edf6ef}
+html .vas-ui .v-nazaj{padding:0;min-height:50px}html .vas-ui .v-deska>i :is(.v-ik,.n-ik){width:22px;height:22px}
+html .vas-ui .v-deska>strong{background:#0a0e0c;box-shadow:inset 0 0 0 1.5px #4ad486}
+
+/* karbonski gumbi; barva pove, kaj plačaš */
+html .vas-ui .v-gl.v-gl{--kar:url('../assets/usnje/k-zelen.webp');--sen:rgba(0,25,10,.8);border:0 solid transparent;border-width:0 28px;border-image:var(--kar) 1 56 fill/0 28px stretch;background:none;box-shadow:none;border-radius:0;color:#fff;padding:5px 0;text-shadow:0 1px 2px var(--sen);filter:drop-shadow(0 6px 8px rgba(0,0,0,.42));overflow:visible}
+html .vas-ui .v-gl:active:not(:disabled){box-shadow:none;transform:translateY(2px) scale(.99)}
+html .vas-ui .v-gl:is(.v-zlat,.g-m5){--kar:url('../assets/usnje/k-zlat.webp');--sen:rgba(50,28,0,.9)}html .vas-ui .v-gl.d-dia.d-dia{--kar:url('../assets/usnje/k-moder.webp');--sen:rgba(0,25,50,.85)}
+html .vas-ui .v-gl.g-m1{--kar:url('../assets/usnje/k-rdec.webp');--sen:rgba(45,0,5,.85)}html .vas-ui .v-gl.g-m2{--kar:url('../assets/usnje/k-jeklo.webp');--sen:rgba(0,14,50,.85)}html .vas-ui .v-gl.g-m3{--kar:url('../assets/usnje/k-oranz.webp');--sen:rgba(55,18,0,.9)}html .vas-ui .v-gl.g-m4{--kar:url('../assets/usnje/k-vijol.webp');--sen:rgba(25,0,55,.85)}
+html .vas-ui .v-gl:disabled{--gz:var(--gl);--kar:url('../assets/usnje/k-crn.webp');--sen:#000;border-image-slice:1 48 fill;background:none;box-shadow:none;color:#dfe8e2;filter:none}
+html .vas-ui .v-gl .g-pol{inset:5px -23px;border-radius:999px;background:linear-gradient(90deg,var(--gl),var(--gl));opacity:.34}
+html .vas-ui .v-gl.s-ceno{min-height:62px;padding:5px 0;border-radius:0}
+html .vas-ui .v-gl.s-ceno>b{margin-right:-14px;background:rgba(4,12,8,.72);color:#fff;border-radius:999px;min-height:44px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 2px 5px rgba(0,0,0,.7);text-shadow:none}
+html .vas-ui .v-gl:disabled>b{background:rgba(0,0,0,.45);color:#dfe8e2}
+html .vas-ui :is(.v-cilj.poln>strong,.n-portal){background:none;color:#fff;border:0 solid transparent;border-width:0 22px;border-image:url('../assets/usnje/k-zelen.webp') 1 56 fill/0 22px stretch;border-radius:0;padding-inline:0;text-shadow:0 1px 2px rgba(0,25,10,.8)}
+html .vas-ui .n-portal{border-width:0 28px;border-image-width:0 32px;min-height:66px}html .vas-ui .n-portal i{background:none;margin-left:-10px}html .vas-ui .n-portal small{color:#fff}
+html .vas-ui .v-cilj.korak.poln>strong{border-image-source:url('../assets/usnje/k-zlat.webp');text-shadow:0 1px 2px rgba(50,28,0,.9)}
+
+/* izbire, ploščice in vrstice */
+html .vas-ui .v-preklop{background:var(--zleb);box-shadow:inset 0 2px 5px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.09);border-radius:999px}html .vas-ui .v-preklop button{border-radius:999px}
+html .vas-ui :is(.v-preklop,.v-kol) button[aria-pressed=true]{background:var(--izbo);box-shadow:var(--izbr);color:#fff}html .vas-ui .v-kol button[aria-pressed=true] small{color:var(--izbs)}
+html .vas-ui :is(.n-pl button,.n-mala button,.d-vr,.t-iz,.v-vr,.p-zdaj,.v-kart,.v-dr,.p-dobis li,.v-igre,.l-tab ol){background:var(--plo);box-shadow:var(--plr)}
+html .vas-ui .v-dr{border-radius:999px;padding-bottom:6px}
+html .vas-ui .t-iz>i{border-radius:50%;background:url('../assets/usnje/k-krog.webp') center/112%}
+html .vas-ui .t-iz button:is(.rx,.dia,.pot){border-radius:999px;background:linear-gradient(#2a302d,#121614);color:#fff;box-shadow:inset 0 0 0 1.5px #4ad486,0 4px 8px -2px rgba(0,0,0,.8)}html .vas-ui .t-iz button.dia{box-shadow:inset 0 0 0 1.5px #6ccbff,0 4px 8px -2px rgba(0,0,0,.8)}html .vas-ui .t-iz button.pot{box-shadow:inset 0 0 0 1.5px #ffc93c,0 4px 8px -2px rgba(0,0,0,.8)}
+html:is([data-rxui='cista'],[data-rxui='jutro']) .v-pober>span{--pr:#dcc9ad}
+html:is([data-rxui='cista'],[data-rxui='jutro']) .vas-ui .v-kol button[aria-pressed=true]{background:var(--izbo);box-shadow:var(--izbr);color:#fff}html:is([data-rxui='cista'],[data-rxui='jutro']) .vas-ui .v-kol button[aria-pressed=true] small{color:var(--izbs)}
+html:is([data-rxui='cista'],[data-rxui='jutro']) .vas-ui .t-iz>i{color:var(--c)}
+/* obvestila in namigi */
+html body .v-obv>div,html body .v-situ{background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.4)),url('../assets/usnje/usnje.webp') 0 0/720px 144px;color:#edf6ef;box-shadow:0 0 0 1.5px #2f9a5e,0 0 0 4px #0d1f16,0 12px 26px rgba(0,0,0,.5)}
+/* ozek telefon: krajša enota namesto odrezanega besedila */
+.vas-ui .u-k{display:none}@media(max-width:699px){.vas-ui .u-d{display:none}.vas-ui .u-k{display:inline}}
+html .vas-ui .v-vzemi{border-radius:999px}
+html .vas-ui .v-cilj.korak.poln>strong{animation:k-sij 1.6s ease-in-out infinite}@keyframes k-sij{0%,100%{filter:drop-shadow(0 0 0 rgba(255,201,60,0))}50%{filter:brightness(1.12) drop-shadow(0 0 7px rgba(255,201,60,.75))}}@media(prefers-reduced-motion:reduce){html .vas-ui .v-cilj.korak.poln>strong{animation:none}}
