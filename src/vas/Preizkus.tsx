@@ -44,13 +44,13 @@ export const Preizkus: React.FC = () => {
   const [odprto, setOdprto] = useState(false), [h, setH] = useState(1), [u, setU] = useState<number | null>(null);
   const del = (x: number | null) => { test.ura = x; setU(x); window.dispatchEvent(new Event('rxhq-ura')); };
   useEffect(() => { if (h === 1) return; let min = 0; const id = window.setInterval(() => { vas.zadnjic -= 250 * (h - 1); min += (250 * h) / 60_000; if (min >= 1) { testMinute(Math.floor(min)); min %= 1; } }, 250); return () => window.clearInterval(id); }, [h]);
-  const [fps, setFps] = useState(0), [luc, setLuc] = useState(() => { try { return localStorage.getItem('rxhq_atmosphere_mode') || 'sunset'; } catch { return 'sunset'; } });
+  const [fps, setFps] = useState(0), [luc, setLuc] = useState(() => { try { return localStorage.getItem('rxhq_svetloba_v2') || 'auto'; } catch { return 'auto'; } });
   useEffect(() => { let n = 0, t = performance.now(), id = 0; const f = (z: number) => { n++; if (z - t >= 1000) { setFps(Math.round((n * 1000) / (z - t))); n = 0; t = z; } id = requestAnimationFrame(f); }; id = requestAnimationFrame(f); return () => cancelAnimationFrame(id); }, []);
   const svetloba = (k: string) => { setLuc(k); window.dispatchEvent(new CustomEvent('rxhq:3d', { detail: { atmos: k } })); };
   const skoci = (dni: number) => {
     const g = window as { __stop?: boolean }; g.__stop = true;
     try {
-      const l = localStorage.getItem('rxhq_atmosphere_mode'); localStorage.clear(); if (l) localStorage.setItem('rxhq_atmosphere_mode', l); if (dni < 0) localStorage.setItem('rxhq_test_prazno', '1'); localStorage.setItem('rxhq_welcome_skip_v1', dni < 0 ? '0' : '1');
+      const l = localStorage.getItem('rxhq_svetloba_v2'); localStorage.clear(); if (l) localStorage.setItem('rxhq_svetloba_v2', l); if (dni < 0) localStorage.setItem('rxhq_test_prazno', '1'); localStorage.setItem('rxhq_welcome_skip_v1', dni < 0 ? '0' : '1');
       if (dni > 0) {
         const { t, mrx } = primer(dni); localStorage.setItem(VAS_KEY, JSON.stringify(t));
         localStorage.setItem('rxhq_igra_v1', JSON.stringify({ player: { coins: mrx, economyVersion: 99, gems: dni === 100 ? 40 : 3, rxCoins: dni === 100 ? 820 : 40 }, agents: {}, simApprovals: [], localLogs: [] }));
@@ -59,7 +59,7 @@ export const Preizkus: React.FC = () => {
     location.reload();
   };
   return <div className="v-test"><button type="button" onClick={() => setOdprto(!odprto)} aria-expanded={odprto} aria-label="Preizkus">🧪 <small>{fps || '–'} sl/s</small></button>
-    {odprto && <div><b>Samo za preizkus</b><span>Svetloba (nov videz)</span><p>{[['day', 'Dan'], ['sunset', 'Večer'], ['night', 'Noč'], ['auto', 'Po uri']].map(([k, n]) => <button type="button" key={k} aria-pressed={luc === k} onClick={() => svetloba(k)}>{n}</button>)}</p><span>Hitrost časa</span><p>{[1, 10, 60, 600].map((x) => <button type="button" key={x} aria-pressed={h === x} onClick={() => setH(x)}>{x}×</button>)}</p>
+    {odprto && <div><b>Samo za preizkus</b><span>Svetloba (nov videz)</span><p>{[['day', 'Dan'], ['sunset', 'Večer'], ['night', 'Noč'], ['auto', 'Kot zunaj']].map(([k, n]) => <button type="button" key={k} aria-pressed={luc === k} onClick={() => svetloba(k)}>{n}</button>)}</p><span>Hitrost časa</span><p>{[1, 10, 60, 600].map((x) => <button type="button" key={x} aria-pressed={h === x} onClick={() => setH(x)}>{x}×</button>)}</p>
       <span>Ura v igri</span><p>{([['Prava', null], ['7 zjutraj', 7], ['9 sestanek', 9], ['13 pisarne', 13], ['19 zvečer', 19]] as [string, number | null][]).map(([n, x]) => <button type="button" key={n} aria-pressed={u === x} onClick={() => del(x)}>{n}</button>)}</p>
       <span>Napolni sef Kovnice</span><p>{([['Malo', 0.1], ['Zeleni orah', 0.5], ['Zlati orah', 1]] as [string, number][]).map(([n, x]) => <button type="button" key={n} onClick={() => { vas.sef = G.sefMax(vas) * x; setOdprto(false); }}>{n}</button>)}</p>
       <span>Napolni skladišče</span><p>{([['12 škatel', 12], ['50 škatel', 50], ['Polno', 9999]] as [string, number][]).map(([n, x]) => <button type="button" key={n} onClick={() => { if (!G.linOdprta(vas)) return; const k = Math.min(x, G.sklMax(vas)) - Math.floor(vas.lin.sk); if (k > 0) { vas.lin.sk += k; vas.lin.n += k; } setOdprto(false); }}>{n}</button>)}</p>

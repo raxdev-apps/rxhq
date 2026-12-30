@@ -30,7 +30,6 @@ import { Zlepek } from '../vas/zlepek';
 import { ura, vDelavnici } from '../vas/dan';
 import { sejnaOdprta, studioOdprt } from '../vas/pravila';
 import { zatemni } from '../vas/tema';
-import { casPoUri } from '../vas/videz';
 import { Igra3D, pozlati, VRSTNI_RED, type Izbor } from '../vas/Vas3D';
 import type { Stanje as StanjeVasi } from '../vas/pravila';
 import { getSavedEcoMode, saveEcoMode } from '../utils/ecoMode';
@@ -984,14 +983,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   // Korak 7: 3D Atmosphere Cycle (Day / Sunset / Cyber Night / Auto)
   const [atmosphereMode, setAtmosphereMode] = useState<AtmosphereMode>(() => {
     try {
-      const saved = localStorage.getItem('rxhq_atmosphere_mode');
+      const saved = localStorage.getItem('rxhq_svetloba_v2');
       if (saved === 'day' || saved === 'sunset' || saved === 'night' || saved === 'auto') {
         return saved;
       }
     } catch {
       // ignore storage errors
     }
-    return import.meta.env.VITE_RX_THEME_TEST ? 'sunset' : 'auto';
+    return 'auto';
   });
   const atmosphereModeRef = useRef<AtmosphereMode>(atmosphereMode);
   atmosphereModeRef.current = atmosphereMode;
@@ -1031,7 +1030,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const d = (e as CustomEvent).detail as { atmos?: AtmosphereMode; eco?: boolean; sestanek?: boolean };
       if (d.atmos) {
         setAtmosphereMode(d.atmos);
-        try { localStorage.setItem('rxhq_atmosphere_mode', d.atmos); } catch { /* brez shrambe */ }
+        try { localStorage.setItem('rxhq_svetloba_v2', d.atmos); } catch { /* brez shrambe */ }
       }
       if (typeof d.eco === 'boolean') { setEcoMode(d.eco); saveEcoMode(d.eco); }
       if (d.sestanek) { setShowMeetingCard(true); if (zgrajenoRef.current) focusMeetingRoomFnRef.current?.(); }
@@ -4083,7 +4082,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         resolvedAtmos === 'sunset' ? 0xc084fc : resolvedAtmos === 'night' ? 0x38bdf8 : 0x93c5fd;
 
       if (igraVasi) {
-        const cas = rawAtmos === 'auto' ? casPoUri(ura()) : rawAtmos === 'sunset' ? 'vecer' : rawAtmos === 'night' ? 'noc' : 'dan';
+        const cas = rawAtmos === 'auto' ? 'auto' : rawAtmos === 'sunset' ? 'vecer' : rawAtmos === 'night' ? 'noc' : 'dan';
         igraVasi.vz.svetloba(cas, dt, { sonce: sunLight, nebo: hemiLight, polnilo: coolFill }, igraVasi.nebo, [igraVasi.g, igraVasi.linija.g], igraVasi.miruje);
       } else {
       // Direct RGB channel lerp (zero per-frame THREE.Color allocations!)
@@ -5209,7 +5208,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
               const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
               setAtmosphereMode(next);
               try {
-                localStorage.setItem('rxhq_atmosphere_mode', next);
+                localStorage.setItem('rxhq_svetloba_v2', next);
               } catch {
                 // ignore
               }
@@ -5383,7 +5382,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
                       const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
                       setAtmosphereMode(next);
                       try {
-                        localStorage.setItem('rxhq_atmosphere_mode', next);
+                        localStorage.setItem('rxhq_svetloba_v2', next);
                       } catch {
                         // ignore
                       }
@@ -5559,7 +5558,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
                 const next = order[(order.indexOf(atmosphereMode) + 1) % order.length];
                 setAtmosphereMode(next);
                 try {
-                  localStorage.setItem('rxhq_atmosphere_mode', next);
+                  localStorage.setItem('rxhq_svetloba_v2', next);
                 } catch {
                   // ignore
                 }

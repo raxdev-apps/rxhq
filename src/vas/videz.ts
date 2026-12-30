@@ -5,18 +5,34 @@ import usnjeUrl from '../assets/svet/usnje.webp';
 import travaUrl from '../assets/svet/trava.webp';
 import kovanecUrl from '../assets/svet/kovanec.webp';
 import { ROB, type Modul } from './modeli';
-export type Cas = 'dan' | 'vecer' | 'noc';
+import { sonce, uraTocna } from './dan';
+export type Cas = 'jutro' | 'dan' | 'vecer' | 'noc';
+/** 'auto' = kot zunaj: svetloba sledi pravi uri in letnemu času. */
+export type Nacin = Cas | 'auto';
 export type Luci = { sonce: THREE.DirectionalLight; nebo: THREE.HemisphereLight; polnilo: THREE.DirectionalLight };
 /** Območje svetlobne karte v svetu: levi rob x, zadnji rob z in stranica. */
 const X0 = -62, Z0 = -86, ST = 124;
 const C = (h: string) => new THREE.Color(h), V = (a: number, b: number, c: number) => new THREE.Vector3(a, b, c);
 type Set_ = { fog: THREE.Color; fogB: number; fogD: number; env: number; hs: THREE.Color; hg: THREE.Color; hi: number; sc: THREE.Color; si: number; pc: THREE.Color; pi: number; lc: THREE.Color; li: number; lp: THREE.Vector3; e: number; n: number; nb: THREE.Vector3[]; ex: number };
 const NABOR: Record<Cas, Set_> = {
+  jutro: { fog: C('#a8a08e'), fogB: 85, fogD: 320, env: .48, hs: C('#cfe0dc'), hg: C('#2a4034'), hi: 1.15, sc: C('#ffcfa0'), si: .65, pc: C('#93b8ff'), pi: .4, lc: C('#ffbf86'), li: 2.3, lp: V(62, 27, -24), e: .55, n: 0, nb: [V(.98, .7, .46), V(.8, .62, .55), V(.3, .5, .56), V(.07, .22, .32)], ex: 1.13 },
   dan: { fog: C('#9cc9bd'), fogB: 110, fogD: 360, env: .6, hs: C('#e9f6ee'), hg: C('#31513f'), hi: 1.3, sc: C('#fff0d6'), si: .95, pc: C('#93c5fd'), pi: .4, lc: C('#ffe2b0'), li: 2.4, lp: V(46, 46, -20), e: 0, n: 0, nb: [V(.86, .93, .84), V(.62, .82, .79), V(.33, .66, .68), V(.1, .4, .48)], ex: 1.12 },
-  vecer: { fog: C('#5b5a4c'), fogB: 95, fogD: 330, env: .42, hs: C('#86c7bd'), hg: C('#22362c'), hi: 1.18, sc: C('#ffb27a'), si: .55, pc: C('#5b9dff'), pi: .5, lc: C('#ff9d55'), li: 2.5, lp: V(62, 32, -26), e: 1, n: 0, nb: [V(.98, .55, .25), V(.6, .42, .34), V(.08, .27, .28), V(.015, .07, .09)], ex: 1.14 },
-  noc: { fog: C('#16262c'), fogB: 90, fogD: 320, env: .3, hs: C('#6f9fc4'), hg: C('#16241f'), hi: .95, sc: C('#8fb4ff'), si: .4, pc: C('#5b9dff'), pi: .45, lc: C('#9dbcff'), li: 1.15, lp: V(-40, 48, -14), e: 1, n: 1, nb: [V(.05, .11, .15), V(.03, .085, .13), V(.014, .045, .085), V(.004, .012, .03)], ex: 1.2 },
+  vecer: { fog: C('#5b5a4c'), fogB: 95, fogD: 330, env: .42, hs: C('#86c7bd'), hg: C('#22362c'), hi: 1.18, sc: C('#ffb27a'), si: .55, pc: C('#5b9dff'), pi: .5, lc: C('#ff9d55'), li: 2.5, lp: V(-62, 32, -26), e: 1, n: 0, nb: [V(.98, .55, .25), V(.6, .42, .34), V(.08, .27, .28), V(.015, .07, .09)], ex: 1.14 },
+  noc: { fog: C('#16262c'), fogB: 90, fogD: 320, env: .3, hs: C('#6f9fc4'), hg: C('#16241f'), hi: .95, sc: C('#8fb4ff'), si: .4, pc: C('#5b9dff'), pi: .45, lc: C('#9dbcff'), li: 1.15, lp: V(40, 48, -14), e: 1, n: 1, nb: [V(.05, .11, .15), V(.03, .085, .13), V(.014, .045, .085), V(.004, .012, .03)], ex: 1.2 },
 };
-export const casPoUri = (h: number): Cas => (h >= 7 && h < 17 ? 'dan' : h >= 17 && h < 23 ? 'vecer' : 'noc');
+const VEK = ['lp'] as const, STEV = ['fogB', 'fogD', 'env', 'hi', 'si', 'pi', 'li', 'e', 'n', 'ex'] as const, BAR = ['fog', 'hs', 'hg', 'sc', 'pc', 'lc'] as const;
+const kopija = (s: Set_): Set_ => ({ ...s, fog: s.fog.clone(), hs: s.hs.clone(), hg: s.hg.clone(), sc: s.sc.clone(), pc: s.pc.clone(), lc: s.lc.clone(), lp: s.lp.clone(), nb: s.nb.map((v) => v.clone()) });
+const proti = (a: Set_, s: Set_, k: number) => { for (const q of STEV) a[q] += (s[q] - a[q]) * k; for (const q of BAR) a[q].lerp(s[q], k); for (const q of VEK) a[q].lerp(s[q], k); a.nb.forEach((v, i) => v.lerp(s.nb[i], k)); return a; };
+/** Svetloba ob uri h: noč, jutro, dan, večer in vmes mehki prehodi; sonce gre od vzhoda (desno) proti zahodu (levo). */
+export function poUri(h: number, d = new Date()): Set_ {
+  const { vzhod: v, zahod: z } = sonce(d), K: [number, Cas][] = [[-1, 'noc'], [v - 1.2, 'noc'], [v, 'jutro'], [v + .8, 'jutro'], [v + 2, 'dan'], [z - 1.9, 'dan'], [z - .3, 'vecer'], [z + 2.2, 'vecer'], [z + 4.2, 'noc'], [40, 'noc']];
+  if (h < v - 1.2 && h + 24 < z + 4.2) h += 24;
+  let i = 0; while (i < K.length - 2 && h >= K[i + 1][0]) i++;
+  const f = Math.min(1, Math.max(0, (h - K[i][0]) / (K[i + 1][0] - K[i][0]))), a = kopija(NABOR[K[i][1]]), b = kopija(NABOR[K[i + 1][1]]);
+  const lok = (t: number) => { const u = Math.PI * Math.min(1, Math.max(0, (t - v) / (z - v))); return V(62 * Math.cos(u), 27 + 27 * Math.sin(u), -24); };
+  if (K[i][1] === 'dan') a.lp.copy(lok(K[i][0])); if (K[i + 1][1] === 'dan') b.lp.copy(lok(K[i + 1][0]));
+  proti(a, b, f * f * (3 - 2 * f)); if (K[i][1] === 'dan' && K[i + 1][1] === 'dan') a.lp.copy(lok(h)); return a;
+}
 const tekstura = (u: string) => { const t = new THREE.TextureLoader().load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 interface Osv { d?: number; h?: number; w?: number; wh?: number }
 export class Videz {
@@ -26,7 +42,7 @@ export class Videz {
   private rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: false }); private kS = new THREE.Scene(); private kK = new THREE.OrthographicCamera(-ST / 2, ST / 2, ST / 2, -ST / 2, 1, 200);
   private kA: THREE.InstancedBufferAttribute[] = []; private kG!: THREE.InstancedBufferGeometry; private hG!: THREE.InstancedBufferGeometry; private hA!: THREE.InstancedBufferAttribute;
   private nebo!: THREE.Mesh; private nU = { a: { value: V(0, 0, 0) }, b: { value: V(0, 0, 0) }, c: { value: V(0, 0, 0) }, d: { value: V(0, 0, 0) }, z: { value: 0 } };
-  private zdaj: Set_ | null = null; private cas: Cas | null = null; private zarnice: THREE.Mesh[] = []; private dodano: THREE.Object3D[] = [];
+  private zdaj: Set_ | null = null; private kljuc = ''; private cilj: Set_ | null = null; private sLp = V(0, 0, 0); private zarnice: THREE.Mesh[] = []; private dodano: THREE.Object3D[] = [];
   /** Svetlobna karta je zastarela (nekaj se je zgradilo, zraslo ali prebudilo). */
   umazano = true;
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private M: Record<string, THREE.Material>, private luc: () => THREE.DirectionalLight) { this.u.uL.value = this.rt.texture; this.karta0(); }
@@ -117,12 +133,11 @@ void main(){vec3 n=normalize(v);float y=n.y;vec3 k=mix(a,b,smoothstep(-.03,.09,y
   /** Velik kovanec RX na pročelju palače. */
   kovanec() { const g = new THREE.Group(), r = 2.6, d = new THREE.Mesh(new THREE.CylinderGeometry(r * .965, r * .965, .42, 48), new THREE.MeshStandardMaterial({ color: '#e0a63c', metalness: .85, roughness: .28, emissive: '#7a4a08', emissiveIntensity: .5 })); d.rotation.x = Math.PI / 2; g.add(d); const m = new THREE.MeshStandardMaterial({ map: this.kov, emissiveMap: this.kov, emissive: '#ffffff', emissiveIntensity: .42, alphaTest: .4, roughness: .4 }); for (const s of [0, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r), m); p.position.z = s ? -.22 : .22; p.rotation.y = s ? Math.PI : 0; g.add(p); } return g; }
   /** Vsako sličico: mehak prehod med dnevom, večerom in nočjo. */
-  svetloba(cas: Cas, dt: number, L: Luci, kraj: THREE.Color, koreni: THREE.Object3D[], miruje: boolean) {
-    const s = NABOR[cas], z = this.zdaj, k = z ? 1 - Math.exp(-2.6 * dt) : 1, luc = this.luc();
-    const a = (this.zdaj ??= { ...s, fog: s.fog.clone(), hs: s.hs.clone(), hg: s.hg.clone(), sc: s.sc.clone(), pc: s.pc.clone(), lc: s.lc.clone(), lp: s.lp.clone(), nb: s.nb.map((v) => v.clone()) });
-    if (this.cas !== cas) { this.cas = cas; luc.position.copy(s.lp); luc.shadow.needsUpdate = true; }
-    for (const q of ['fogB', 'fogD', 'env', 'hi', 'si', 'pi', 'li', 'e', 'n', 'ex'] as const) a[q] += (s[q] - a[q]) * k;
-    for (const q of ['fog', 'hs', 'hg', 'sc', 'pc', 'lc'] as const) a[q].lerp(s[q], k); a.nb.forEach((v, i) => v.lerp(s.nb[i], k));
+  svetloba(nacin: Nacin, dt: number, L: Luci, kraj: THREE.Color, koreni: THREE.Object3D[], miruje: boolean) {
+    const h = uraTocna(), kl = nacin === 'auto' ? 'a' + h.toFixed(2) : nacin; if (kl !== this.kljuc) { this.kljuc = kl; this.cilj = nacin === 'auto' ? poUri(h) : NABOR[nacin]; }
+    const s = this.cilj!, luc = this.luc(), a = (this.zdaj ??= kopija(s)); proti(a, s, 1 - Math.exp(-2.6 * dt));
+    // sonce premaknemo in senco narišemo na novo samo, ko se res opazi; ob preklopu naravnost na novo mesto
+    if (this.sLp.distanceTo(s.lp) > .5) { this.sLp.copy(s.lp); luc.position.copy(s.lp); luc.shadow.needsUpdate = true; }
     const sc = this.scene, f = sc.fog as THREE.Fog; f.color.copy(a.fog); f.near = a.fogB; f.far = a.fogD; (sc.background as THREE.Color).copy(a.fog); sc.environmentIntensity = a.env;
     L.nebo.color.copy(a.hs); L.nebo.groundColor.copy(a.hg); L.nebo.intensity = a.hi; L.sonce.color.copy(a.sc); L.sonce.intensity = a.si; L.polnilo.color.copy(a.pc); L.polnilo.intensity = a.pi; luc.color.copy(a.lc); luc.intensity = a.li; this.renderer.toneMappingExposure = a.ex;
     const t = 1 - a.e, dn = (v: THREE.Vector3, i: number) => v.copy(a.nb[i]).multiply(this.tmp.set(1 + (kraj.r / .397 - 1) * t * .7, 1 + (kraj.g / .624 - 1) * t * .7, 1 + (kraj.b / .552 - 1) * t * .7)); dn(this.nU.a.value, 0); dn(this.nU.b.value, 1); dn(this.nU.c.value, 2); dn(this.nU.d.value, 3); this.nU.z.value = a.n * .8 + a.e * .12;

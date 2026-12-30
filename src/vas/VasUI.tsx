@@ -309,7 +309,7 @@ export const VasUI: React.FC<Props> = (p) => {
 type Nac = 'day' | 'sunset' | 'night' | 'auto';
 function Nastavitve({ p, L }: { p: Props; L: (a: string, b: string) => string }) {
   const beri = (k: string, z: string) => { try { return localStorage.getItem(k) ?? z; } catch { return z; } };
-  const [nac, setNac] = useState<Nac>(() => beri('rxhq_atmosphere_mode', import.meta.env.VITE_RX_THEME_TEST ? 'sunset' : 'auto') as Nac), [eco, setEco] = useState(() => beri('rxhq_eco_3d_v2', '0') === '1'), tema = useUiTheme(), [, r] = useState(0);
+  const [nac, setNac] = useState<Nac>(() => beri('rxhq_svetloba_v2', 'auto') as Nac), [eco, setEco] = useState(() => beri('rxhq_eco_3d_v2', '0') === '1'), tema = useUiTheme(), [, r] = useState(0);
   useEffect(() => soundEngine.subscribe(() => r((n) => n + 1)), []);
   const poslji = (d: { atmos?: Nac; eco?: boolean }) => window.dispatchEvent(new CustomEvent('rxhq:3d', { detail: d }));
   const vr = (ime: string, l: [string, string][], k: string, f: (k: string) => void) => <div className="v-nast"><span>{ime}</span><Zav ime={ime} l={l} k={k} f={f} /></div>;
@@ -319,7 +319,7 @@ function Nastavitve({ p, L }: { p: Props; L: (a: string, b: string) => string })
     {vr(L('Videz', 'Look'), [['t', L('Temna', 'Dark')], ['s', L('Svetla', 'Light')]], tema === 'cista-temna' ? 't' : 's', (k) => setUiTheme(k === 't' ? 'cista-temna' : 'cista'))}
     {vr(L('Glasba', 'Music'), [['lounge', L('Topla', 'Warm')], ['zen', L('Mirna', 'Calm')], ['groove', L('Živahna', 'Lively')], ['brez', L('Brez', 'Off')]], soundEngine.isMusicEnabled() && !soundEngine.isMuted() ? soundEngine.getMood() : 'brez', (k) => { if (k === 'brez') { soundEngine.setMusicEnabled(false); return; } if (soundEngine.isMuted()) soundEngine.setMuted(false); soundEngine.setMood(k as 'lounge'); soundEngine.setMusicEnabled(true); })}
     {vr(L('Zvoki', 'Sounds'), [['vsi', L('Vsi', 'All')], ['tiho', L('Tiho', 'Quiet')], ['brez', L('Brez', 'Off')]], zvok, (k) => { soundEngine.setMuted(k === 'brez'); if (k !== 'brez') { soundEngine.setSfxVolume(k === 'vsi' ? 0.8 : 0.35); soundEngine.playCoin(); } })}
-    {vr(L('Svetloba v vasi', 'Village light'), [['day', L('Dan', 'Day')], ['sunset', L('Večer', 'Evening')], ['night', L('Noč', 'Night')], ['auto', L('Po uri', 'By clock')]], nac, (k) => { setNac(k as Nac); poslji({ atmos: k as Nac }); })}
+    {vr(L('Svetloba v vasi', 'Village light'), [['auto', L('Kot zunaj', 'Real time')], ['day', L('Dan', 'Day')], ['sunset', L('Večer', 'Evening')], ['night', L('Noč', 'Night')]], nac, (k) => { setNac(k as Nac); poslji({ atmos: k as Nac }); })}
     {vr(L('Slika', 'Graphics'), [['o', L('Ostra', 'Sharp')], ['v', L('Varčna z baterijo', 'Battery saver')]], eco ? 'v' : 'o', (k) => { setEco(k === 'v'); poslji({ eco: k === 'v' }); })}
     <button type="button" className="v-dr" onClick={() => p.akcije.odpri('uvod')}>{L('Predstavitvena stran', 'Welcome page')}</button></>;
 }
