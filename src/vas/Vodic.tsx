@@ -12,7 +12,7 @@ import * as G from './pravila';
 import { N } from './okna';
 
 const KLJUC = 'rxhq_vodic_v1';
-const videl = () => { try { return localStorage.getItem(KLJUC) === '1'; } catch { return true; } };
+export const videl = () => { try { return localStorage.getItem(KLJUC) === '1'; } catch { return true; } };
 export const ponoviVodic = () => window.dispatchEvent(new Event('rxhq:vodic'));
 
 export const Vodic: React.FC<{ lang: Lang; t: G.Stanje; prosto: boolean; naZacetek: () => void }> = ({ lang, t, prosto, naZacetek }) => {
@@ -28,13 +28,13 @@ export const Vodic: React.FC<{ lang: Lang; t: G.Stanje; prosto: boolean; naZacet
     [<img key="a" src={vasSl} alt="" style={{ objectPosition: '50% 74%' }} />, L('Živjo, jaz sem Mojster!', 'Hi, I’m Craftsman!'), L('Skupaj bova zgradila mesto robotkov, ki dela tudi, ko igro zapreš.', 'Together we’ll build a robot city that works even when the game is closed.')],
     [<img key="b" src={delSl} alt="" />, L('Delavnice delajo material', 'Workshops make material'), L('Začneva z lesom. Z materialom kupuješ, nadgrajuješ in zbudiš še pet robotkov.', 'We start with wood. Use material to buy, upgrade and wake five more robots.')],
     [<React.Fragment key="c"><img src={kovSl} alt="" style={{ objectPosition: '50% 60%' }} /><img className="vd-orah" src={orahSl} alt="" /></React.Fragment>, L('Kovnica kuje mRX', 'The Mint makes mRX'), L('Zaslužek se nabira v sefu. Dotakni se oreha spodaj na sredini in ga pobereš.', 'Earnings gather in the vault. Tap the walnut at the bottom to collect them.')],
-    [<div key="d" className="vd-tec"><span><Ikona k="mrx" c="#f4f8f6" />1.000 mRX</span><i><N k="des" s={18} w={3.2} /></i><span><Ikona k="rx" c="#35d07f" />1 RX</span><span><Ikona k="rx" c="#35d07f" />100 RX</span><i><N k="des" s={18} w={3.2} /></i><span><Ikona k="dia" c="#7fd8ff" />1</span></div>, L('RX velja v vseh igrah', 'RX works in every game'), L('RX in diamanti so skupni za vse igre RAXDEV. Prijavi se z Googlom, da ostanejo shranjeni.', 'RX and diamonds are shared across all RAXDEV games. Sign in with Google to keep them safe.')],
+    [<div key="d" className="vd-tec"><div><span><Ikona k="mrx" />1.000 mRX</span><i><N k="des" s={20} w={3.2} /></i><span><Ikona k="rx" />1 RX</span></div><div><span><Ikona k="rx" />100 RX</span><i><N k="des" s={20} w={3.2} /></i><span><Ikona k="dia" />1 {L('diamant', 'diamond')}</span></div></div>, L('RX velja v vseh igrah', 'RX works in every game'), L('RX in diamanti so skupni za vse igre RAXDEV. Prijavi se z Googlom, da ostanejo shranjeni.', 'RX and diamonds are shared across all RAXDEV games. Sign in with Google to keep them safe.')],
   ];
   const zadnja = n === S.length - 1, premik = (k: number) => { soundEngine.playTap(); setN(Math.max(0, Math.min(S.length - 1, k))); };
   return (
     <div className="vas-ui v-ozadje vd" data-rx-keep>
       <section role="dialog" aria-modal="true" aria-label={L('Uvod v igro', 'Game introduction')} onPointerDown={(e) => { poteg.current = e.clientX; }} onPointerUp={(e) => { const d = e.clientX - poteg.current; if (Math.abs(d) > 50) premik(n + (d < 0 ? 1 : -1)); }}>
-        <div className="vd-sl" key={n}>{S[n][0]}<img className="vd-rob" src={ROBOT_STILLS.scout} alt="" /></div>
+        <div className="vd-sl" key={n}>{S[n][0]}{!zadnja && <img className="vd-rob" src={ROBOT_STILLS.scout} alt="" />}</div>
         <div className="vd-b" aria-live="polite"><h2>{S[n][1]}</h2><p>{S[n][2]}</p></div>
         <div className="vd-p" aria-label={`${n + 1} / ${S.length}`} role="img">{S.map((_, k) => <s key={k} className={k <= n ? 'je' : ''} />)}</div>
         <div className="vd-g">{!zadnja && <button type="button" className="vd-pre" onClick={() => { soundEngine.playTap(); konec(); }}>{L('Preskoči', 'Skip')}</button>}

@@ -176,7 +176,7 @@ import {
   updateRemoteApprovalStatus,
 } from './services/supabase';
 import { OKRASI } from './vas/okraski';
-import { Vodic } from './vas/Vodic';
+import { Vodic, videl } from './vas/Vodic';
 import * as G from './vas/pravila';
 import { vDelavnici } from './vas/dan';
 import { pot } from './vas/pot';
@@ -882,13 +882,13 @@ export default function App() {
 
   // --- RXHQ vas ---
   const [igraVasi, setIgraVasi] = useState<Igra3D | null>(null);
-  const [pogled, setPogled] = useState<Pogled>(() => (vas.post[0] ? 'vas' : 'pisarne'));
+  const [pogled, setPogled] = useState<Pogled>(() => (vas.post[0] || !videl() ? 'vas' : 'pisarne'));
   const [okno, setOkno] = useState<Okno>(null);
   const [mestoSt, setMestoSt] = useState(() => G.krog(vas));
   const igraRef = useRef<Igra3D | null>(null);
   /** Material, narejen med odsotnostjo. */
   const medtemRef = useRef<number[]>([]);
-  const pogledRef = useRef<Pogled>(vas.post[0] ? 'vas' : 'pisarne');
+  const pogledRef = useRef<Pogled>(vas.post[0] || !videl() ? 'vas' : 'pisarne');
   const tovornjakRef = useRef<(() => void) | null>(null);
   const nastaviPogled = useCallback((p: Pogled, o: Okno) => {
     const bil = pogledRef.current;
@@ -4055,7 +4055,7 @@ export default function App() {
         />
       )}
 
-      <Vodic lang={lang} t={vas} prosto={mirno && !showWelcomePage && !showRobotStudio && !cinemaMode && !showPocketOs && !showGooglePortal && !oglas && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)} naZacetek={() => nastaviPogled('pisarne', null)} />
+      <Vodic lang={lang} t={vas} prosto={mirno && !showWelcomePage && !showRobotStudio && !cinemaMode && !showPocketOs && !showGooglePortal && !oglas && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)} naZacetek={() => { nastaviPogled('pisarne', null); window.setTimeout(() => { if (pogledRef.current === 'pisarne') igraRef.current?.poglej('pisarne', { v: 'pis', i: 0 }); }, 60); }} />
 
       {/* Korak 7: Welcome Back Offline Earnings Vault Modal */}
       {mirno && !cinemaMode && welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10 && (
