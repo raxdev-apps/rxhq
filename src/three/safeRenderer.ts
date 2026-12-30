@@ -30,7 +30,7 @@ export function startRenderer(params: THREE.WebGLRendererParameters): StartedRen
       });
       canvas.addEventListener('webglcontextrestored', () => window.clearTimeout(timer));
       reportGlRunning();
-      return { renderer, isSoftwareGl: software };
+      return { renderer, isSoftwareGl: import.meta.env.VITE_RX_THEME_TEST ? false : software };
     } catch (err) {
       error = `renderer: ${String(err)}`;
     }

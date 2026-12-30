@@ -7,7 +7,7 @@ import {Modul,napis,type K} from './modeli';
 import {ROB,izdaja,linOdprta,sklMax,TOVOR as NA_VOZNJO,type Stanje} from './pravila';
 import {IZDELKI,izdelek as plan,imeIzdelka} from './izdelki';
 import {delDneva} from './dan';
-import {zatemni} from './tema';
+import {zatemni} from './tema';import {zapisi} from './videz';
 import type {Lang} from '../types/bothq';
 import skatleUrl from '../assets/linija/skatle.webp';
 import nacrtiUrl from '../assets/linija/nacrti.webp';
@@ -49,7 +49,7 @@ export class Linija3D{
   const kg=new THREE.CapsuleGeometry(.17,.3,3,12);kg.rotateX(Math.PI/2);this.kaps=im(kg,new THREE.MeshBasicMaterial({toneMapped:false}),80);this.kaps.setColorAt(0,this.col);
   const cg=new THREE.CylinderGeometry(.2,.2,.06,14);cg.rotateX(Math.PI/2);this.novci=im(cg,new THREE.MeshStandardMaterial({color:'#ffc93c',roughness:.3,metalness:.6}),60);
   this.zab=im(new RoundedBoxGeometry(.72,.62,.72,1,.07),new THREE.MeshStandardMaterial({color:'#c4c4c4',roughness:.6}),12,true);this.zab.setColorAt(0,this.col);
-  this.stekloCev=new THREE.MeshPhysicalMaterial({color:'#bfeaff',transparent:true,opacity:.24,roughness:.08,metalness:.1,depthWrite:false});
+  this.stekloCev=new THREE.MeshStandardMaterial({color:'#bfeaff',transparent:true,opacity:.24,roughness:.08,metalness:.1,depthWrite:false});
   // delovna mesta
   const barva=(i:number)=>ROB[i].c;
   MESTA.forEach(([x,,z],i)=>{const m=new Modul,c=barva(i);m.v('grafit',x,0,z,.5,.58,.1,{s:20}).v('crna',x,.1,z,.12,.16,MIZA-.2,{s:12}).v('oreh',x,MIZA-.12,z,.62,.58,.1,{s:24}).v('sij',x,MIZA-.02,z,.6,.6,.03,{s:24,c}).v('grafit',x,MIZA,z,.55,.55,.02,{s:24});
@@ -70,7 +70,7 @@ export class Linija3D{
  private zlozi(takoj=false){const l=this.st().lin,k=Math.min(KAP,Math.floor(l.sk));if(this.stanje==='naklada')return;let ima=0;while(this.polica[ima]!==undefined)ima++;if(k<ima||l.n-Math.floor(l.sk)!==this.prvaN&&ima){this.polica=[];ima=0;takoj=true}this.prvaN=l.n-Math.floor(l.sk);const skok=!takoj&&k-ima===1;for(;ima<k;ima++){this.polica[ima]=this.prvaN+ima;if(skok)this.leti.push({n:ima,t:0,a:[.25,1.1,-11.6]})}}
  private prvaN=0;
  private budnih(){const p=this.st().pis;let k=0;while(k<6&&p[k])k++;return k}
- private mreze(m:Modul,g:THREE.Group,barva:string){m.p.forEach((a,k:K)=>{const q=new THREE.InstancedMesh(mergeGeometries(a)!,this.mat[k==='stena'?'stena0':k],1);q.setMatrixAt(0,new THREE.Matrix4());if(k.startsWith('robot'))q.setColorAt(0,new THREE.Color(barva));q.frustumCulled=false;const s=!['steklo','sij','robotsij','topla'].includes(k);q.castShadow=q.receiveShadow=s;g.add(q)})}
+ private mreze(m:Modul,g:THREE.Group,barva:string){m.p.forEach((a,k:K)=>{const q=new THREE.InstancedMesh(mergeGeometries(a)!,this.mat[k==='stena'?'stena0':k],1);zapisi(q,m,k);q.setMatrixAt(0,new THREE.Matrix4());if(k.startsWith('robot'))q.setColorAt(0,new THREE.Color(barva));q.frustumCulled=false;const s=!['steklo','sij','robotsij','topla'].includes(k);q.castShadow=q.receiveShadow=s;g.add(q)})}
  /** Del linije, ki se pokaže, ko je buden robotek z zaporedno številko od. */
  private kos(m:Modul,od:number,barva:string){const g=new THREE.Group();this.mreze(m,g,barva);this.g.add(g);this.deli.push({od,g,s:-1});return g}
  private dvorisce(){const m=new Modul,q=new Modul,g='#22c55e';

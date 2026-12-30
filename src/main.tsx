@@ -47,6 +47,8 @@ try {
   // igra dela naprej brez oblaka
 }
 
+if (import.meta.env.VITE_RX_THEME_TEST) (await import('./vas/Preizkus')).pripravi();
+
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>
     <App />

@@ -30,6 +30,7 @@ import { Zlepek } from '../vas/zlepek';
 import { ura, vDelavnici } from '../vas/dan';
 import { sejnaOdprta, studioOdprt } from '../vas/pravila';
 import { zatemni } from '../vas/tema';
+import { casPoUri } from '../vas/videz';
 import { Igra3D, pozlati, VRSTNI_RED, type Izbor } from '../vas/Vas3D';
 import type { Stanje as StanjeVasi } from '../vas/pravila';
 import { getSavedEcoMode, saveEcoMode } from '../utils/ecoMode';
@@ -990,7 +991,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     } catch {
       // ignore storage errors
     }
-    return 'day';
+    return import.meta.env.VITE_RX_THEME_TEST ? 'sunset' : 'auto';
   });
   const atmosphereModeRef = useRef<AtmosphereMode>(atmosphereMode);
   atmosphereModeRef.current = atmosphereMode;
@@ -1264,6 +1265,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const coolFill = new THREE.DirectionalLight(0x93c5fd, 0.44);
     coolFill.position.set(-14, 10, -11);
     scene.add(coolFill);
+    if (vasRef.current) coolFill.visible = false; // v vasi jo nadomesti nebo: ena luč manj v vsaki točki slike
     yield;
 
     const sceneGeoms: THREE.BufferGeometry[] = [];
@@ -1344,7 +1346,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       })
     );
     const glassMat = trackM(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: 0xbae6fd,
         transparent: true,
         opacity: 0.2,
@@ -4080,6 +4082,10 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const targetFillHex =
         resolvedAtmos === 'sunset' ? 0xc084fc : resolvedAtmos === 'night' ? 0x38bdf8 : 0x93c5fd;
 
+      if (igraVasi) {
+        const cas = rawAtmos === 'auto' ? casPoUri(ura()) : rawAtmos === 'sunset' ? 'vecer' : rawAtmos === 'night' ? 'noc' : 'dan';
+        igraVasi.vz.svetloba(cas, dt, { sonce: sunLight, nebo: hemiLight, polnilo: coolFill }, igraVasi.nebo, [igraVasi.g, igraVasi.linija.g], igraVasi.miruje);
+      } else {
       // Direct RGB channel lerp (zero per-frame THREE.Color allocations!)
       const bgC = scene.background as THREE.Color;
       bgC.r += (((targetBgHex >> 16) & 255) / 255 - bgC.r) * atmosLerp;
@@ -4136,6 +4142,8 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         4,
         dt
       );
+
+      }
 
       // Gentle floating light motes drift + Phase 5 Prestige golden/diamond aura
       ambientMotes.position.y = Math.sin(elapsed * 0.5) * 0.14;
@@ -4812,7 +4820,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         }
       }
       if (igraVasi) {
-        igraVasi.slicica(dt, sunLight.intensity / 1.42);
+        igraVasi.slicica(dt);
         // senca pisarn se riše samo, ko so pisarne v kadru, in ne pri vsaki sličici
         sunLight.shadow.autoUpdate = false;
         slicicaN += 1;
@@ -4832,6 +4840,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     yield;
 
     // Ogrevanje: prevajalniki, teksture in mreže gredo na grafiko po malem, še preden igralec mesto vidi.
+    if (igraVasi) { const rob: THREE.Object3D[] = []; hqGroup.traverse((o) => { if (o.name.startsWith('rx_astro_')) rob.push(o); }); igraVasi.vz.pisarne(hqGroup, rob); }
     yield* ogrej(renderer, scene, camera, [sunLight, ...(igraVasi ? [igraVasi.svetloba] : [])], igraVasi ? [hqGroup] : []);
     if (igraVasi) vasRef.current?.pripni(igraVasi);
     lastTime = performance.now();
