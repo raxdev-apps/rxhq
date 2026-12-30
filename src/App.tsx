@@ -695,7 +695,8 @@ export default function App() {
     return () => { window.clearTimeout(id); window.removeEventListener('load', zacni); };
   }, [predgradi]);
   // Okna ob vrnitvi počakajo, da je mesto na zaslonu in se umiri.
-  const vMestu = !showWelcomePage && mestoOk;
+  // Brez 3D (naprava ga ne zmore) ni česa čakati.
+  const vMestu = !showWelcomePage && (mestoOk || !gl3d.ok);
   useEffect(() => {
     if (!vMestu) { setMirno(false); return; }
     const id = window.setTimeout(() => setMirno(true), 420);
