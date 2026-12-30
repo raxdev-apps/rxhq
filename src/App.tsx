@@ -227,6 +227,14 @@ interface PersistedState {
   localLogs: AgentLogItem[];
 }
 
+/** RX Portal je en za vse igre (raxdevlab.com, prek rx-cloud.js). Lastno okno je samo rezerva, če skupnega ni. */
+function skupniPortal(): boolean {
+  const c = (window as { RXCloud?: { open?: () => void } }).RXCloud;
+  if (!c?.open) return false;
+  c.open();
+  return true;
+}
+
 /** Največ trije potrjeni predlogi na dan. */
 function predlogDanes(): boolean {
   try {
@@ -894,6 +902,8 @@ export default function App() {
   const odprtoRef = useRef(false); odprtoRef.current = Boolean(okno) || velikoOkno;
   const nazajRef = useRef<() => boolean>(() => false);
   nazajRef.current = () => {
+    const portal = (window as { RXPortal?: { isOpen?: () => boolean; close: () => void } }).RXPortal;
+    if (portal?.isOpen?.()) { portal.close(); return true; }
     if (showGooglePortal || okno) { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); return true; }
     if (showPocketOs) setShowPocketOs(false); else if (showRobotStudio) setShowRobotStudio(false); else if (showWelcomePage && pot.drzi) setShowWelcomePage(false); else return false;
     return true;
@@ -3737,6 +3747,7 @@ export default function App() {
     oddaj: (id) => { oznaciNapredek(); oddajNarocilo(id); },
     odpri: (kam) => {
       soundEngine.playTap();
+      if ((kam === 'portal' || kam === 'racun') && skupniPortal()) return; // odpre se nad oknom igre, zato po zaprtju ostaneš, kjer si bil
       if (kam !== 'sestanek' && okno) pot.drzi = { p: pogled, o: okno };
       if (kam === 'portal') { setOkno(null); setShowPocketOs(true); }
       else if (kam === 'studio') { setOkno(null); setShowRobotStudio(true); }
@@ -4021,7 +4032,7 @@ export default function App() {
           portalOpen={showGooglePortal}
           onPortal={() => {
             soundEngine.playTap();
-            setShowGooglePortal(true);
+            if (!skupniPortal()) setShowGooglePortal(true);
           }}
           onEnter={() => {
             soundEngine.playTap();
