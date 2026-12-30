@@ -25,6 +25,7 @@ import { soundEngine } from '../services/sound';
 import { ponoviVodic } from './Vodic';
 import { setUiTheme, useUiTheme } from '../theme/uiTheme';
 import type { AgentLogItem } from '../types/bothq';
+import znakPortal from '../assets/usnje/portal.webp';
 import kov1 from '../assets/kovnice/k1.webp';
 import kov2 from '../assets/kovnice/k2.webp';
 import kov3 from '../assets/kovnice/k3.webp';
@@ -246,7 +247,7 @@ export const VasUI: React.FC<Props> = (p) => {
     const pl = (ik: string, c: string, n: string, op: string, odprt: boolean, f: () => void, pika = 0) => <button type="button" key={n} disabled={!odprt} onClick={f} className={pika ? 'pika' : ''}><span><N k={ik} s={30} w={1.8} c={odprt ? c : undefined} />{!odprt && <N k="klj" s={17} />}</span><b>{n}</b><small>{op}</small></button>;
     const mala = (ik: string, n: string, f: () => void) => <button type="button" key={n} onClick={f}><N k={ik} s={23} />{n}</button>;
     return { n: L('Meni', 'Menu'), p: L('vse ostalo na enem mestu', 'everything else in one place'), ik: <N k="men" s={27} w={2.4} c="#fbf5ec" />, t: <>
-      <Logotip className="v-lg" /><button type="button" className="n-portal" onClick={() => akcije.odpri('portal')}><i><Ikona k="rx" c="#35d07f" /></i><span><b>RX Portal</b><small>{L('vse igre, en račun, isti RX', 'every game, one account, the same RX')}</small></span><N k="des" s={20} w={2.6} /></button>
+      <Logotip className="v-lg" /><button type="button" className="n-portal" onClick={() => akcije.odpri('portal')}><i><img className="n-znak" src={znakPortal} alt="" /></i><span><b>RX Portal</b><small>{L('vse igre, en račun, isti RX', 'every game, one account, the same RX')}</small></span><N k="des" s={20} w={2.6} /></button>
       <div className="n-pl">
         {pl('vre', 'var(--i1)', L('Trgovina', 'Shop'), imaDen ? L('pospeški in videz', 'boosts and looks') : L('po prvi delavnici', 'after the first workshop'), imaDen, () => nastavi(pogled, { v: 'trg', i: 0 }))}
         {pl('rob', 'var(--i2)', L('3D studio', '3D studio'), a3 ? L('obleci robotke', 'dress the robots') : L('ko zbudiš Arhitekta', 'when the Architect wakes up'), a3, () => akcije.odpri('studio'))}

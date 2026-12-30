@@ -78,7 +78,8 @@ export const RxPortalHubButton: React.FC<{
     };
   }, []);
 
-  const isInverted = active || flashInverted;
+  // isto pravilo kot na raxdevlab.com: prijavljen ali odprt portal = zelen znak, gost = temen
+  const isInverted = active || signedIn || flashInverted;
 
   const handleClick = () => {
     setWowSeq((s) => s + 1);
@@ -112,14 +113,6 @@ export const RxPortalHubButton: React.FC<{
         />
       )}
       <RxPortalEmblem active={isInverted} className="w-full h-full" />
-      {signedIn && (
-        <span
-          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#110E0B] transition-colors ${
-            isInverted ? 'bg-[#16A34A]' : 'bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)]'
-          }`}
-          aria-hidden="true"
-        />
-      )}
     </button>
   );
 };
