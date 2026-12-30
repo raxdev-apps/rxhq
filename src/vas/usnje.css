@@ -61,3 +61,21 @@ html .vas-ui .v-cilj.korak.poln>strong{animation:k-sij 1.6s ease-in-out infinite
 html:not([data-rxui='cista']):not([data-rxui='jutro']) .vas-ui .v-gl0 :is(.v-chip.velik,.v-par,.v-mats){background:linear-gradient(rgba(255,255,255,.13),rgba(255,255,255,.03) 46%,transparent 47%),linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.42)),url('../assets/usnje/k-tk.webp') center/60px auto #141816;box-shadow:inset 0 0 0 2px #2f9a5e,inset 0 1.5px 0 1px rgba(160,245,195,.5),inset 0 0 0 4px rgba(0,0,0,.55),0 8px 18px -6px rgba(0,0,0,.65)}
 html:not([data-rxui='cista']):not([data-rxui='jutro']) .vas-ui .v-gl0 :is(b,small,em){text-shadow:0 1px 2px #000}html:not([data-rxui='cista']):not([data-rxui='jutro']) .vas-ui .v-gl0 small{color:#cfdcd4}
 html:not([data-rxui='cista']):not([data-rxui='jutro']) .vas-ui .v-mats u{background:#000;box-shadow:0 0 0 1px rgba(255,255,255,.12)}
+
+/* Denarnica: stanje zgoraj, nato tri ločena okenca (ena menjava = eno okence), spodaj nakup in poraba */
+.vas-ui .d-stanje{display:grid;grid-template-columns:1.32fr 1fr 1.12fr;gap:7px}
+.vas-ui .d-stanje button{display:grid;grid-template-columns:auto 1fr;column-gap:7px;align-items:center;text-align:left;min-height:56px;padding:7px 8px;border:0;border-radius:16px;color:inherit;cursor:pointer;background:var(--plo);box-shadow:var(--plr)}
+.vas-ui .d-stanje .znak.znak{grid-row:1/3;width:29px;height:29px}.d-stanje b{align-self:end;font:700 17px/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.d-stanje small{align-self:start;font-size:12.5px;color:var(--sub)}
+.vas-ui .d-okno{display:grid;gap:11px;padding:13px 13px 14px;border-radius:20px;background:var(--plo);box-shadow:var(--plr)}
+.d-okno header{display:flex;align-items:center;gap:12px}.d-okno header i{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;background:rgba(0,0,0,.42);box-shadow:inset 0 2px 4px #000,0 1px 0 rgba(255,255,255,.1);color:#8df0b9}.d-okno header .znak.znak{width:28px;height:28px}
+.d-okno header b{display:block;font:700 18px/1.15 Outfit,sans-serif}.d-okno header small{font-size:13px;color:var(--sub)}.d-okno .v-m{margin:0}
+.d-drs{display:grid;grid-template-columns:44px 1fr 44px auto;align-items:center;gap:8px}
+.vas-ui .d-drs button{min-width:44px;height:44px;padding:0;border:0;border-radius:14px;background:rgba(0,0,0,.4);box-shadow:inset 0 0 0 1px rgba(74,212,134,.4);color:#eafff3;font:700 22px/1 Outfit,sans-serif;cursor:pointer}.vas-ui .d-drs button:disabled{opacity:.38;cursor:default}.vas-ui .d-drs .d-vse{padding:0 13px;font-size:15.5px}.vas-ui .d-drs .d-vse[aria-pressed=true]{background:linear-gradient(rgba(74,212,134,.34),rgba(74,212,134,.16));box-shadow:inset 0 0 0 1.5px #4ad486}
+.d-drs input{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:44px;margin:0;background:none;cursor:pointer;touch-action:pan-y}
+.d-drs input::-webkit-slider-runnable-track{height:12px;border-radius:99px;background:linear-gradient(#5fe39d,#1f9c5a) 0/var(--v) 100% no-repeat,#070b09;box-shadow:inset 0 2px 4px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.12)}
+.d-drs input::-moz-range-track{height:12px;border-radius:99px;background:linear-gradient(#5fe39d,#1f9c5a) 0/var(--v) 100% no-repeat,#070b09;box-shadow:inset 0 2px 4px rgba(0,0,0,.8)}
+.d-drs input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-9px;border-radius:50%;border:3px solid #4ad486;background:radial-gradient(circle at 38% 30%,#46534c,#131a16 70%);box-shadow:0 3px 8px rgba(0,0,0,.7)}
+.d-drs input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;border:3px solid #4ad486;background:radial-gradient(circle at 38% 30%,#46534c,#131a16 70%);box-shadow:0 3px 8px rgba(0,0,0,.7)}
+.d-drs input:focus-visible{outline:3px solid #ffc93c;outline-offset:2px;border-radius:12px}
+.d-kup{display:grid;gap:9px;margin-top:6px;padding-top:16px;background:var(--nit) 0 0/720px 11px repeat-x}
+@media(max-width:380px){.d-stanje .znak.znak{width:26px;height:26px}.d-stanje b{font-size:15.5px}.d-drs{gap:6px}}

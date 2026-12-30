@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { glLevel } from '../three/gl3d';
+import { ogrej } from '../three/ogrej';
 import { startRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -88,6 +89,10 @@ export interface VipFlashContract {
 }
 
 interface RxHqOffice3DProps {
+  /** Ali igralec mesto gleda. Dokler je odprta začetna stran, se mesto le gradi v ozadju in ne riše. */
+  aktivno?: boolean;
+  /** true, ko je mesto zgrajeno in ogreto; false ob odstranitvi. */
+  onPripravljeno?: (da: boolean) => void;
   agents: Record<AgentId, AgentState>;
   agentLabels?: Record<AgentId, string>;
   lang?: Lang;
@@ -827,6 +832,8 @@ function shortestAngleLerp(current: number, target: number, factor: number): num
 }
 
 export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
+  aktivno = true,
+  onPripravljeno,
   agents,
   agentLabels,
   lang = 'sl',
@@ -935,6 +942,12 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     onCompleteVipContract,
   };
 
+  const aktivnoRef = useRef(aktivno);
+  aktivnoRef.current = aktivno;
+  const onPripravljenoRef = useRef(onPripravljeno);
+  onPripravljenoRef.current = onPripravljeno;
+  /** Dokler se mesto gradi, funkcij prizora še ne smemo klicati. */
+  const zgrajenoRef = useRef(false);
   const resetCameraFnRef = useRef<(() => void) | null>(null);
   const focusAgentFnRef = useRef<((id: AgentId | null) => void) | null>(null);
   const focusMeetingRoomFnRef = useRef<(() => void) | null>(null);
@@ -958,11 +971,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   ecoModeRef.current = ecoMode;
 
   useEffect(() => {
-    applyEcoModeFnRef.current?.(ecoMode);
+    if (zgrajenoRef.current) applyEcoModeFnRef.current?.(ecoMode);
   }, [ecoMode]);
 
   useEffect(() => {
-    if (shuttleLaunchSeq > 0) {
+    if (shuttleLaunchSeq > 0 && zgrajenoRef.current) {
       triggerShuttleLaunchFnRef.current?.();
     }
   }, [shuttleLaunchSeq]);
@@ -1020,7 +1033,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         try { localStorage.setItem('rxhq_atmosphere_mode', d.atmos); } catch { /* brez shrambe */ }
       }
       if (typeof d.eco === 'boolean') { setEcoMode(d.eco); saveEcoMode(d.eco); }
-      if (d.sestanek) { setShowMeetingCard(true); focusMeetingRoomFnRef.current?.(); }
+      if (d.sestanek) { setShowMeetingCard(true); if (zgrajenoRef.current) focusMeetingRoomFnRef.current?.(); }
       if (d.sestanek === false) { setShowMeetingCard(false); setManualMeetingActive(false); }
     };
     window.addEventListener('rxhq:3d', on);
@@ -1035,25 +1048,25 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   demoWokenIdsRef.current = demoWokenIds;
 
   useEffect(() => {
-    if (applyInnerCoreFnRef.current) {
+    if (zgrajenoRef.current && applyInnerCoreFnRef.current) {
       applyInnerCoreFnRef.current(innerCoreMode);
     }
   }, [innerCoreMode]);
 
   useEffect(() => {
-    if (applyScreenLangFnRef.current) {
+    if (zgrajenoRef.current && applyScreenLangFnRef.current) {
       applyScreenLangFnRef.current(lang);
     }
   }, [lang]);
 
   useEffect(() => {
-    if (focusAgentFnRef.current) {
+    if (zgrajenoRef.current && focusAgentFnRef.current) {
       focusAgentFnRef.current(selectedAgentId);
     }
   }, [selectedAgentId]);
 
   useEffect(() => {
-    if (pulseEvent && spawnPopupFnRef.current) {
+    if (pulseEvent && zgrajenoRef.current && spawnPopupFnRef.current) {
       spawnPopupFnRef.current(pulseEvent);
     }
   }, [pulseEvent]);
@@ -1061,9 +1074,16 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
+    let konec: (() => void) | undefined;
+    let ustavljeno = false;
+    let urnik = 0;
+    let dotik = 0;
+    let zasilno: (() => void) | null = null;
+    const gradnja = (function* (): Generator<'cakaj' | void, (() => void) | undefined, void> {
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
+    yield;
 
     const initialEco = ecoModeRef.current;
     const started = startRenderer({
@@ -1071,8 +1091,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       alpha: false,
       powerPreference: initialEco ? 'low-power' : 'high-performance',
     });
-    if (!started) return;
+    if (!started) return undefined;
     const { renderer, isSoftwareGl } = started;
+    zasilno = () => { renderer.dispose(); renderer.forceContextLoss(); };
     // Kakovost: začnemo ostro (do 2 pike na zaslonsko točko) in jo znižamo samo, če naprava res ne dohaja.
     let kakovost = loadQualityStep();
     const pikeNaTocko = (eco: boolean) =>
@@ -1097,20 +1118,25 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     renderer.domElement.style.height = '100%';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
+    yield;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x070a0f);
     scene.fog = new THREE.Fog(0x070a0f, 76, 178);
+    yield;
 
+    renderer.capabilities.getMaxAnisotropy(); // vprašamo zdaj, da pozneje ne čakamo na grafiko
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
     scene.environmentIntensity = 0.65;
+    yield;
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.25, 240);
     const defaultCamPos = new THREE.Vector3(0.0, 26.2, 33.0);
     const defaultTarget = new THREE.Vector3(0.0, 0.8, -1.8);
     camera.position.copy(defaultCamPos);
+    yield;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1138,21 +1164,25 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       };
     }
     controls.update();
+    yield;
 
     let cameraLerpActive = false;
     const goalCamPos = defaultCamPos.clone();
     const goalTarget = defaultTarget.clone();
+    yield;
 
     const onControlStart = () => {
       cameraLerpActive = false;
     };
     controls.addEventListener('start', onControlStart);
+    yield;
 
     resetCameraFnRef.current = () => {
       goalCamPos.copy(defaultCamPos);
       goalTarget.copy(defaultTarget);
       cameraLerpActive = true;
     };
+    yield;
 
     focusAgentFnRef.current = (id: AgentId | null) => {
       if (!id) return;
@@ -1161,6 +1191,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       goalCamPos.set(spec.officeCenterX + 1.8, 9.0, spec.officeCenterZ + 9.2);
       cameraLerpActive = true;
     };
+    yield;
 
     focusMeetingRoomFnRef.current = () => {
       igraVasi?.ustavi();
@@ -1168,12 +1199,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       goalCamPos.set(BOARDROOM_CENTER_X + 2.6, 10.4, 11.4);
       cameraLerpActive = true;
     };
+    yield;
 
     focusCampusFnRef.current = () => {
       goalTarget.set(0.0, 1.4, -14.8);
       goalCamPos.set(0.0, 17.6, 5.8);
       cameraLerpActive = true;
     };
+    yield;
 
     focusCampusZoneFnRef.current = (zone: ConstructionZoneKey) => {
       const zx = zone === 'skyscraper' ? -12.8 : zone === 'factory' ? 0.0 : 12.8;
@@ -1182,6 +1215,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       goalCamPos.set(zx * 0.72, 13.4, 0.8);
       cameraLerpActive = true;
     };
+    yield;
 
     focusSpatialWingFnRef.current = (wing: SpatialWingKey) => {
       if (wing === 'westWing') {
@@ -1196,6 +1230,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       }
       cameraLerpActive = true;
     };
+    yield;
 
     focusCityPlotFnRef.current = (plotKey: CityPlotKey) => {
       const cfg = CITY_PLOT_CONFIGS[plotKey];
@@ -1203,10 +1238,12 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       goalCamPos.set(cfg.worldX * 0.85, 15.0, cfg.worldZ + 17.5);
       cameraLerpActive = true;
     };
+    yield;
 
     // Warm Cozy Studio Lighting (ONLY 1 shadow-casting directional light for locked 60 FPS!)
     const hemiLight = new THREE.HemisphereLight(0xfff4e2, 0x1e293b, 0.94);
     scene.add(hemiLight);
+    yield;
 
     const sunLight = new THREE.DirectionalLight(0xfff3de, 1.44);
     sunLight.position.set(14, 24, 14);
@@ -1222,10 +1259,12 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       sunLight.shadow.bias = -0.0006;
     }
     scene.add(sunLight);
+    yield;
 
     const coolFill = new THREE.DirectionalLight(0x93c5fd, 0.44);
     coolFill.position.set(-14, 10, -11);
     scene.add(coolFill);
+    yield;
 
     const sceneGeoms: THREE.BufferGeometry[] = [];
     const sceneMats: THREE.Material[] = [];
@@ -1242,19 +1281,23 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       sceneTexs.push(t);
       return t;
     };
+    yield;
 
     const geomCache = createVoxelGeometryCache();
     const modernShared = geomCache.getModernPropsAssets();
+    yield;
 
     // =========================================================================
     // 1. ARCHITECTURAL MULTI-ROOM RXHQ FLOORPLATE, ACOUSTIC WOOD SLATS & GLASS
     // =========================================================================
     const hqGroup = new THREE.Group();
     scene.add(hqGroup);
+    yield;
 
     const floorTex = trackT(createHoneyOakFloorTexture());
     const hqSignTex = trackT(createHqSignTexture());
     const floorEmblemTex = trackT(createFloorEmblemTexture());
+    yield;
 
     const floorMat = trackM(
       new THREE.MeshStandardMaterial({
@@ -1346,9 +1389,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const bookColors = [0x22c55e, 0xf97316, 0x38bdf8, 0xf59e0b, 0x8b5cf6, 0xe2e8f0].map((c) =>
       trackM(new THREE.MeshStandardMaterial({ color: c, roughness: 0.72, metalness: 0.04 }))
     );
+    yield;
 
     const HQ_W = 22.4;
     const HQ_D = 15.8;
+    yield;
 
     const plinth = new THREE.Mesh(
       trackG(new RoundedBoxGeometry(HQ_W + 0.7, 0.62, HQ_D + 0.7, 2, 0.08)),
@@ -1357,6 +1402,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     plinth.position.y = -0.34;
     plinth.receiveShadow = true;
     hqGroup.add(plinth);
+    yield;
 
     const ledFront = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(HQ_W + 0.5, 0.04, 0.06)),
@@ -1364,11 +1410,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     ledFront.position.set(0, -0.05, HQ_D / 2 + 0.33);
     hqGroup.add(ledFront);
+    yield;
 
     const mainFloor = new THREE.Mesh(trackG(new THREE.BoxGeometry(HQ_W, 0.06, HQ_D)), floorMat);
     mainFloor.position.y = -0.03;
     mainFloor.receiveShadow = true;
     hqGroup.add(mainFloor);
+    yield;
 
     // Central hallway slate inlay runner + RXHQ brass/emerald emblem
     const hallRunnerMat = trackM(
@@ -1386,6 +1434,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     hallRunner.position.set(0, 0.004, 0);
     hallRunner.receiveShadow = true;
     hqGroup.add(hallRunner);
+    yield;
 
     const guideLineGeom = trackG(new THREE.BoxGeometry(HQ_W - 1.8, 0.008, 0.045));
     for (const gz of [-2.14, 2.14]) {
@@ -1393,6 +1442,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       gl.position.set(0, 0.006, gz);
       hqGroup.add(gl);
     }
+    yield;
 
     // Two subtle inlaid RXHQ floor emblems in the East & West atrium lanes
     const emblemMat = trackM(
@@ -1410,6 +1460,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       em.position.set(ex, 0.008, 0);
       hqGroup.add(em);
     }
+    yield;
 
     // Panoramic Architectural North Glass Wall + 3 Open Automatic Sliding Glass Door Portals to 3D Campus!
     const northZ = -HQ_D / 2;
@@ -1424,6 +1475,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       { x: 0.85, w: 2.6 }, // Grand Central Door -> Robot Factory & Main Campus Bridge
       { x: 8.2, w: 2.3 }, // East Door -> Data Campus Bridge
     ];
+    yield;
 
     // Low warm-oak & charcoal wainscoting knee-wall + crystal-clear panoramic glass curtain above
     const slatGeom = trackG(new THREE.BoxGeometry(0.08, 0.46, 0.045));
@@ -1453,6 +1505,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         slatPositions.push(sx);
       }
     }
+    yield;
 
     const slatInstanced = new THREE.InstancedMesh(slatGeom, warmWoodMat, slatPositions.length);
     const slatDummy = new THREE.Object3D();
@@ -1463,6 +1516,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     });
     slatInstanced.instanceMatrix.needsUpdate = true;
     hqGroup.add(slatInstanced);
+    yield;
 
     // 3 Wide Open Automatic Sliding Glass Door Portals directly connecting HQ to the Campus Sky-Bridges
     const portalPostGeom = trackG(new THREE.BoxGeometry(0.14, 2.66, 0.28));
@@ -1487,6 +1541,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       headerLed.position.set(dp.x, 2.47, northZ + 0.14);
       hqGroup.add(headerLed);
     }
+    yield;
 
     // Elevated Illuminated RXHQ Brand Arch Plaque above the Grand Central Glass Portal (zero view obstruction!)
     const signFrame = new THREE.Mesh(
@@ -1495,6 +1550,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     signFrame.position.set(0.85, 3.24, northZ);
     hqGroup.add(signFrame);
+    yield;
 
     const signBoard = new THREE.Mesh(
       trackG(new THREE.PlaneGeometry(4.56, 1.08)),
@@ -1507,6 +1563,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     signBoard.position.set(0.85, 3.24, northZ + 0.1);
     hqGroup.add(signBoard);
+    yield;
 
     // West partition wall with open Boardroom archway in central hallway (z = -2.15 .. +2.15)
     const westNorthWall = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.24, 2.25, 5.65)), wallMat);
@@ -1519,6 +1576,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const westArchHeader = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.28, 0.35, 4.45)), wallTrimMat);
     westArchHeader.position.set(-HQ_W / 2, 2.28, 0);
     hqGroup.add(westArchHeader);
+    yield;
 
     // East partition wall with open studio archway in central hallway (z = -2.15 .. +2.15)
     const eastNorthWall = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.24, 2.25, 5.65)), wallMat);
@@ -1531,6 +1589,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const archHeader = new THREE.Mesh(trackG(new THREE.BoxGeometry(0.28, 0.35, 4.45)), wallTrimMat);
     archHeader.position.set(HQ_W / 2, 2.28, 0);
     hqGroup.add(archHeader);
+    yield;
 
     const frontCurb = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(HQ_W + 0.24, 0.36, 0.22)),
@@ -1538,6 +1597,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     frontCurb.position.set(0, 0.18, HQ_D / 2);
     hqGroup.add(frontCurb);
+    yield;
 
     // =========================================================================
     // 1A. WEST WING: EXECUTIVE SEJNA SOBA (BOARDROOM · DAILY 09:00–10:00)
@@ -1546,6 +1606,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const BOARD_X = BOARDROOM_CENTER_X;
     const boardroomWingGroup = new THREE.Group();
     hqGroup.add(boardroomWingGroup);
+    yield;
 
     const boardPlinth = new THREE.Mesh(
       trackG(new RoundedBoxGeometry(BOARD_W + 0.4, 0.62, HQ_D + 0.7, 2, 0.08)),
@@ -1554,6 +1615,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     boardPlinth.position.set(BOARD_X - 0.12, -0.34, 0);
     boardPlinth.receiveShadow = true;
     boardroomWingGroup.add(boardPlinth);
+    yield;
 
     const boardFloorMat = trackM(
       new THREE.MeshStandardMaterial({
@@ -1569,6 +1631,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     boardFloor.position.set(BOARD_X, -0.03, 0);
     boardFloor.receiveShadow = true;
     boardroomWingGroup.add(boardFloor);
+    yield;
 
     const amberBoardGlowMat = trackM(
       new THREE.MeshBasicMaterial({
@@ -1582,6 +1645,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardFrontLed.position.set(BOARD_X - 0.06, -0.05, HQ_D / 2 + 0.33);
     boardroomWingGroup.add(boardFrontLed);
+    yield;
 
     // Boardroom North & West Walls + Front Cutaway Curb
     const boardBackWall = new THREE.Mesh(
@@ -1591,6 +1655,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     boardBackWall.position.set(BOARD_X - 0.05, 1.625, -HQ_D / 2);
     boardBackWall.receiveShadow = true;
     boardroomWingGroup.add(boardBackWall);
+    yield;
 
     const boardBackCap = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(BOARD_W + 0.4, 0.09, 0.32)),
@@ -1598,6 +1663,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardBackCap.position.set(BOARD_X - 0.05, 3.28, -HQ_D / 2);
     boardroomWingGroup.add(boardBackCap);
+    yield;
 
     // Boardroom West Exterior Wall with Open Campus Walkway Sliding Doorway (z = -0.9 .. +1.3)
     const boardWestBack = new THREE.Mesh(
@@ -1606,6 +1672,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardWestBack.position.set(BOARD_X - BOARD_W / 2, 1.375, -4.4);
     boardroomWingGroup.add(boardWestBack);
+    yield;
 
     const boardWestFront = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.24, 0.72, 6.6)),
@@ -1613,6 +1680,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardWestFront.position.set(BOARD_X - BOARD_W / 2, 0.36, 4.6);
     boardroomWingGroup.add(boardWestFront);
+    yield;
 
     const boardWestDoorHeader = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.3, 0.24, 2.45)),
@@ -1626,6 +1694,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardWestDoorLed.position.set(BOARD_X - BOARD_W / 2 - 0.14, 2.36, 0.2);
     boardroomWingGroup.add(boardWestDoorLed);
+    yield;
 
     const boardFrontCurb = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(BOARD_W + 0.24, 0.36, 0.22)),
@@ -1633,9 +1702,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardFrontCurb.position.set(BOARD_X, 0.18, HQ_D / 2);
     boardroomWingGroup.add(boardFrontCurb);
+    yield;
 
     // Large Wall-Mounted Daily Strategy & Standup Display (09:00–10:00)
     const boardScreenPack = createBoardroomScreenTexture(langRef.current);
+    yield;
     const boardScreenTex = trackT(boardScreenPack.tex);
     boardScreenTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const boardScreenFrame = new THREE.Mesh(
@@ -1645,6 +1716,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     boardScreenFrame.position.set(BOARD_X, 1.72, -HQ_D / 2 + 0.26);
     boardScreenFrame.castShadow = true;
     boardroomWingGroup.add(boardScreenFrame);
+    yield;
 
     const boardScreenFace = new THREE.Mesh(
       trackG(new THREE.PlaneGeometry(6.25, 2.62)),
@@ -1657,6 +1729,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     boardScreenFace.position.set(BOARD_X, 1.72, -HQ_D / 2 + 0.35);
     boardroomWingGroup.add(boardScreenFace);
+    yield;
 
     // Executive Woven Area Rug under Conference Table
     const boardRugMat = trackM(
@@ -1673,11 +1746,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     boardRug.position.set(BOARD_X, 0.018, 0.1);
     boardRug.receiveShadow = true;
     boardroomWingGroup.add(boardRug);
+    yield;
 
     // Composite Executive Conference Table (Walnut top + Brass trim + Dual pedestals + Center Hologram Strip)
     const confTableGroup = new THREE.Group();
     confTableGroup.position.set(BOARD_X, 0, 0.05);
     boardroomWingGroup.add(confTableGroup);
+    yield;
 
     const tableTop = new THREE.Mesh(
       trackG(new RoundedBoxGeometry(2.25, 0.12, 5.4, 2, 0.05)),
@@ -1687,6 +1762,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     tableTop.castShadow = true;
     tableTop.receiveShadow = true;
     confTableGroup.add(tableTop);
+    yield;
 
     const tableInlay = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.42, 0.015, 4.4)),
@@ -1694,6 +1770,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     tableInlay.position.set(0, 0.845, 0);
     confTableGroup.add(tableInlay);
+    yield;
 
     const tableHoloMat = trackM(
       new THREE.MeshBasicMaterial({
@@ -1709,6 +1786,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     tableHoloStrip.position.set(0, 0.855, 0);
     confTableGroup.add(tableHoloStrip);
+    yield;
 
     const pedGeom = trackG(new RoundedBoxGeometry(0.76, 0.74, 0.56, 2, 0.04));
     for (const pz of [-1.55, 1.55]) {
@@ -1717,6 +1795,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       ped.castShadow = true;
       confTableGroup.add(ped);
     }
+    yield;
 
     // 6 Sleek Executive Chairs around the Conference Table + Mini Tablet Pads on the Table
     const boardChairSeatGeom = trackG(new RoundedBoxGeometry(0.62, 0.1, 0.62, 2, 0.03));
@@ -1730,6 +1809,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         metalness: 0.12,
       })
     );
+    yield;
 
     const chairPlacements: Array<{ x: number; z: number; rotY: number; padX: number }> = [
       { x: BOARD_X - 1.92, z: -1.75, rotY: Math.PI / 2, padX: -0.72 },
@@ -1758,6 +1838,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       pad.position.set(cp.padX, 0.85, cp.z - 0.05);
       confTableGroup.add(pad);
     });
+    yield;
 
     // Floating Linear Brass/Warm LED Pendant Bar above the Conference Table
     const pendantBar = new THREE.Mesh(
@@ -1772,6 +1853,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     pendantGlow.position.set(BOARD_X, 2.7, 0.05);
     boardroomWingGroup.add(pendantGlow);
+    yield;
 
     // Clickable Boardroom Hit Zone
     const boardroomHitBox = new THREE.Mesh(
@@ -1781,6 +1863,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     boardroomHitBox.position.set(BOARD_X, 1.3, 0);
     boardroomHitBox.userData.isMeetingRoom = true;
     boardroomWingGroup.add(boardroomHitBox);
+    yield;
 
     // =========================================================================
     // 1B. LARGE MODERN 3D STUDIO WING ("RX 3D STUDIO") RIGHT NEXT TO THE OFFICES!
@@ -1789,6 +1872,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const STUDIO_X = HQ_W / 2 + STUDIO_W / 2 + 0.08;
     const studioWingGroup = new THREE.Group();
     hqGroup.add(studioWingGroup);
+    yield;
 
     const studioPlinth = new THREE.Mesh(
       trackG(new RoundedBoxGeometry(STUDIO_W + 0.4, 0.62, HQ_D + 0.7, 2, 0.08)),
@@ -1797,6 +1881,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     studioPlinth.position.set(STUDIO_X + 0.12, -0.34, 0);
     studioPlinth.receiveShadow = true;
     studioWingGroup.add(studioPlinth);
+    yield;
 
     const studioStageFloorMat = trackM(
       new THREE.MeshStandardMaterial({
@@ -1812,6 +1897,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     studioFloor.position.set(STUDIO_X, -0.03, 0);
     studioFloor.receiveShadow = true;
     studioWingGroup.add(studioFloor);
+    yield;
 
     const cyanStudioGlowMat = trackM(
       new THREE.MeshBasicMaterial({
@@ -1825,6 +1911,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     studioFrontLed.position.set(STUDIO_X + 0.06, -0.05, HQ_D / 2 + 0.33);
     studioWingGroup.add(studioFrontLed);
+    yield;
 
     // Studio North & East Architectural Walls + Front Cutaway Curb
     const studioBackWall = new THREE.Mesh(
@@ -1834,6 +1921,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     studioBackWall.position.set(STUDIO_X + 0.05, 1.675, -HQ_D / 2);
     studioBackWall.receiveShadow = true;
     studioWingGroup.add(studioBackWall);
+    yield;
 
     const studioBackCap = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(STUDIO_W + 0.4, 0.09, 0.32)),
@@ -1841,6 +1929,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     studioBackCap.position.set(STUDIO_X + 0.05, 3.38, -HQ_D / 2);
     studioWingGroup.add(studioBackCap);
+    yield;
 
     // Studio East Exterior Wall with Open Campus Walkway Sliding Doorway (z = -0.9 .. +1.3)
     const studioEastBack = new THREE.Mesh(
@@ -1849,6 +1938,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     studioEastBack.position.set(STUDIO_X + STUDIO_W / 2, 1.425, -4.4);
     studioWingGroup.add(studioEastBack);
+    yield;
 
     const studioEastFront = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.24, 0.72, 6.6)),
@@ -1856,6 +1946,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     studioEastFront.position.set(STUDIO_X + STUDIO_W / 2, 0.36, 4.6);
     studioWingGroup.add(studioEastFront);
+    yield;
 
     const studioEastDoorHeader = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.3, 0.24, 2.45)),
@@ -1869,6 +1960,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     studioEastDoorLed.position.set(STUDIO_X + STUDIO_W / 2 + 0.14, 2.36, 0.2);
     studioWingGroup.add(studioEastDoorLed);
+    yield;
 
     const studioFrontCurb = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(STUDIO_W + 0.24, 0.36, 0.22)),
@@ -1876,6 +1968,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     studioFrontCurb.position.set(STUDIO_X, 0.18, HQ_D / 2);
     studioWingGroup.add(studioFrontCurb);
+    yield;
 
     // MASSIVE MODERN LED STUDIO CANVAS SCREEN ("VELIKO PLATNO" — 6.6m wide × 2.85m tall!)
     const studioScreenPack = createStudioWallScreenTexture(langRef.current);
@@ -1887,6 +1980,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     bigScreenFrame.position.set(STUDIO_X, 1.76, -HQ_D / 2 + 0.28);
     bigScreenFrame.castShadow = true;
     studioWingGroup.add(bigScreenFrame);
+    yield;
 
     const bigScreenFace = new THREE.Mesh(
       trackG(new THREE.PlaneGeometry(6.55, 2.82)),
@@ -1899,6 +1993,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     bigScreenFace.position.set(STUDIO_X, 1.76, -HQ_D / 2 + 0.38);
     studioWingGroup.add(bigScreenFace);
+    yield;
 
     // Glowing overhead studio light gantry bar above the huge screen
     const screenTopLed = new THREE.Mesh(
@@ -1907,6 +2002,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     screenTopLed.position.set(STUDIO_X, 3.22, -HQ_D / 2 + 0.42);
     studioWingGroup.add(screenTopLed);
+    yield;
 
     // Illuminated Circular 3D Turntable Stage right in front of the huge screen
     const turntableX = STUDIO_X;
@@ -1918,6 +2014,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     stageBase.position.set(turntableX, 0.07, turntableZ);
     stageBase.receiveShadow = true;
     studioWingGroup.add(stageBase);
+    yield;
 
     const stageDeck = new THREE.Mesh(
       trackG(new THREE.CylinderGeometry(2.12, 2.18, 0.12, 48)),
@@ -1926,6 +2023,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     stageDeck.position.set(turntableX, 0.18, turntableZ);
     stageDeck.receiveShadow = true;
     studioWingGroup.add(stageDeck);
+    yield;
 
     const stageNeonRing = new THREE.Mesh(
       trackG(new THREE.TorusGeometry(2.26, 0.032, 10, 64)),
@@ -1934,6 +2032,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     stageNeonRing.rotation.x = Math.PI / 2;
     stageNeonRing.position.set(turntableX, 0.18, turntableZ);
     studioWingGroup.add(stageNeonRing);
+    yield;
 
     // 6 Gently Orbiting Color Swatch Orbs over the 3D Studio Turntable
     const studioOrbsGroup = new THREE.Group();
@@ -1950,6 +2049,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       studioOrbsGroup.add(orb);
     });
     studioWingGroup.add(studioOrbsGroup);
+    yield;
 
     // Live Showcase Robot Standing Proudly on the 3D Studio Turntable!
     const studioShowcaseRig = createRxVoxelRobot('scout', geomCache, 0.4, {
@@ -1960,6 +2060,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     studioShowcaseRig.root.position.set(turntableX, 0.24, turntableZ);
     studioShowcaseRig.root.rotation.y = -0.35;
     studioWingGroup.add(studioShowcaseRig.root);
+    yield;
 
     // Dual Modern Studio Softbox Light Stands flanking the turntable
     const softboxStandGeom = trackG(new THREE.CylinderGeometry(0.028, 0.034, 2.15, 10));
@@ -1989,6 +2090,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       sb.add(face);
       studioWingGroup.add(sb);
     }
+    yield;
 
     // Modern Studio Director's Color & Settings Control Console (South side of studio wing)
     const consoleDesk = new THREE.Mesh(
@@ -1999,6 +2101,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     consoleDesk.castShadow = true;
     consoleDesk.receiveShadow = true;
     studioWingGroup.add(consoleDesk);
+    yield;
 
     const consoleStrip = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(3.55, 0.04, 0.05)),
@@ -2006,6 +2109,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     consoleStrip.position.set(STUDIO_X, 0.72, 4.82);
     studioWingGroup.add(consoleStrip);
+    yield;
 
     // 3 angled studio control monitors on the console
     const cMonGeom = trackG(new THREE.BoxGeometry(0.86, 0.52, 0.04));
@@ -2022,6 +2126,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       mGlow.rotation.y = Math.PI - mx * 0.22;
       studioWingGroup.add(mGlow);
     }
+    yield;
 
     // Clickable Studio Wing Hit Zone
     const studioHitBox = new THREE.Mesh(
@@ -2031,6 +2136,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     studioHitBox.position.set(STUDIO_X, 1.3, 0);
     studioHitBox.userData.isStudioWing = true;
     studioWingGroup.add(studioHitBox);
+    yield;
 
     // =========================================================================
     // 1C. KORAK 5 — NORTH 3D EXPANSION CAMPUS DECK (PHASES 2–4 LIVE 3D MODULES)
@@ -2061,6 +2167,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       hqGroup.add(dron);
       expansionDeck.group.visible = false;
     }
+    yield;
 
     // 1D. KORAK 8C — LEFT WING, RIGHT WING (+ CARGO SHUTTLE) & VERTICAL SKY-DECK FLOORS
     const spatialWings = buildHqSpatialWings(
@@ -2084,6 +2191,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     hqGroup.add(spatialWings.group);
     if (vasRef.current) spatialWings.group.visible = false;
     triggerShuttleLaunchFnRef.current = spatialWings.triggerShuttleLaunch;
+    yield;
 
     // 1E. RXHQ 2.0 — REALISTIC 3D RAXDEV TECH CITY SURROUNDINGS & 4 EXTERIOR CITY PLOTS
     const techCity = buildTechCitySurroundings(renderer.capabilities.getMaxAnisotropy());
@@ -2092,10 +2200,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       ? new Igra3D({ scene, camera, renderer, controls, techCity: techCity.root, hq: hqGroup }, vasRef.current.stanje, () => langRef.current)
       : null;
     if (igraVasi) {
+      yield* igraVasi.zgradi();
       controls.addEventListener('start', () => igraVasi.ustavi());
       igraVasi.poglej('vas', null, true);
-      vasRef.current?.pripni(igraVasi);
     }
+    yield;
 
     // Glass & Charcoal Office Partitions
     const dividerWallGeom = trackG(new THREE.BoxGeometry(0.08, 1.75, 5.15));
@@ -2116,6 +2225,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         hqGroup.add(topRail);
       }
     }
+    yield;
 
     // Hallway Glass Fronts with Wide Open Doorways
     const leftGlassGeom = trackG(new THREE.BoxGeometry(3.0, 1.45, 0.07));
@@ -2123,6 +2233,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const leftRailGeom = trackG(new THREE.BoxGeometry(3.04, 0.14, 0.12));
     const rightRailGeom = trackG(new THREE.BoxGeometry(1.79, 0.14, 0.12));
     const doorPostGeom = trackG(new THREE.BoxGeometry(0.11, 1.98, 0.11));
+    yield;
 
     for (const id of AGENT_ORDER) {
       const spec = OFFICE_LAYOUTS[id];
@@ -2151,12 +2262,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         hqGroup.add(post);
       }
     }
+    yield;
 
     // =========================================================================
     // 2. RICH COZY COFFEE LOUNGE (Espresso Bar + Pastry Case + Stools + Sofas)
     // =========================================================================
     const coffeeLounge = new THREE.Group();
     hqGroup.add(coffeeLounge);
+    yield;
 
     const marbleMat = trackM(
       new THREE.MeshStandardMaterial({
@@ -2200,6 +2313,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         metalness: 0.02,
       })
     );
+    yield;
 
     // Warm Cafe Area Rug anchoring the Espresso Island
     const cafeRug = new THREE.Mesh(
@@ -2209,6 +2323,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     cafeRug.position.set(0, 0.01, 0);
     cafeRug.receiveShadow = true;
     coffeeLounge.add(cafeRug);
+    yield;
 
     // Walnut & Marble Espresso Counter
     const counterBase = new THREE.Mesh(
@@ -2219,6 +2334,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     counterBase.castShadow = true;
     counterBase.receiveShadow = true;
     coffeeLounge.add(counterBase);
+    yield;
 
     const counterTop = new THREE.Mesh(
       trackG(new RoundedBoxGeometry(3.54, 0.07, 1.22, 2, 0.02)),
@@ -2228,6 +2344,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     counterTop.castShadow = true;
     counterTop.receiveShadow = true;
     coffeeLounge.add(counterTop);
+    yield;
 
     const kickPlate = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(3.44, 0.09, 1.1)),
@@ -2235,6 +2352,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     kickPlate.position.set(0, 0.05, 0);
     coffeeLounge.add(kickPlate);
+    yield;
 
     // Dual-Group Espresso Machine + Coffee Grinder
     const espressoBody = new THREE.Mesh(
@@ -2244,6 +2362,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     espressoBody.position.set(-0.62, 1.12, 0);
     espressoBody.castShadow = true;
     coffeeLounge.add(espressoBody);
+    yield;
 
     const espressoTop = new THREE.Mesh(
       trackG(new RoundedBoxGeometry(0.84, 0.06, 0.38, 2, 0.01)),
@@ -2251,6 +2370,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     espressoTop.position.set(-0.62, 1.38, 0);
     coffeeLounge.add(espressoTop);
+    yield;
 
     const espressoLed = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.28, 0.025, 0.02)),
@@ -2258,6 +2378,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     espressoLed.position.set(-0.62, 1.24, 0.235);
     coffeeLounge.add(espressoLed);
+    yield;
 
     // Coffee Bean Grinder beside espresso machine
     const grinderBase = new THREE.Mesh(
@@ -2272,6 +2393,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     grinderHopper.position.set(0.05, 1.28, -0.06);
     coffeeLounge.add(grinderHopper);
+    yield;
 
     // Glass Pastry Cloche Dome with Golden Croissants!
     const pastryPlate = new THREE.Mesh(
@@ -2280,6 +2402,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     pastryPlate.position.set(1.12, 0.9, 0.04);
     coffeeLounge.add(pastryPlate);
+    yield;
 
     const pastryGeom = trackG(new THREE.TorusGeometry(0.065, 0.032, 8, 12, Math.PI * 1.4));
     [
@@ -2293,6 +2416,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       croissant.rotation.z = idx * 1.4;
       coffeeLounge.add(croissant);
     });
+    yield;
 
     const pastryDome = new THREE.Mesh(
       trackG(new THREE.SphereGeometry(0.26, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2)),
@@ -2300,6 +2424,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     pastryDome.position.set(1.12, 0.91, 0.04);
     coffeeLounge.add(pastryDome);
+    yield;
 
     // Stacked white porcelain cups
     const miniCupGeom = trackG(new THREE.CylinderGeometry(0.065, 0.052, 0.11, 14));
@@ -2313,6 +2438,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       cup.position.set(cx, cy, cz);
       coffeeLounge.add(cup);
     });
+    yield;
 
     // Bar Stools tucked cleanly on the East & West ends of the Coffee Counter
     const stoolSeatGeom = trackG(new THREE.CylinderGeometry(0.2, 0.19, 0.06, 16));
@@ -2335,6 +2461,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         coffeeLounge.add(stool);
       }
     }
+    yield;
 
     // Espresso Steam Wisps
     const espressoSteamSprites: THREE.Mesh[] = [];
@@ -2356,6 +2483,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       espressoSteamSprites.push(sp);
       espressoSteamMats.push(sm);
     }
+    yield;
 
     // Two Cozy Mid-Century Lounge Clusters (Sofa + Cushions + Coffee Table + Books + Mugs)
     const sofaSeatGeom = trackG(new RoundedBoxGeometry(2.1, 0.36, 0.86, 2, 0.08));
@@ -2365,6 +2493,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const tableTopGeom = trackG(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 20));
     const tableLegGeom = trackG(new THREE.CylinderGeometry(0.05, 0.08, 0.36, 12));
     const magGeom = trackG(new THREE.BoxGeometry(0.28, 0.025, 0.2));
+    yield;
 
     for (const side of [-1, 1]) {
       const lx = side * 6.55;
@@ -2418,6 +2547,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
       coffeeLounge.add(sofaGroup);
     }
+    yield;
 
     // Shared Furniture Helpers (Plants, Bookshelves, Credenzas, Floor Lamps — reused across all 6 offices!)
     const potGeom = trackG(new THREE.CylinderGeometry(0.26, 0.19, 0.42, 12));
@@ -2447,6 +2577,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       p.add(f3);
       hqGroup.add(p);
     };
+    yield;
 
     const shelfFrameGeom = trackG(new RoundedBoxGeometry(1.18, 1.56, 0.36, 1, 0.02));
     const shelfBoardGeom = trackG(new THREE.BoxGeometry(1.08, 0.04, 0.32));
@@ -2481,6 +2612,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       });
       hqGroup.add(g);
     };
+    yield;
 
     const credenzaBodyGeom = trackG(new RoundedBoxGeometry(1.48, 0.54, 0.42, 2, 0.03));
     const credenzaLegGeom = trackG(new THREE.CylinderGeometry(0.02, 0.015, 0.16, 8));
@@ -2523,6 +2655,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       g.add(topCup);
       hqGroup.add(g);
     };
+    yield;
 
     const lampBaseGeom = trackG(new THREE.CylinderGeometry(0.18, 0.2, 0.04, 16));
     const lampPoleGeom = trackG(new THREE.CylinderGeometry(0.022, 0.026, 1.62, 10));
@@ -2560,9 +2693,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       hqGroup.add(g);
       return { bulbMat, shadeMat };
     };
+    yield;
 
     const trashGeom = trackG(new THREE.CylinderGeometry(0.14, 0.11, 0.28, 12));
     const poufGeom = trackG(new THREE.CylinderGeometry(0.28, 0.26, 0.34, 16));
+    yield;
 
     // Shared Modern 2-Seater Office Couch & Dark Room Overlay Geometries (60 FPS!)
     const officeCouchBaseGeom = trackG(new RoundedBoxGeometry(1.56, 0.14, 0.78, 2, 0.03));
@@ -2582,6 +2717,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         metalness: 0.03,
       })
     );
+    yield;
 
     // Place Hallway & Corner Greenery
     addPlant(-10.15, -1.05, 1.15);
@@ -2594,6 +2730,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     addPlant(-4.25, 7.05, 0.9);
     addPlant(3.0, 7.05, 0.9);
     addPlant(10.35, 7.05, 0.9);
+    yield;
 
     // =========================================================================
     // 3. SIX RICHLY FURNISHED AGENT OFFICES + SIGNATURE ROLE PROPS + RX ASTRO
@@ -2601,6 +2738,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const hitTargets: THREE.Object3D[] = [];
     const offices = new Map<AgentId, OfficeRuntime>();
     const animatedProps: Array<{ id: AgentId; fn: (t: number) => void }> = [];
+    yield;
 
     const rugGeom = trackG(new RoundedBoxGeometry(5.85, 0.025, 4.1, 1, 0.01));
     const selRingGeom = trackG(new THREE.RingGeometry(0.9, 1.12, 32));
@@ -2612,6 +2750,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const beaconGeom = trackG(new THREE.OctahedronGeometry(0.22, 0));
     const boardFrameGeom = trackG(new THREE.BoxGeometry(2.35, 1.32, 0.06));
     const boardFaceGeom = trackG(new THREE.PlaneGeometry(2.22, 1.2));
+    yield;
 
     // North Office Signature Data TVs — seated cleanly on sleek stands above each office credenza
     // so all 3 North Sliding Glass Doors & panoramic Campus views stay 100% unobstructed!
@@ -2662,8 +2801,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
       hqGroup.add(boardG);
     });
+    yield;
 
-    AGENT_ORDER.forEach((id, idx) => {
+    for (const [idx, id] of AGENT_ORDER.entries()) {
       const spec = OFFICE_LAYOUTS[id];
       const styleCfg = ROLE_STYLE_CONFIGS[id];
       const initialAgent = agentsRef.current[id];
@@ -2677,6 +2817,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         dimmableMats.push({ mat, litColor, darkColor });
         return mat;
       };
+      yield;
 
       // Per-office furniture material clones so locked rooms genuinely darken to twilight without flat smoke boxes!
       const roomWalnutMat = registerDimmable(trackM(walnutDarkMat.clone()), 0.22);
@@ -2685,9 +2826,11 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const roomCreamMat = registerDimmable(trackM(creamFabricMat.clone()), 0.22);
       const roomChairFabricMat = registerDimmable(trackM(sofaFabricMat.clone()), 0.26);
       const roomPoufMat = registerDimmable(trackM(bookColors[idx % bookColors.length].clone()), 0.22);
+      yield;
 
       const officeGroup = new THREE.Group();
       hqGroup.add(officeGroup);
+      yield;
 
       // Cozy woven rug filling the office warmly (dims dark when office is locked!)
       const rugUnlockedColor = new THREE.Color(styleCfg.gColor).lerp(new THREE.Color(0x1f2633), 0.72);
@@ -2703,6 +2846,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       rug.position.set(spec.officeCenterX, 0.014, spec.officeCenterZ);
       rug.receiveShadow = true;
       officeGroup.add(rug);
+      yield;
 
       // Permanent Realistic Modern Walnut Workstation
       const workstation = createModernWorkstationProp(
@@ -2723,6 +2867,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           registerDimmable(m, 0.24);
         }
       });
+      yield;
 
       // Minimalist Executive Swivel Chair behind desk
       const chairGroup = new THREE.Group();
@@ -2742,6 +2887,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       cBack.position.set(0, 0.68, -0.22);
       chairGroup.add(cBack);
       officeGroup.add(chairGroup);
+      yield;
 
       // Standard Cozy Room Furnishings (Credenza, Bookshelf, Warm Floor Lamp, Waste Basket, Visitor Pouf)
       // In North offices, keep the entire walk-through lane (cx - 0.45 .. cx + 2.15) 100% clear for the Campus Sliding Door!
@@ -2766,6 +2912,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         idx,
         roomWarmWoodMat
       );
+      yield;
 
       // Modern 2-Seater Office Lounge Couch (locked robots rest peacefully here until unlocked!)
       // In North offices, tucked cleanly against the right partition wall so the Campus Doorway is wide open!
@@ -2775,12 +2922,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const couchGroup = new THREE.Group();
       couchGroup.position.set(couchX, 0, couchZ);
       couchGroup.rotation.y = couchYaw;
+      yield;
 
       const cFrame = new THREE.Mesh(officeCouchBaseGeom, roomWalnutMat);
       cFrame.position.set(0, 0.17, 0);
       cFrame.castShadow = true;
       cFrame.receiveShadow = true;
       couchGroup.add(cFrame);
+      yield;
 
       for (const lx of [-0.66, 0.66]) {
         for (const lz of [-0.28, 0.28]) {
@@ -2789,17 +2938,20 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           couchGroup.add(leg);
         }
       }
+      yield;
 
       const cSeatMesh = new THREE.Mesh(officeCouchSeatGeom, roomCouchFabricMat);
       cSeatMesh.position.set(0, 0.30, 0.03);
       cSeatMesh.castShadow = true;
       cSeatMesh.receiveShadow = true;
       couchGroup.add(cSeatMesh);
+      yield;
 
       const cBackMesh = new THREE.Mesh(officeCouchBackGeom, roomCouchFabricMat);
       cBackMesh.position.set(0, 0.52, -0.30);
       cBackMesh.castShadow = true;
       couchGroup.add(cBackMesh);
+      yield;
 
       for (const ax of [-0.70, 0.70]) {
         const arm = new THREE.Mesh(officeCouchArmGeom, roomCouchFabricMat);
@@ -2807,6 +2959,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         arm.castShadow = true;
         couchGroup.add(arm);
       }
+      yield;
 
       const rolePillowMat = registerDimmable(
         trackM(
@@ -2822,17 +2975,21 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       pillowLeft.position.set(-0.46, 0.48, -0.14);
       pillowLeft.rotation.set(-0.22, 0.24, 0.1);
       couchGroup.add(pillowLeft);
+      yield;
 
       const pillowRight = new THREE.Mesh(officeCouchPillowGeom, roomCreamMat);
       pillowRight.position.set(0.48, 0.47, -0.14);
       pillowRight.rotation.set(-0.18, -0.26, -0.08);
       couchGroup.add(pillowRight);
+      yield;
 
       officeGroup.add(couchGroup);
+      yield;
 
       // Seat world anchor where the locked robot reclines comfortably
       const couchSeatX = couchX + Math.sin(couchYaw) * 0.06;
       const couchSeatZ = couchZ + Math.cos(couchYaw) * 0.06;
+      yield;
 
       // Floating Sleepy Zzz Sprites above the couch (visible only while robot is resting/locked)
       const zzzGroup = new THREE.Group();
@@ -2857,11 +3014,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         zzzSprites.push({ mesh: zMesh, mat: zm, offset: zi * 0.33 });
       }
       hqGroup.add(zzzGroup);
+      yield;
 
       // Small waste bin beside desk + cozy visitor pouf in front-right lounge corner
       const trash = new THREE.Mesh(trashGeom, darkMetalMat);
       trash.position.set(spec.deskX - 0.65, 0.14, spec.deskZ + 0.72);
       officeGroup.add(trash);
+      yield;
 
       const pouf = new THREE.Mesh(poufGeom, roomPoufMat);
       pouf.position.set(
@@ -2871,10 +3030,12 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       );
       pouf.castShadow = true;
       officeGroup.add(pouf);
+      yield;
 
       // UNIQUE SIGNATURE ROLE PROPS (tucked cleanly in back-right corner with generous doorway & couch clearance)
       const sigX = isNorth ? spec.officeCenterX + 2.88 : spec.officeCenterX + 2.68;
       const sigZ = isNorth ? -7.12 : 5.68;
+      yield;
 
       if (id === 'scout') {
         // Sleek Server / Analytics Rack Tower with pulsing green telemetry bars
@@ -3057,6 +3218,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
           },
         });
       }
+      yield;
 
       // Dark Powered-Down Room Overlay (deep floor shadow + subtle BackSide inner wall depth, zero floating front box!)
       const darkFloorMat = trackM(
@@ -3076,6 +3238,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       darkFloorMesh.visible = !initialAgent.unlocked;
       darkFloorMesh.renderOrder = 2;
       officeGroup.add(darkFloorMesh);
+      yield;
 
       const darkVeilMat = trackM(
         new THREE.MeshBasicMaterial({
@@ -3091,6 +3254,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       darkVeilMesh.visible = !initialAgent.unlocked;
       darkVeilMesh.renderOrder = 3;
       officeGroup.add(darkVeilMesh);
+      yield;
 
       // Floating Overclock Tier Crystal Beacon (lights up at Lv.10+)
       const overclockBeaconMat = trackM(
@@ -3107,11 +3271,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       );
       overclockBeacon.visible = false;
       officeGroup.add(overclockBeacon);
+      yield;
 
       // Keep lockedPad hidden so the dark room + couch-resting robot remain the clean hero focal point
       const lockedPad = new THREE.Group();
       lockedPad.visible = false;
       officeGroup.add(lockedPad);
+      yield;
 
       // Office selection ring
       const selectionRingMat = trackM(
@@ -3131,6 +3297,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         initialAgent.unlocked ? spec.deskZ : couchSeatZ
       );
       officeGroup.add(selectionRing);
+      yield;
 
       // Clickable office floor zone
       const officeHit = new THREE.Mesh(officeHitGeom, invisibleHitMat);
@@ -3138,6 +3305,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       officeHit.userData.officeId = id;
       officeGroup.add(officeHit);
       hitTargets.push(officeHit);
+      yield;
 
       // Locked Flagship RX Astro Character (100% preserved! Visible resting on couch when locked!)
       const rig = createRxVoxelRobot(id, geomCache, idx * 1.17, {
@@ -3156,6 +3324,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       if (vasRef.current && VRSTNI_RED.indexOf(id) < vasRef.current.stanje().mesta.length) pozlati(rig.bodyInstanced.material as THREE.MeshStandardMaterial);
       hqGroup.add(rig.root);
       hitTargets.push(rig.hitProxy);
+      yield;
 
       // Korak 3 — Shared Lightweight 3D Evolution Visuals (Lvl 10 Mk II, Lvl 25 Mk III, Lvl 50 Mk IV, Lvl 100 Apex)
       const evoColorHex = ROLE_STYLE_CONFIGS[id].gColor;
@@ -3179,6 +3348,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       evoMk2Holo.rotation.y = spec.deskYaw;
       evoMk2Holo.visible = initialAgent.unlocked && initialAgent.level >= 10;
       officeGroup.add(evoMk2Holo);
+      yield;
 
       const evoMk3Ring = new THREE.Mesh(
         trackG(new THREE.TorusGeometry(0.68, 0.024, 8, 32)),
@@ -3195,6 +3365,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       evoMk3Ring.position.y = 0.08;
       evoMk3Ring.visible = initialAgent.unlocked && initialAgent.level >= 25;
       rig.root.add(evoMk3Ring);
+      yield;
 
       const evoMk4Orbit = new THREE.Group();
       evoMk4Orbit.position.y = 1.08;
@@ -3212,6 +3383,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         evoMk4Orbit.add(orb);
       }
       rig.root.add(evoMk4Orbit);
+      yield;
 
       const evoApexCrown = new THREE.Group();
       evoApexCrown.position.y = 2.08;
@@ -3237,6 +3409,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       apexDiamond.position.y = 0.16;
       evoApexCrown.add(apexDiamond);
       rig.root.add(evoApexCrown);
+      yield;
 
       const startWalkingForDemo = idx === 1 && initialAgent.unlocked;
       const runtime: OfficeRuntime = {
@@ -3288,7 +3461,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         yaw: initialAgent.unlocked ? spec.deskYaw : couchYaw,
       };
       offices.set(id, runtime);
-    });
+      yield;
+    }
+    yield;
 
     hitTargets.push(expansionDeck.droneHitBox);
     if (!igraVasi) {
@@ -3305,6 +3480,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     hitTargets.push(studioHitBox);
     hitTargets.push(boardroomHitBox);
     if (!igraVasi) hitTargets.push(expansionDeck.hitBox);
+    yield;
 
     applyInnerCoreFnRef.current = (mode: InnerCoreColorMode) => {
       offices.forEach((o) => setRobotInnerCoreColor(o.rig, mode));
@@ -3313,11 +3489,13 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       expansionDeck.setInnerCoreMode(mode);
       spatialWings.setInnerCoreMode(mode);
     };
+    yield;
 
     triggerVortexFnRef.current = (id: AgentId) => {
       const runtime = offices.get(id);
       if (runtime) triggerRobotTap(runtime.rig, 'vortex');
     };
+    yield;
 
     applyScreenLangFnRef.current = (nextLang: 'sl' | 'en') => {
       drawBoardroomScreenCanvas(boardScreenPack.canvas, nextLang);
@@ -3325,6 +3503,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       drawStudioWallScreenCanvas(studioScreenPack.canvas, nextLang);
       studioScreenTex.needsUpdate = true;
     };
+    yield;
 
     // =========================================================================
     // 4. COZY AMBIENT WARM LIGHT MOTES (1 single THREE.Points draw call!)
@@ -3353,6 +3532,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     const ambientMotes = new THREE.Points(moteGeom, moteMat);
     hqGroup.add(ambientMotes);
+    yield;
 
     // =========================================================================
     // 4B. KORAK 4: PHASE 3 FACTORY BABY VOXEL ROBOTS & PHASE 5 PRESTIGE HALO
@@ -3372,6 +3552,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       { roleId: 'sparky', laneZ: -1.35, minX: -7.2, maxX: 5.8, speed: 1.76, phase: 2.4 },
       { roleId: 'oracle', laneZ: 0.45, minX: -8.0, maxX: 2.1, speed: 1.42, phase: 5.2 },
     ];
+    yield;
 
     const miniBots: Array<{
       holder: THREE.Group;
@@ -3393,6 +3574,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const initX = (spec.minX + spec.maxX) * 0.5;
       return { holder, rig, spec, curX: initX, curZ: spec.laneZ, curYaw: Math.PI / 2 };
     });
+    yield;
 
     // Live-sync EVERY 3D robot in HQ (offices, showcase, mini-bots, campus, spatial wings)
     // to the exact colors & shell finish configured in 3D Robot Studio!
@@ -3409,6 +3591,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     };
     applyStudioAppearancesNow();
     const unsubscribeStudioAppearances = subscribeRobotAppearances(applyStudioAppearancesNow);
+    yield;
 
     const prestigeRingMat = trackM(
       new THREE.MeshBasicMaterial({
@@ -3427,6 +3610,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     prestigeRing.position.set(0, 0.045, 0);
     prestigeRing.visible = false;
     hqGroup.add(prestigeRing);
+    yield;
 
     // =========================================================================
     // 5. CLICKABLE 3D GOLDEN VOXEL CRATE IN CENTRAL HALLWAY
@@ -3435,6 +3619,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     crateGroup.position.set(3.35, 0.58, 0.0);
     crateGroup.visible = false;
     hqGroup.add(crateGroup);
+    yield;
 
     const crateMat = trackM(
       new THREE.MeshStandardMaterial({
@@ -3451,18 +3636,21 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     crateBox.castShadow = true;
     crateGroup.add(crateBox);
+    yield;
 
     const crateBandH = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.8, 0.14, 0.8)),
       warmBulbMat
     );
     crateGroup.add(crateBandH);
+    yield;
 
     const crateBandV = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(0.14, 0.8, 0.8)),
       warmBulbMat
     );
     crateGroup.add(crateBandV);
+    yield;
 
     const crateHalo = new THREE.Mesh(
       trackG(new THREE.RingGeometry(0.65, 0.86, 24)),
@@ -3478,6 +3666,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     crateHalo.rotation.x = -Math.PI / 2;
     crateHalo.position.y = -0.52;
     crateGroup.add(crateHalo);
+    yield;
 
     const crateHit = new THREE.Mesh(
       trackG(new THREE.BoxGeometry(1.35, 1.35, 1.35)),
@@ -3486,12 +3675,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     crateHit.userData.isCrate = true;
     crateGroup.add(crateHit);
     hitTargets.push(crateHit);
+    yield;
 
     // =========================================================================
     // 6. FLOATING DOM POPUPS (+RX / LVL UP) — ZERO REACT RE-RENDERS PER FRAME
     // =========================================================================
     const activePopups: FloatingPopupItem[] = [];
     let popupIdSeq = 1;
+    yield;
 
     spawnPopupFnRef.current = (evt: CanvasPulseEvent) => {
       const layer = popupsLayerRef.current;
@@ -3530,6 +3721,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         if (oldest) oldest.el.remove();
       }
     };
+    yield;
 
     // =========================================================================
     // 7. POINTER INTERACTION (1-CLICK = +RX + POP + SELECT · 2-CLICK = VORTEX!)
@@ -3541,12 +3733,14 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     let pointerDownTime = 0;
     let lastRobotClickId: AgentId | null = null;
     let lastRobotClickTime = 0;
+    yield;
 
     const onPointerDown = (e: PointerEvent) => {
       pointerDownX = e.clientX;
       pointerDownY = e.clientY;
       pointerDownTime = performance.now();
     };
+    yield;
 
     const onPointerUp = (e: PointerEvent) => {
       const dx = e.clientX - pointerDownX;
@@ -3716,15 +3910,18 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         callbacksRef.current.onSelectAgent(oid);
       }
     };
+    yield;
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
+    yield;
 
     // =========================================================================
     // 8. RESIZE OBSERVER & MAIN 60 FPS ANIMATION LOOP (Zero per-frame GC!)
     // =========================================================================
     let viewW = width;
     let viewH = height;
+    yield;
 
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
@@ -3741,6 +3938,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       }
     });
     resizeObserver.observe(container);
+    yield;
 
     const projectVec = new THREE.Vector3();
     let rafId = 0;
@@ -3748,15 +3946,17 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     let disposed = false;
     let lastTime = performance.now();
     let elapsed = 0;
+    yield;
 
     const glCtx = isSoftwareGl ? renderer.getContext() : null;
     const isWebGL2 = Boolean(
       glCtx && typeof WebGL2RenderingContext !== 'undefined' && glCtx instanceof WebGL2RenderingContext
     );
     let pendingFence: WebGLSync | null = null;
+    yield;
 
     let lastRenderAt = 0;
-    const startedAt = performance.now();
+    let startedAt = performance.now();
     let meraMs = 0;
     let meraN = 0;
     let pocasnih = 0;
@@ -3780,13 +3980,17 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     }
     const sobeTemne = [false, false];
     const zlepek = igraVasi ? new Zlepek(hqGroup, new Set(hitTargets)) : null;
+    yield;
 
     const animateFrame = (now: number) => {
       if (disposed) return;
 
       // 0% GPU/CPU poraba, ko je zavihek v ozadju
-      if (document.visibilityState === 'hidden') {
+      if (document.visibilityState === 'hidden' || !aktivnoRef.current) {
         lastTime = now;
+        lastRenderAt = 0;
+        startedAt = now;
+        meraMs = meraN = 0;
         rafId = window.requestAnimationFrame(animateFrame);
         return;
       }
@@ -4625,12 +4829,20 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
         rafId = window.requestAnimationFrame(animateFrame);
       }
     };
+    yield;
+
+    // Ogrevanje: prevajalniki, teksture in mreže gredo na grafiko po malem, še preden igralec mesto vidi.
+    yield* ogrej(renderer, scene, camera, [sunLight, ...(igraVasi ? [igraVasi.svetloba] : [])], igraVasi ? [hqGroup] : []);
+    if (igraVasi) vasRef.current?.pripni(igraVasi);
+    lastTime = performance.now();
+    startedAt = lastTime;
 
     if (isSoftwareGl) {
       timeoutId = window.setTimeout(() => animateFrame(performance.now()), 30);
     } else {
       rafId = window.requestAnimationFrame(animateFrame);
     }
+    yield;
 
     return () => {
       disposed = true;
@@ -4670,6 +4882,50 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       pmrem.dispose();
       renderer.dispose();
       renderer.forceContextLoss(); // sprosti 3D kontekst brskalnika
+    };
+    })();
+    // Mesto gradimo po koščkih: v ozadju po malem in nikoli med drsenjem, po vstopu hitreje.
+    const ob = () => { dotik = performance.now(); };
+    window.addEventListener('scroll', ob, { capture: true, passive: true });
+    window.addEventListener('touchmove', ob, { passive: true });
+    window.addEventListener('wheel', ob, { passive: true });
+    const korak = () => {
+      if (ustavljeno) return;
+      const zdaj = performance.now();
+      const vOzadju = !aktivnoRef.current;
+      if (!vOzadju || zdaj - dotik > 180) {
+        const meja = zdaj + (vOzadju ? 8 : 26);
+        for (;;) {
+          const k = gradnja.next();
+          if (k.done) {
+            konec = k.value;
+            if (konec) {
+              zgrajenoRef.current = true;
+              applyScreenLangFnRef.current?.(langRef.current);
+              applyInnerCoreFnRef.current?.(innerCoreModeRef.current);
+              if (ecoModeRef.current !== zacetniEco) applyEcoModeFnRef.current?.(ecoModeRef.current);
+              performance.mark('mesto-ok');
+              onPripravljenoRef.current?.(true);
+            }
+            return;
+          }
+          if (k.value === 'cakaj' || performance.now() > meja) break;
+        }
+      }
+      urnik = window.setTimeout(korak, vOzadju ? 16 : 4);
+    };
+    const zacetniEco = ecoModeRef.current;
+    urnik = window.setTimeout(korak, 0);
+    return () => {
+      ustavljeno = true;
+      window.clearTimeout(urnik);
+      window.removeEventListener('scroll', ob, { capture: true });
+      window.removeEventListener('touchmove', ob);
+      window.removeEventListener('wheel', ob);
+      onPripravljenoRef.current?.(false);
+      zgrajenoRef.current = false;
+      if (konec) konec();
+      else zasilno?.();
     };
   }, []);
 

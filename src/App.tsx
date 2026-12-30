@@ -14,6 +14,8 @@ import { buyPermanent, danesKupljeno, gemsToRx, spendOnce, watchOwned, zapisiNak
 import { dodajNagrado, izplacajNagrade, prijavljenVTrgovini } from './services/nagrade';
 import { rpcLeagueSync } from './services/supabase';
 import { Predstavitev } from './components/Predstavitev';
+import { OdpiramMesto } from './components/OdpiramMesto';
+import { SLIKE_IGRE } from './vas/slikeIgre';
 
 const FounderMigrationModal = lazy(() =>
   import('./components/FounderMigrationModal').then((m) => ({ default: m.FounderMigrationModal }))
@@ -24,6 +26,8 @@ const GooglePortalModal = lazy(() =>
 const PocketOsModal = lazy(() =>
   import('./components/PocketOsModal').then((m) => ({ default: m.PocketOsModal }))
 );
+/** Slike ostanejo v pomnilniku razpakirane, da se okna odprejo brez čakanja. */
+const slikeVShrambi: HTMLImageElement[] = [];
 const loadRxHqOffice3D = () =>
   import('./components/RxHqOffice3D').then((m) => ({ default: m.RxHqOffice3D }));
 const RxHqOffice3D = lazy(loadRxHqOffice3D);
@@ -673,24 +677,30 @@ export default function App() {
     () => initialBundle.offlineAwaySec
   );
 
-  // Quietly prefetch the 3D HQ bundle while the user views the welcome screen so entering is instant
+  // Med gledanjem začetne strani v ozadju prenesemo in po koščkih zgradimo mesto, da ga vstop samo še pokaže.
+  const [predgradi, setPredgradi] = useState<boolean>(false);
+  const [mestoOk, setMestoOk] = useState<boolean>(false);
+  const [mirno, setMirno] = useState<boolean>(false);
   useEffect(() => {
-    if (!showWelcomePage) return;
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
+    if (predgradi) return;
+    let id = 0;
+    const zacni = () => {
+      id = window.setTimeout(() => {
+        void loadRxHqOffice3D().then(() => setPredgradi(true), () => undefined);
+        SLIKE_IGRE.forEach((src) => { const i = new Image(); i.decoding = 'async'; i.src = src; void i.decode?.().catch(() => undefined); slikeVShrambi.push(i); });
+      }, 500);
     };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(() => {
-        void loadRxHqOffice3D();
-      }, { timeout: 2200 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(() => {
-      void loadRxHqOffice3D();
-    }, 1200);
-    return () => window.clearTimeout(timer);
-  }, [showWelcomePage]);
+    if (document.readyState === 'complete') zacni();
+    else window.addEventListener('load', zacni, { once: true });
+    return () => { window.clearTimeout(id); window.removeEventListener('load', zacni); };
+  }, [predgradi]);
+  // Okna ob vrnitvi počakajo, da je mesto na zaslonu in se umiri.
+  const vMestu = !showWelcomePage && mestoOk;
+  useEffect(() => {
+    if (!vMestu) { setMirno(false); return; }
+    const id = window.setTimeout(() => setMirno(true), 420);
+    return () => window.clearTimeout(id);
+  }, [vMestu]);
   const [pulseEvent, setPulseEvent] = useState<CanvasPulseEvent | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -1013,7 +1023,7 @@ export default function App() {
   };
   const miniBotProgressRef = useRef(0);
 
-  droneSceneReadyRef.current = !showWelcomePage && !showRobotStudio;
+  droneSceneReadyRef.current = vMestu && !showRobotStudio;
 
   const zapisi = useCallback((odhod?: unknown) => {
     if (!smemPisati(odhod === true)) return;
@@ -3783,9 +3793,11 @@ export default function App() {
       <Suspense fallback={null}>
         <main className="w-full h-full">
           {!showRobotStudio && !showWelcomePage && !gl3d.ok && <Office3DWait lang={lang} />}
-          {!showRobotStudio && !showWelcomePage && gl3d.ok && (
+          {!showRobotStudio && (!showWelcomePage || predgradi) && gl3d.ok && (
           <RxHqOffice3D
             key={`${`gl-${gl3d.epoch}`}-${mestoSt}`}
+            aktivno={!showWelcomePage}
+            onPripravljeno={setMestoOk}
             agents={agents}
             agentLabels={{
               scout: t.agents.scout.name,
@@ -4014,6 +4026,8 @@ export default function App() {
       )}
       </Suspense>
 
+      <OdpiramMesto lang={lang} da={!showWelcomePage && !showRobotStudio && gl3d.ok && !mestoOk} />
+
       {/* Korak 8A: RXHQ Welcome Showcase Landing View */}
       {showWelcomePage && (
         <Predstavitev
@@ -4041,10 +4055,10 @@ export default function App() {
         />
       )}
 
-      <Vodic lang={lang} t={vas} prosto={!showWelcomePage && !showRobotStudio && !cinemaMode && !showPocketOs && !showGooglePortal && !oglas && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)} naZacetek={() => nastaviPogled('pisarne', null)} />
+      <Vodic lang={lang} t={vas} prosto={mirno && !showWelcomePage && !showRobotStudio && !cinemaMode && !showPocketOs && !showGooglePortal && !oglas && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)} naZacetek={() => nastaviPogled('pisarne', null)} />
 
       {/* Korak 7: Welcome Back Offline Earnings Vault Modal */}
-      {!showWelcomePage && !cinemaMode && welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10 && (
+      {mirno && !cinemaMode && welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10 && (
         <WelcomeBackModal
           lang={lang}
           awaySeconds={welcomeBackAwaySec}
@@ -4063,7 +4077,7 @@ export default function App() {
       <ActivityReport
         lang={lang}
         signedIn={Boolean(authUser) || Boolean(import.meta.env.VITE_RX_THEME_TEST)}
-        canPopUp={!showWelcomePage && !cinemaMode && !showRobotStudio && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)}
+        canPopUp={mirno && !cinemaMode && !showRobotStudio && !(welcomeBackAwaySec > 0 && player.offlineVaultRx >= 10)}
         onReward={(mrx) => {
           setPlayer((prev) => ({ ...prev, coins: prev.coins + mrx }));
           prevzem(mrx, lang, 'mini');
