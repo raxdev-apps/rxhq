@@ -97,3 +97,6 @@ html .vas-ui .vd-tec>div{display:grid;grid-template-columns:auto 1fr auto;font-s
 html .vas-ui .vd-tec i{color:#8df0b9;justify-self:center}html .vas-ui .vd-tec .znak.znak{width:44px;height:44px;flex:none}html .vas-ui .vd-tec span:last-child{justify-content:flex-end;flex-direction:row-reverse}
 @media(min-width:700px){.vas-ui .v-dno .v-cilj.korak{position:absolute}}@media(min-width:1121px){.vas-ui .v-dno .v-cilj.korak{left:20px;bottom:20px;width:min(380px,calc(50vw - 240px))}}
 html .vas-ui .vd-tec span{gap:9px}
+/* prijava zgoraj desno: Googlov G v istem usnjenem obroču kot drugi gumbi */
+html .vas-ui .v-racun,html .vas-ui .v-racun :is(.rxc-ic,.rxc-a){background:none;border:0;box-shadow:none;border-radius:50%}
+html .vas-ui .v-racun .rxc-g.rxc-ic{width:48px;height:48px;background:url('../assets/usnje/znak.webp') center/100% 100%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}html .vas-ui .v-racun .rxc-g.rxc-ic:active{transform:scale(.94)}

@@ -1,0 +1,24 @@
+/* 3D studio v usnju in karbonu, kot druga okna v igri */
+.st3{--usn:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.4)),url('../assets/usnje/usnje.webp') 0 0/720px 144px;--rob:0 0 0 2px #2f9a5e,0 0 0 5px #11301f,0 12px 26px rgba(0,0,0,.55);--plo:linear-gradient(rgba(255,255,255,.08),rgba(255,255,255,.02) 46%,transparent 47%),linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.55)),url('../assets/usnje/k-tk.webp') center/60px auto #141816;--plr:inset 0 0 0 1.5px rgba(74,212,134,.34),inset 0 0 0 3px rgba(0,0,0,.4);font-family:Outfit,'Plus Jakarta Sans',sans-serif}
+html .st3 .rx-studio-head.rx-studio-head{height:66px;border:0!important;background:url('../assets/usnje/nit.webp') 0 100%/720px 11px repeat-x,var(--usn)!important;padding:0 12px 9px;box-shadow:0 8px 18px rgba(0,0,0,.4)}
+html .st3 .rx-studio-head button.rx-studio-head button,html .st3 .rx-studio-head button{color:#edf6ef;font-size:14px;font-weight:600}
+html .st3 .rx-studio-head>div>button{width:46px;min-width:46px;height:46px;min-height:46px;padding:0;border:0!important;border-radius:50%;background:url('../assets/usnje/znak.webp') center/100% 100%!important;justify-content:center;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+html .st3 .rx-studio-head>div>button>span{display:none!important}html .st3 .rx-studio-head>div>button>svg{width:19px;height:19px}html .st3 .rx-studio-head>div>button.st-da>svg{color:#4ad486}
+html .st3 .rx-studio-head .inline-flex:has(>button),html .st3 .rx-studio-tabs .inline-flex:has(>button){border:0;border-radius:999px;background:rgba(0,0,0,.5);box-shadow:inset 0 2px 5px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.09);padding:3px}
+html .st3 :is(.rx-studio-head .inline-flex,.rx-studio-tabs .inline-flex)>button{min-height:42px;padding:0 14px;border:0;border-radius:999px;background:none;color:#dfe9e2;white-space:nowrap}
+html .st3 :is(.rx-studio-head .inline-flex,.rx-studio-tabs .inline-flex)>button.st-da{background:linear-gradient(rgba(74,212,134,.34),rgba(74,212,134,.16))!important;box-shadow:inset 0 0 0 1.5px #4ad486;color:#fff!important}
+html .st3 .rx-studio-tabs{margin-bottom:12px;gap:9px}html .st3 .rx-studio-tabs button{font-size:14px;font-weight:600}
+html .st3 .rx-studio-tabs .inline-flex:has(>button){background:var(--usn);box-shadow:var(--rob)}
+html .st3 .rx-studio-tabs>button{min-height:48px;border:0 solid transparent;border-width:0 22px;border-image:url('../assets/usnje/k-zelen.webp') 1 56 fill/0 24px stretch;border-radius:0;background:none!important;color:#fff!important;padding:0 2px;text-shadow:0 1px 2px rgba(0,25,10,.85)}
+html .st3 .rx-studio-panel.rx-studio-panel{border:0;border-radius:22px;background:var(--usn);box-shadow:var(--rob);padding:14px;scrollbar-width:none}
+html .st3 .rx-studio-panel button{min-height:40px;height:auto;padding:0 12px;border:0!important;border-radius:13px;background:var(--plo)!important;box-shadow:var(--plr)!important;color:#edf6ef!important;font-size:14px;font-weight:600;gap:7px}
+html .st3 .rx-studio-panel button.st-da{background:linear-gradient(rgba(74,212,134,.34),rgba(74,212,134,.16)),#101512!important;box-shadow:inset 0 0 0 2px #4ad486!important;color:#fff!important}
+html .st3 .rx-studio-panel button .truncate{text-transform:capitalize}
+html .st3 .rx-studio-panel :is(span,p){font-size:14px}html .st3 .rx-studio-panel .flex-wrap>span:first-child{color:#b3c2b9}
+html .st3 .rx-studio-panel [class*='border-t']{border-color:rgba(74,212,134,.22)!important;padding-top:10px}
+html .st3 .rx-studio-panel button:active,html .st3 .rx-studio-tabs button:active{transform:translateY(1px)}
+.st3 :focus-visible{outline:3px solid #ffc93c!important;outline-offset:2px}
+@media(max-width:700px){html .st3 .rx-studio-head{padding-inline:8px!important}html .st3 .rx-studio-head .inline-flex>button{padding:0 11px}html .st3 .rx-studio-head .inline-flex>button>svg{display:none}html .st3 .rx-studio-head>div>button{width:42px;min-width:42px;height:42px;min-height:42px}html .st3 .rx-studio-panel button{min-height:44px}}
+@media(max-width:374px){html .st3 .rx-studio-head .inline-flex>button{padding:0 7px;font-size:13px!important}}
+@media(min-width:701px){html .st3 .rx-studio-panel button{min-height:36px;padding:0 11px}html .st3 div:has(>.rx-studio-panel){max-width:940px}html .st3 .rx-studio-panel .flex-wrap>.flex-wrap{gap:7px}}
+@media(max-width:700px){html .st3 .rx-studio-tabs{gap:8px}html .st3 .rx-studio-tabs .inline-flex>button{padding:0 11px;font-size:13.5px}html .st3 .rx-studio-tabs>button{border-width:0 16px;font-size:13.5px}}

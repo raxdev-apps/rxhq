@@ -1,7 +1,7 @@
 /* Predstavitev RXHQ. Nebo in zemlja sta barvi iz igre: globoko nebo, topel obzor, grafit pisarn, rumena je samo za začetek. */
 @font-face{font-family:Outfit;font-weight:100 900;font-display:swap;src:url(../assets/pisave/outfit-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
 @font-face{font-family:Outfit;font-weight:100 900;font-display:swap;src:url(../assets/pisave/outfit-latin-wght-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212}
-.pr{--nebo:#0f4452;--obzor:#ffd592;--grafit:#18212b;--plosca:#222e3a;--papir:#f4f8f6;--tih:#b7c5c6;--zacni:#ffc93c;position:fixed;inset:0;z-index:50;overflow:hidden auto;background:var(--grafit);color:var(--papir);font:500 17px/1.55 'Plus Jakarta Sans',Inter,system-ui,sans-serif;-webkit-overflow-scrolling:touch}
+.pr{--nebo:#0f4452;--obzor:#ffd592;--grafit:#0c100e;--plosca:#141816;--papir:#f4f8f6;--tih:#b3c2b9;--zacni:#ffc93c;position:fixed;inset:0;z-index:50;overflow:hidden auto;background:var(--grafit);color:var(--papir);font:500 17px/1.55 'Plus Jakarta Sans',Inter,system-ui,sans-serif;-webkit-overflow-scrolling:touch}
 .pr *{box-sizing:border-box}.pr h1,.pr h2,.pr h3,.pr p,.pr ul,.pr ol,.pr dl,.pr dd{margin:0;padding:0;list-style:none}.pr img{display:block;max-width:none}
 .pr h1,.pr h2,.pr h3{font-family:Outfit,'Plus Jakarta Sans',sans-serif;font-weight:700;color:var(--papir);text-wrap:balance}
 .pr h1{font-size:clamp(2.5rem,5.6vw,5rem);line-height:1;letter-spacing:-.025em;max-width:10.5em}.pr h2{font-size:clamp(1.8rem,3.3vw,2.9rem);line-height:1.08;letter-spacing:-.02em}.pr h3{font-size:1.3rem;line-height:1.2}
@@ -43,10 +43,25 @@
 @media(max-height:760px) and (max-width:700px){.pr-slike img{object-position:50% 0}.pr h1{font-size:2.2rem}}
 @media(prefers-reduced-motion:reduce){.pr-slike picture,.pr .pr-cta{transition:none}}
 
-.rx-lg{display:block;text-align:right;line-height:1}.rx-lg img{display:block;width:100%;height:auto}.rx-lg small{display:block;margin:3px 22% 0 0;font:600 13px Outfit,sans-serif;color:inherit}
+.rx-lg{display:block;text-align:right;line-height:1}.rx-lg img{display:block;width:100%;height:auto}.rx-lg small{display:block;margin:3px 1% 0 0;font:600 13px Outfit,sans-serif;color:inherit}
 .pr-gl .rx-lg{width:clamp(158px,19vw,250px);color:#fff}.pr-gl .rx-lg img{filter:drop-shadow(0 3px 6px #0007)}
 @media(min-width:900px){.pr-gl .rx-lg small{font-size:15px}}
+.lg-s.lg-s{display:none}html:is([data-rxui='cista'],[data-rxui='jutro']) .vas-ui .lg-s.lg-s{display:block}html:is([data-rxui='cista'],[data-rxui='jutro']) .vas-ui .lg-t.lg-t{display:none}
 /* isti videz kot v igri: karbonski gumb in usnjene ikone */
 .pr .pr-gl .pr-ik{border-radius:50%;background:url('../assets/usnje/znak.webp') center/100%;width:48px;height:48px}
 .pr button.pr-cta.pr-cta,.pr button.pr-cta.pr-cta:hover{border:0 solid transparent;border-width:0 30px;border-image:url('../assets/usnje/k-zelen.webp') 1 56 fill/0 30px stretch;border-radius:0;background:none;box-shadow:none;padding:0 10px;min-height:62px;color:#fff;text-shadow:0 1px 2px rgba(0,25,10,.85);filter:drop-shadow(0 8px 12px rgba(0,0,0,.45))}.pr button.pr-cta.pr-cta:active{transform:translateY(2px) scale(.99)}
 .pr-kdo{background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.4)),url('../assets/usnje/usnje.webp') 0 0/720px 144px}
+.pr{--usn:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.4)),url('../assets/usnje/usnje.webp') 0 0/720px 144px;--rob:0 0 0 2px #2f9a5e,0 0 0 5px #11301f,0 10px 22px rgba(0,0,0,.5);
+--plo:linear-gradient(118deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 27%,transparent 27.6%),linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.55)),url('../assets/usnje/k-tk.webp') center/78px auto #141816;--plr:inset 0 0 0 1.5px rgba(74,212,134,.38),inset 0 0 0 3px rgba(0,0,0,.45)}
+.pr{background:linear-gradient(rgba(4,8,6,.5),rgba(4,8,6,.72)),url('../assets/usnje/usnje.webp') 0 0/900px 180px #0c100e}
+.pr main>section:not(.pr-konec){position:relative}.pr main>section+section:not(.pr-konec)::before{content:"";position:absolute;left:clamp(18px,4vw,48px);right:clamp(18px,4vw,48px);top:calc(clamp(64px,9vw,128px)/2);height:11px;background:url('../assets/usnje/nit.webp') 0 0/720px 11px repeat-x;opacity:.8}
+.pr-cas p,.pr-konec label{background:var(--usn);box-shadow:var(--rob);border-radius:14px;margin-bottom:14px}.pr-cas>div{background:var(--usn);box-shadow:var(--rob);border-radius:999px;padding:7px;margin-inline:5px}.pr-cas p{margin-left:5px}
+.pr .pr-cas button{border-radius:999px;box-shadow:none}.pr .pr-cas button.da{box-shadow:none}.pr .pr-cas button[aria-pressed=true]{background:linear-gradient(rgba(74,212,134,.34),rgba(74,212,134,.16));box-shadow:inset 0 0 0 1.5px #4ad486;color:#fff}
+.pr .pr-izb button,.pr-rx dl div{background:var(--plo);box-shadow:var(--plr);border-radius:16px}.pr .pr-izb button[aria-pressed=true]{background:var(--plo);box-shadow:inset 0 0 0 2px var(--c),0 0 14px -4px var(--c)}
+.pr-kdo{box-shadow:inset 0 0 0 2px var(--c),0 0 0 3px #0c100e,0 10px 20px rgba(0,0,0,.5)}
+.pr-novo li span{background:rgba(6,10,8,.86);box-shadow:inset 0 0 0 1.5px rgba(74,212,134,.5);border-radius:999px}
+.pr-pot li>img,.pr-post>img,.pr-linija>img{box-shadow:0 0 0 2px #235c3d,0 14px 28px -8px rgba(0,0,0,.7)}
+.pr-tel{background:var(--usn);box-shadow:var(--rob)}
+.pr footer{background:url('../assets/usnje/nit.webp') 0 0/720px 11px repeat-x;padding-top:28px}
+.pr :focus-visible{outline-offset:4px}
+.pr .pr-gl .rx-lg{padding:8px 14px 8px 8px;border-radius:20px;background:var(--usn);box-shadow:var(--rob)}.pr-gl .rx-lg img{filter:none!important}

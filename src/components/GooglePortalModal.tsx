@@ -39,6 +39,7 @@ import { AppIcon } from './AppIcon';
 import { ThemePicker } from './ThemePicker';
 import znakPortal from '../assets/usnje/portal.webp';
 import znakOdprt from '../assets/usnje/portal-odprt.webp';
+import znakPrazen from '../assets/usnje/znak.webp';
 
 
 /** Znak RX Portala: isti kot na raxdevlab.com. Odprt portal ima zelen rob. */
@@ -112,7 +113,10 @@ export const RxPortalHubButton: React.FC<{
           aria-hidden="true"
         />
       )}
-      <RxPortalEmblem active={isInverted} className="w-full h-full" />
+      {/* gost vidi barvni G, da takoj ve, da je to prijava z Google; po prijavi je tu znak RX */}
+      {isInverted ? <RxPortalEmblem active className="w-full h-full" /> : (
+        <span className="relative grid place-items-center w-full h-full rounded-full" style={{ background: `url(${znakPrazen}) center/100% 100%` }} aria-hidden="true"><GoogleGLogo className="w-[46%] h-[46%]" /></span>
+      )}
     </button>
   );
 };

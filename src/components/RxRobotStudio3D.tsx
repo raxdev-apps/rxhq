@@ -6,13 +6,13 @@ import { ROBOT_STILLS } from '../three/robotStills';
 import { startRenderer } from '../three/safeRenderer';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import './studio.css';
 import { RxHqVoxelLogo, drawRxHqVoxelLogoCanvas } from './RxHqVoxelLogo';
 import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
   Coffee,
-  Download,
   Footprints,
   Laptop,
   Maximize2,
@@ -110,11 +110,11 @@ function drawBigStudioCanvas(
     { bg0: string; bg1: string; grid: string; border: string; sub: string }
   > = {
     cyber: {
-      bg0: '#060a12',
-      bg1: '#0c1828',
-      grid: 'rgba(56, 189, 248, 0.12)',
+      bg0: '#070c0a',
+      bg1: '#0e1b15',
+      grid: 'rgba(74, 212, 134, 0.10)',
       border: opts.accentHex,
-      sub: '#94a3b8',
+      sub: '#a9bdb1',
     },
     oled: {
       bg0: '#030406',
@@ -188,7 +188,7 @@ function drawBigStudioCanvas(
   ctx.textAlign = 'right';
   ctx.fillStyle = pal.sub;
   ctx.font = '700 22px monospace';
-  ctx.fillText('LIVE CONFIGURATOR · 60 FPS', W - 56, 76);
+  ctx.fillText(opts.lang === 'sl' ? 'OBLECI ROBOTKA' : 'DRESS YOUR ROBOT', W - 56, 76);
   ctx.textAlign = 'left';
 
   // Left Live Spec Card on Big Screen
@@ -1224,25 +1224,6 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
     }
   };
 
-  const handleDownloadZipBackup = async () => {
-    soundEngine.playTap();
-    try {
-      const res = await fetch('/exports/rxhq-bothq-backup.zip', { cache: 'no-store' });
-      if (!res.ok) return;
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'rxhq-bothq-backup.zip';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    } catch {
-      // ignore download errors
-    }
-  };
-
   const headerSubtitle =
     viewMode === 'corner'
       ? t.studio3d.cornerTitle
@@ -1251,7 +1232,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
         : `${t.studio3d.heroSubtitle} · ${activeCopy.name}`;
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#07090B] text-[#FAF9F5] select-none overflow-hidden">
+    <div className="st3 fixed inset-0 z-40 bg-[#07090B] text-[#FAF9F5] select-none overflow-hidden">
       {/* Live RAXDEV Portal & Google Menu Backdrop when previewing the Bottom-Right Corner Companion */}
       {viewMode === 'corner' && (
         <div className="fixed inset-0 z-10 pt-[72px] px-4 sm:px-8 flex flex-col items-center justify-center bg-[#06080A]">
@@ -1293,7 +1274,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                   onClick={() => handleTriggerEffect('vortex')}
                   className={`min-h-[36px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     tapEffect === 'vortex'
-                      ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                      ? 'st-da border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
                       : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
                   }`}
                 >
@@ -1305,7 +1286,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                   onClick={() => handleTriggerEffect('pop3x')}
                   className={`min-h-[36px] px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     tapEffect === 'pop3x'
-                      ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                      ? 'st-da border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
                       : 'border-white/10 bg-white/5 text-neutral-300 hover:text-white'
                   }`}
                 >
@@ -1420,7 +1401,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
               }}
               className={`min-h-[32px] px-2 sm:px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'single'
-                  ? 'bg-[#22C55E] text-black font-semibold'
+                  ? 'st-da bg-[#22C55E] text-black font-semibold'
                   : 'text-neutral-300 hover:text-white'
               }`}
             >
@@ -1435,7 +1416,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
               }}
               className={`min-h-[32px] px-2 sm:px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'lineup'
-                  ? 'bg-[#22C55E] text-black font-semibold'
+                  ? 'st-da bg-[#22C55E] text-black font-semibold'
                   : 'text-neutral-300 hover:text-white'
               }`}
             >
@@ -1451,7 +1432,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
               }}
               className={`min-h-[32px] px-2 sm:px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 viewMode === 'corner'
-                  ? 'bg-[#22C55E] text-black font-semibold'
+                  ? 'st-da bg-[#22C55E] text-black font-semibold'
                   : 'text-neutral-300 hover:text-white'
               }`}
             >
@@ -1470,7 +1451,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                 }}
                 className={`min-h-[36px] min-w-[36px] px-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                   autoSpin
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                    ? 'st-da border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                     : 'border-white/10 bg-white/5 text-neutral-400 hover:text-white'
                 }`}
                 title={t.studio3d.autoSpin}
@@ -1494,15 +1475,6 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
               </button>
             </>
           )}
-          <button
-            type="button"
-            onClick={handleDownloadZipBackup}
-            className="min-h-[36px] px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-xs font-semibold text-emerald-300 hidden sm:inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            title={lang === 'sl' ? 'Prenesi ZIP backup' : 'Download ZIP backup'}
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Backup .zip</span>
-          </button>
         </div>
       </header>
 
@@ -1532,7 +1504,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                   }}
                   className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     dockTab === 'customize'
-                      ? 'bg-[#22C55E] text-black'
+                      ? 'st-da bg-[#22C55E] text-black'
                       : 'text-neutral-300 hover:text-white'
                   }`}
                 >
@@ -1547,7 +1519,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                   }}
                   className={`px-2.5 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                     dockTab === 'animate'
-                      ? 'bg-[#22C55E] text-black'
+                      ? 'st-da bg-[#22C55E] text-black'
                       : 'text-neutral-300 hover:text-white'
                   }`}
                 >
@@ -1572,7 +1544,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                       onClick={() => handleSelectAgent(id)}
                       className={`min-h-[34px] px-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-500/18 border-emerald-400/80 text-white'
+                          ? 'st-da bg-emerald-500/18 border-emerald-400/80 text-white'
                           : 'bg-[#12161F] border-white/8 text-neutral-300 hover:bg-white/8 hover:text-white'
                       }`}
                     >
@@ -1580,7 +1552,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                         className="w-2 h-2 rounded-full shrink-0"
                         style={{ backgroundColor: dotColor }}
                       />
-                      <span className="truncate">{t.agents[id].name}</span>
+                      <span className="truncate">{t.agents[id].name.replace(/ RXDEV\d$/, '').toLowerCase()}</span>
                     </button>
                   );
                 })}
@@ -1608,7 +1580,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                             title={swLabel}
                             className={`h-7 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                               active
-                                ? 'bg-white/12 border-emerald-400 text-white font-semibold'
+                                ? 'st-da bg-white/12 border-emerald-400 text-white font-semibold'
                                 : 'bg-[#12161F] border-white/10 text-neutral-300 hover:border-white/30'
                             }`}
                           >
@@ -1662,7 +1634,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                           }}
                           className={`h-7 px-2.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                             shellFinish === fin.id
-                              ? 'bg-emerald-500/18 border-emerald-400 text-white font-semibold'
+                              ? 'st-da bg-emerald-500/18 border-emerald-400 text-white font-semibold'
                               : 'bg-[#12161F] border-white/10 text-neutral-300 hover:text-white'
                           }`}
                         >
@@ -1695,7 +1667,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                           }}
                           className={`h-7 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                             innerCoreMode === opt.id
-                              ? 'bg-emerald-500/18 border-emerald-400 text-white font-semibold'
+                              ? 'st-da bg-emerald-500/18 border-emerald-400 text-white font-semibold'
                               : 'bg-[#12161F] border-white/10 text-neutral-300 hover:text-white'
                           }`}
                         >
@@ -1732,7 +1704,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                           }}
                           className={`h-7 px-2.5 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
                             backdropTheme === th.id
-                              ? 'bg-sky-500/20 border-sky-400 text-sky-200 font-semibold'
+                              ? 'st-da bg-sky-500/20 border-sky-400 text-sky-200 font-semibold'
                               : 'bg-[#12161F] border-white/10 text-neutral-300 hover:text-white'
                           }`}
                         >
@@ -1762,7 +1734,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                           }}
                           className={`h-7 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                             lightingMood === lm.id
-                              ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-semibold'
+                              ? 'st-da bg-amber-500/20 border-amber-400 text-amber-200 font-semibold'
                               : 'bg-[#12161F] border-white/10 text-neutral-300 hover:text-white'
                           }`}
                         >
@@ -1788,9 +1760,9 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                             className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                               active
                                 ? btn.id === 'overdrive'
-                                  ? 'bg-amber-400 text-black border-amber-300 font-semibold'
+                                  ? 'st-da bg-amber-400 text-black border-amber-300 font-semibold'
                                   : btn.id === 'rest'
-                                    ? 'bg-sky-400 text-black border-sky-300 font-semibold'
+                                    ? 'st-da bg-sky-400 text-black border-sky-300 font-semibold'
                                     : 'bg-[#22C55E] text-black border-[#4ADE80] font-semibold'
                                 : 'bg-[#12161F] border-white/8 text-neutral-300 hover:bg-white/10 hover:text-white'
                             }`}
@@ -1808,7 +1780,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                         onClick={() => handleTriggerEffect('vortex')}
                         className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                           tapEffect === 'vortex'
-                            ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                            ? 'st-da border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
                             : 'border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/18 text-emerald-300'
                         }`}
                       >
@@ -1820,7 +1792,7 @@ export const RxRobotStudio3D: React.FC<RxRobotStudio3DProps> = ({
                         onClick={() => handleTriggerEffect('pop3x')}
                         className={`min-h-[34px] px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                           tapEffect === 'pop3x'
-                            ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
+                            ? 'st-da border-amber-400/70 bg-amber-500/20 text-amber-200'
                             : 'border-white/12 bg-white/6 hover:bg-white/12 text-neutral-200'
                         }`}
                       >

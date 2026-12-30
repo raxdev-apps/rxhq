@@ -37,6 +37,7 @@ import type { AgentId, AgentState, GoldenCrate, Lang } from '../types/bothq';
 import { MeetingRoomBriefCard } from './MeetingRoomBriefCard';
 import kovanecRx from '../assets/znaki/rx-ploskev.webp';
 import { drawRxHqVoxelLogoCanvas } from './RxHqVoxelLogo';
+import { narisiRaxdevlab } from '../utils/rxHqVoxelLogoCore';
 import {
   createModernWorkstationProp,
   type ModernWorkstationProp,
@@ -403,9 +404,9 @@ function drawBoardroomScreenCanvas(canvas: HTMLCanvasElement, lang: 'sl' | 'en')
   if (!ctx) return;
 
   const grad = ctx.createLinearGradient(0, 0, 1024, 448);
-  grad.addColorStop(0, '#0a0f18');
-  grad.addColorStop(0.5, '#111827');
-  grad.addColorStop(1, '#09131c');
+  grad.addColorStop(0, '#080d0b');
+  grad.addColorStop(0.5, '#101a15');
+  grad.addColorStop(1, '#08110d');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 1024, 448);
 
@@ -476,7 +477,7 @@ function drawBoardroomScreenCanvas(canvas: HTMLCanvasElement, lang: 'sl' | 'en')
         ];
 
   cols.forEach((c) => {
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillStyle = 'rgba(8, 16, 12, 0.85)';
     ctx.fillRect(c.x, 114, 288, 286);
     ctx.strokeStyle = 'rgba(255,255,255,0.14)';
     ctx.lineWidth = 2;
@@ -558,7 +559,7 @@ function drawStudioWallScreenCanvas(canvas: HTMLCanvasElement, lang: 'sl' | 'en'
   ctx.fillText('LIVE COLOR & ANIMATION LAB', 506, 71);
 
   // Left panel: Color palette swatches
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+  ctx.fillStyle = 'rgba(8, 16, 12, 0.78)';
   ctx.fillRect(46, 114, 290, 276);
   ctx.strokeStyle = 'rgba(255,255,255,0.14)';
   ctx.lineWidth = 2;
@@ -617,7 +618,7 @@ function drawStudioWallScreenCanvas(canvas: HTMLCanvasElement, lang: 'sl' | 'en'
   ctx.textAlign = 'left';
 
   // Right panel: Lighting & Pose Controls readout
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+  ctx.fillStyle = 'rgba(8, 16, 12, 0.78)';
   ctx.fillRect(720, 114, 258, 276);
   ctx.strokeStyle = 'rgba(255,255,255,0.14)';
   ctx.lineWidth = 2;
@@ -677,8 +678,8 @@ function createHqSignTexture(): THREE.CanvasTexture {
     // Subtle dark emerald radial backdrop behind the voxel wordmark
     const bgGrad = ctx.createLinearGradient(0, 0, 512, 128);
     bgGrad.addColorStop(0, '#07140d');
-    bgGrad.addColorStop(0.55, '#0c151d');
-    bgGrad.addColorStop(1, '#101622');
+    bgGrad.addColorStop(0.55, '#0b1510');
+    bgGrad.addColorStop(1, '#0e1713');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 512, 128);
     ctx.strokeStyle = 'rgba(34, 197, 94, 0.62)';
@@ -692,10 +693,8 @@ function createHqSignTexture(): THREE.CanvasTexture {
     ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
     ctx.fillRect(divX, 34, 2, 60);
 
-    ctx.fillStyle = '#cbd5e1';
-    ctx.font = '700 18px monospace';
-    ctx.fillText('RAXDEV', divX + 18, 59);
-    ctx.fillStyle = '#4ade80';
+    narisiRaxdevlab(ctx, divX + 18, 40, 19);
+    ctx.fillStyle = '#f4f6f2';
     ctx.font = '600 16px monospace';
     ctx.fillText('HEADQUARTERS', divX + 18, 84);
   }
@@ -815,9 +814,7 @@ function createFloorEmblemTexture(): THREE.CanvasTexture {
     ctx.textBaseline = 'middle';
     ctx.fillText('RX', 128, 118);
 
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.85)';
-    ctx.font = 'bold 20px monospace';
-    ctx.fillText('RAXDEV HQ', 128, 164);
+    narisiRaxdevlab(ctx, 68, 152, 15);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1309,21 +1306,21 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     );
     const plinthMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x11151d,
+        color: 0x101613,
         roughness: 0.65,
         metalness: 0.25,
       })
     );
     const wallMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x1e2430,
+        color: 0x1d2823,
         roughness: 0.72,
         metalness: 0.1,
       })
     );
     const wallTrimMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x2f3746,
+        color: 0x2f3d36,
         roughness: 0.42,
         metalness: 0.42,
       })
@@ -1620,9 +1617,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     const boardFloorMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x161b26,
-        roughness: 0.48,
-        metalness: 0.12,
+        map: floorTex,
+        roughness: 0.5,
+        metalness: 0.04,
       })
     );
     const boardFloor = new THREE.Mesh(
@@ -1735,7 +1732,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     // Executive Woven Area Rug under Conference Table
     const boardRugMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x1e293b,
+        color: 0x2c6a48,
         roughness: 0.9,
         metalness: 0.02,
       })
@@ -1805,7 +1802,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
     const padGeom = trackG(new THREE.BoxGeometry(0.28, 0.018, 0.38));
     const chairLeatherMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x272d3a,
+        color: 0x2f4538,
         roughness: 0.56,
         metalness: 0.12,
       })
@@ -1886,9 +1883,9 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     const studioStageFloorMat = trackM(
       new THREE.MeshStandardMaterial({
-        color: 0x121824,
-        roughness: 0.44,
-        metalness: 0.16,
+        map: floorTex,
+        roughness: 0.5,
+        metalness: 0.04,
       })
     );
     const studioFloor = new THREE.Mesh(
@@ -1902,7 +1899,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
     const cyanStudioGlowMat = trackM(
       new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
+        color: 0x4ad486,
         toneMapped: false,
       })
     );

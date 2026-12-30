@@ -6,7 +6,9 @@ export interface Gib{m:Modul;tip:'gor'|'kolo'|'vrt'|'dvig'|'nihaj';p:[number,num
 interface Dod{gib:(tip:Gib['tip'],p:[number,number,number],a:number,v:number,streha?:boolean)=>Modul;dim:[number,number,number,number][];st:Modul}
 const B=['#35d07f','#e23d45','#3d9bf5','#ff7f3f','#a468f5','#f1b63a'];
 /** Znak RX iz kock. */
-function rx(m:Modul,x:number,y:number,z:number,s:number,k1:K='barvno',c1='#35d07f',c2='#ffffff',k2:K=k1){['####..#...#','#...#..#.#.','####....#..','#..#...#.#.','#...#.#...#'].forEach((v,j)=>[...v].forEach((q,i)=>{if(q==='#')m.b(i<5?k1:k2,x+(i-5)*s,y+(4-j)*s,z,s*.92,s*.92,s*.8,{c:i<5?c1:c2,r:.03})}))}
+/* RX kot v znaku RAXDEVLAB: bele kocke, vmes nekaj zelenih. Na svetli palači so črke temne. */
+const ZEL=new Set([2,14,22,36,16,29,53]);
+function rx(m:Modul,x:number,y:number,z:number,s:number,k1:K='barvno',c1='#35d07f',c2='#ffffff',k2:K=k1){['####..#...#','#...#..#.#.','####....#..','#..#...#.#.','#...#.#...#'].forEach((v,j)=>[...v].forEach((q,i)=>{if(q==='#')m.b(i<5?k1:k2,x+(i-5)*s,y+(4-j)*s,z,s*.92,s*.92,s*.8,{c:ZEL.has(i+j*11)?c1:c2,r:.03})}))}
 /** Lijaki za materiale: toliko, kolikor barv ta Kovnica že jemlje. */
 function lijaki(m:Modul,n:number,z:number,k:K,s=1){for(let i=0;i<n;i++){const x=(i-(n-1)/2)*1.7*s;m.b(k,x,.34,z,1.35*s,.8*s,1.2*s,{r:.06,c:'#8a5a34'}).b('barvno',x,.34+.8*s,z,1.42*s,.14,1.27*s,{r:.04,c:B[i]}).kocka('barvno',x,.34+.86*s,z,.7*s,.25*i,B[i])}}
 function streha(m:Modul,k:K,w:number,d:number,y:number,h:number,z:number,o:any={}){const l=Math.hypot(d/2+.5,h),a=Math.atan2(h,d/2+.5),n=o.n||12;for(const s of[-1,1])for(let i=0;i<n;i++)m.b(k,-w/2-.4+(w+.8)*(i+.5)/n,y+h/2-.05+(i%2)*.045,z+s*(d/2+.5)/2,(w+.8)/n-.03,.14,l+.1,{rx:s*a,c:o.c?o.c[i%o.c.length]:undefined});m.b(o.sleme||k,0,y+h+.02,z,w+1,.18,.4,{r:.04,c:o.cs})}
@@ -69,7 +71,7 @@ const V:((m:Modul,d:Dod)=>void)[]=[
   m.v('barvno',0,5.9,Z-.4,2.9,2.9,1.7,{s:32,c:'#f4efe5'});for(let i=0;i<12;i++){const f=i/12*6.283;m.v('medenina',Math.cos(f)*2.98,5.95,Z-.4+Math.sin(f)*2.98,.13,.13,1.6,{s:10})}m.v('medenina',0,7.55,Z-.4,3.2,3.2,.2,{s:32});for(let i=0;i<9;i++){const a=i/9*1.45,b=(i+1)/9*1.45;m.v('medenina',0,7.75+Math.sin(a)*2.9,Z-.4,Math.cos(b)*2.95,Math.cos(a)*2.95,(Math.sin(b)-Math.sin(a))*2.9+.01,{s:32})}m.v('medenina',0,10.55,Z-.4,.35,.45,.6,{s:16});d.gib('vrt',[0,11.15,Z-.4],1,.8,true).kocka('sij',0,0,0,.8,0,'#35d07f');
   // trezorska vrata, kovnica in zlate palice
   m=o;  m.v('jeklo',0,2.7-.2,Z-D/2+.4,1.7,1.7,.4,{rx:Math.PI/2,s:36}).t('medenina',0,2.7,Z-D/2+.72,1.35,.1).t('medenina',0,2.7,Z-D/2+.85,.55,.07);for(let i=0;i<3;i++)m.b('medenina',0,2.02,Z-D/2+.85,.09,1.36,.08,{rz:i*Math.PI/3});for(const s of[-1,1]){for(let r=0;r<4;r++)for(let i=0;i<4-r;i++)m.b('medenina',s*3.6+(i-(3-r)/2)*.72,.84+r*.3,Z-.6,.64,.28,1.3,{r:.04});kovanci(m,s*1.9,.84,Z+1);m.luc(s*5.2,Z+2.2,1.2,.82)}
-  rx(d.st,0,6.02,Z+D/2+1.62,.27,'medenina','#35d07f','#ffffff');for(const s of[-1,1])m.rastlina(s*7.2,3.6,1.7,.25);lijaki(m,6,4.9,'medenina',.92)},
+  rx(d.st,0,6.02,Z+D/2+1.62,.27,'medenina','#2ea864','#22302a');for(const s of[-1,1])m.rastlina(s*7.2,3.6,1.7,.25);lijaki(m,6,4.9,'medenina',.92)},
 ];
 export const RAZLICIC=V.length;
 export interface Zgradba{m:Modul;streha:Modul;gib:Gib[];dim:[number,number,number,number][]}
