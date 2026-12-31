@@ -6,7 +6,7 @@ import { getRaxdevBridge } from './raxdevBridge';
 
 export interface Prijatelj { n: number; ime: string | null; min: number; danes: boolean; dobil: number }
 export interface NagradaPovabila { id: number; kaj: 'prijava' | 'minute'; gems: number; ime: string | null; at: string }
-export interface Ekipa { dnevnik?: NagradaPovabila[]; m1?: number; m2?: number; koda: string; ime: string | null; skrit: boolean; stevilo: number; danes: number; diamanti: number; gems: number; okna: number[]; prijatelji: Prijatelj[] }
+export interface Ekipa { povezava?: string | null; dnevnik?: NagradaPovabila[]; m1?: number; m2?: number; koda: string; ime: string | null; skrit: boolean; stevilo: number; danes: number; diamanti: number; gems: number; okna: number[]; prijatelji: Prijatelj[] }
 
 let ekipa: Ekipa | null = null, uid = '', zadnjic = 0, tece = false;
 const poslusalci = new Set<() => void>();
@@ -43,7 +43,7 @@ export async function skrijIme(da: boolean): Promise<void> {
   try { await getSupabaseClient().rpc('rx_povabi_skrij', { p: da }); } catch { /* osvežitev pokaže pravo stanje */ }
   await osveziEkipo(true);
 }
-export const povezava = () => `https://raxdevlab.com/rxhq/?p=${ekipa?.koda ?? ''}`;
+export const povezava = () => `https://raxdevlab.com/rxhq/?${ekipa?.povezava || `p=${ekipa?.koda ?? ''}`}`;
 export async function kopirajPovezavo(): Promise<boolean> {
   try { await navigator.clipboard.writeText(povezava()); return true; } catch {
     const e = document.createElement('textarea'); e.value = povezava(); e.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* ni na voljo */ } e.remove(); return ok;
