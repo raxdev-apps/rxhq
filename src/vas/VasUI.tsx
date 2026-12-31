@@ -25,6 +25,7 @@ import { ROBOT_STILLS } from '../three/robotStills';
 import { usePorocilo } from '../services/activity';
 import { soundEngine } from '../services/sound';
 import { ponoviVodic } from './Vodic';
+import { Energija } from './Energija';
 import { setUiTheme, useUiTheme } from '../theme/uiTheme';
 import type { AgentLogItem } from '../types/bothq';
 import znakPortal from '../assets/usnje/portal.webp';
@@ -41,7 +42,7 @@ import './usnje.css';
 
 const KOV_SLIKA = [kov1, kov2, kov3, kov4, kov5, kov6];
 
-export type Okno = NonNullable<Izbor> | { v: 'vec' | 'nar' | 'sir' | 'nas' | 'mesto' | 'soba' | 'pomoc' | 'mat' | 'nag' | 'den' | 'trg' | 'dod' | 'dne'; i: number } | null;
+export type Okno = NonNullable<Izbor> | { v: 'vec' | 'nar' | 'sir' | 'nas' | 'mesto' | 'soba' | 'pomoc' | 'mat' | 'nag' | 'den' | 'trg' | 'dod' | 'dne' | 'ene'; i: number } | null;
 export interface VasAkcije {
   poberi: () => void;
   dvigniPis: (i: number) => void;
@@ -135,7 +136,7 @@ export const VasUI: React.FC<Props> = (p) => {
   const w0 = window.innerWidth < 700;
   /** Kratek zapis za ozka mesta: 52k namesto 52 tisoč. */
   const kr = (n: number) => G.st(n, lang, true).replace(' tisoč', 'k'), naUro = G.mrxUra(t) + (G.linOdprta(t) ? G.linUra(t, false) * G.SKATLA : 0);
-  const kor = G.korak(t), c = G.cilj(t, p.mrx, lang), sf = Math.floor(t.sef), poln = t.sef >= G.sefMax(t) - 1, turbo = p.turboDo ? Math.max(0, (p.turboDo - Date.now()) / 36e5) : 0;
+  const turboOk = t.post[0] >= 10 || G.krog(t) > 0, kor = G.korak(t), c = G.cilj(t, p.mrx, lang), sf = Math.floor(t.sef), poln = t.sef >= G.sefMax(t) - 1, turbo = p.turboDo ? Math.max(0, (p.turboDo - Date.now()) / 36e5) : 0;
   const budne = G.ROB.map((_, i) => i).filter((i) => i < G.kovBarv(t) || t.post[i]), polnost = budne.reduce((x, i) => x + G.zaloga(t, i), 0) / budne.length;
   const imaDen = t.post[0] > 0 || G.krog(t) > 0;
   const star = G.krog(t) > 0, a2 = star || t.post[0] >= 10, a3 = star || t.pis[1] > 0, a4 = star || t.pis[2] > 0, a5 = G.barv(t) === G.N, lin = G.linOdprta(t), narOk = a4 && !lin ? t.nar.l.filter((o) => G.lahkoNar(t, o)).length : 0;
@@ -171,7 +172,8 @@ export const VasUI: React.FC<Props> = (p) => {
     const i = okno.i, r = G.ROB[i] ?? G.ROB[0], ime = r.ime[lang], mat = r.mat[lang], rod = r.rod[lang];
     if (okno.v === 'mat') return { n: L('Materiali', 'Materials'), p: L('dotik te pelje v delavnico', 'tap one to go to its workshop'), ik: <Ikona k={0} c={G.ROB[0].c} />, t: <div className="m-l">{G.ROB.map((x, k) => t.pis[k] ? <button type="button" key={x.id} onClick={() => nastavi('vas', { v: 'post', i: k })}><Ikona k={k} c={x.c} /><span><span><b>{x.mat[lang]}</b><b>{st(t.mat[k])}</b></span><Crta d={t.his[k] ? G.zaloga(t, k) && t.nad[k] >= G.NADSTROPIJ ? G.zaloga(t, k) : t.mat[k] / G.drzi(t, k) : Math.min(1, t.mat[k] / G.HIS_CENA[k])} c={x.c} /><small>+{st(G.proizv(t, k) * (turbo > 0 ? 2 : 1))} {L('na uro', 'per hour')}{t.his[k] && G.polnoSkl(t, k) ? L(', skladišče je polno', ', the warehouse is full') : ''}</small></span></button>
       : <button type="button" key={x.id} className="zakl" onClick={() => nastavi('pisarne', { v: 'pis', i: k })}><Ikona k={k} c={x.c} /><span><b>{x.mat[lang]}</b><small>{L(`ko zbudiš: ${x.ime.sl}`, `when the ${x.ime.en} wakes up`)}</small></span><N k="klj" s={20} /></button>)}</div> };
-    if (okno.v === 'nag') return { n: L('Nagrade', 'Rewards'), p: nagSt ? `${nagSt} ${L(nagSt === 1 ? 'čaka nate' : nagSt === 2 ? 'čakata nate' : nagSt < 5 ? 'čakajo nate' : 'čaka nate', 'waiting for you')}` : L('vse je pobrano', 'all collected'), ik: <N k="dar" s={27} c="#ffc93c" />, t: <Nagrade lang={lang} {...p.nag} odprto={{ naloge: a2, liga: a3, predlogi: a4 }} turbo={{ do: turbo, energija: p.energy, f: akcije.turbo }} sestanek={() => akcije.odpri('sestanek')} /> };
+    if (okno.v === 'nag') return { n: L('Nagrade', 'Rewards'), p: nagSt ? `${nagSt} ${L(nagSt === 1 ? 'čaka nate' : nagSt === 2 ? 'čakata nate' : nagSt < 5 ? 'čakajo nate' : 'čaka nate', 'waiting for you')}` : L('vse je pobrano', 'all collected'), ik: <N k="dar" s={27} c="#ffc93c" />, t: <Nagrade lang={lang} {...p.nag} odprto={{ naloge: a2, liga: a3, predlogi: a4 }} turbo={{ do: turbo, energija: p.energy, f: () => nastavi(pogled, { v: 'ene', i: 0 }) }} sestanek={() => akcije.odpri('sestanek')} /> };
+    if (okno.v === 'ene') return { n: L('Energija', 'Energy'), p: L('poganja 2× Turbo', 'it powers 2× Turbo'), ik: <N k="str" s={27} c="#ffc93c" />, z: Math.floor(p.energy), t: <Energija lang={lang} odprt={turboOk} energija={p.energy} turbo={turbo} niz={p.nag.niz} vklopi={akcije.turbo} nagrade={() => nastavi(pogled, { v: 'nag', i: 0 })} trgovina={() => nastavi(pogled, { v: 'trg', i: 0 })} /> };
     if (okno.v === 'den') return { n: L('Denarnica', 'Wallet'), p: L('zamenjaj in porabi', 'convert and spend'), ik: <N k="me" s={27} w={2.4} c="#ffc93c" />, t: <Denarnica lang={lang} mrx={p.mrx} rx={p.rx} gems={p.gems} {...p.den} trgovina={() => nastavi(pogled, { v: 'trg', i: 0 })} dodaj={EVRI ? () => nastavi(pogled, { v: 'dod', i: 0 }) : undefined} /> };
     if (okno.v === 'dod') return { n: L('Dodaj diamante', 'Add diamonds'), p: L('veljajo v vseh igrah RAXDEV', 'they work in every RAXDEV game'), ik: <Ikona k="dia" />, t: <Diamanti lang={lang} gems={p.gems} racun={getRaxdevBridge().getUser()?.email ?? null} /> };
     if (okno.v === 'trg') return { n: L('Trgovina', 'Shop'), p: `${L('imaš', 'you have')} ${st(p.rx)} RX ${L('in', 'and')} ${st(p.gems)} ${L('diam.', 'diamonds')}`, ik: <N k="vre" s={27} c="#ffc93c" />, t: <Trgovina lang={lang} rx={p.rx} gems={p.gems} {...p.trg} /> };
@@ -267,7 +269,7 @@ export const VasUI: React.FC<Props> = (p) => {
   };
 
   const prejsnje = pot.l[pot.l.length - 1];
-  const imeOkna = (o: NonNullable<Okno>) => ({ vec: L('Meni', 'Menu'), nas: L('Nastavitve', 'Settings'), nag: L('Nagrade', 'Rewards'), den: L('Denarnica', 'Wallet'), dod: L('Dodaj diamante', 'Add diamonds'), trg: L('Trgovina', 'Shop'), mat: L('Materiali', 'Materials'), kov: L('Kovnica', 'Mint'), skl: L('Skladišče', 'Warehouse'), nar: L('Naročila', 'Orders'), sir: L('Širitev', 'Expansion'), dom: L('Dom prijateljev', "Friends' House"), post: G.ROB[o.i]?.postaja[lang], pis: G.ROB[o.i]?.ime[lang] } as Record<string, string>)[o.v] ?? '';
+  const imeOkna = (o: NonNullable<Okno>) => ({ vec: L('Meni', 'Menu'), nas: L('Nastavitve', 'Settings'), nag: L('Nagrade', 'Rewards'), den: L('Denarnica', 'Wallet'), dod: L('Dodaj diamante', 'Add diamonds'), trg: L('Trgovina', 'Shop'), mat: L('Materiali', 'Materials'), ene: L('Energija', 'Energy'), kov: L('Kovnica', 'Mint'), skl: L('Skladišče', 'Warehouse'), nar: L('Naročila', 'Orders'), sir: L('Širitev', 'Expansion'), dom: L('Dom prijateljev', "Friends' House"), post: G.ROB[o.i]?.postaja[lang], pis: G.ROB[o.i]?.ime[lang] } as Record<string, string>)[o.v] ?? '';
   const v = vsebina(), sefD = t.odp ? t.sef / G.sefMax(t) : 0, orah = sefD >= ORAH_OD, zeton = 'var(--kov)';
   const zavih = (k: 'vas' | 'pisarne' | 'nag' | 'vec', akt1: boolean, ik: string, n: string, pika: number | boolean, f: () => void, zakl = false) => <button type="button" data-z={k} aria-pressed={akt1} disabled={zakl} onClick={f}><N k={zakl ? 'klj' : ik} s={zakl ? 20 : 23} />{n}{pika ? <i className={typeof pika === 'number' ? '' : 'p'}>{typeof pika === 'number' ? pika : ''}</i> : null}</button>;
   const meniOkna = okno && ['vec', 'nas', 'pomoc', 'dne', 'trg', 'mesto', 'sir', 'nar'].includes(okno.v), brezZav = okno && ['den', 'nag', 'mat'].includes(okno.v);
@@ -294,7 +296,7 @@ export const VasUI: React.FC<Props> = (p) => {
           {p.zaboj && <button type="button" onClick={akcije.zaboj} aria-label={L('Zlati zaboj', 'Golden crate')}><N k="dar" s={25} /></button>}
           {novih > 0 && <button type="button" onClick={naDom} aria-label={L('Nov prijatelj', 'New friend')}><N k="dom" s={25} /></button>}
           {p.dron && <button type="button" onClick={akcije.dron} aria-label={L('VIP dron', 'VIP drone')}><N k="dron" s={25} /></button>}
-          {turbo > 0 && <span><N k="str" s={15} />{G.cas(turbo, lang)}</span>}
+          {(turbo > 0 || turboOk) && <button type="button" className={`v-ene${turbo > 0 ? ' tece' : ''}`} onClick={() => nastavi(pogled, { v: 'ene', i: 0 })} aria-label={turbo > 0 ? L(`2× Turbo teče še ${G.cas(turbo, lang)}`, `2× Turbo is on for ${G.cas(turbo, lang)}`) : `${L('Energija', 'Energy')}: ${Math.floor(p.energy)}`}><N k="str" s={17} />{turbo > 0 ? G.cas(turbo, lang) : Math.floor(p.energy)}</button>}
         </div>}
       </header>
       {v && <section className={`v-okno o-${okno!.v}`} aria-label={v.n}><div className={`v-deska${v.img && !prejsnje ? ' z-img' : ''}`}>{prejsnje ? <button type="button" className="v-nazaj" aria-label={`${L('Nazaj', 'Back')}: ${imeOkna(prejsnje.o)}`} onClick={nazaj}><N k="naz" s={26} w={2.8} /></button> : v.img ? <img src={v.img} alt="" className={v.spi ? 'spi' : ''} /> : <i>{v.ik}</i>}<div><h2>{v.n}</h2>{v.p && <p>{v.p}</p>}</div>{v.z !== undefined && <strong>{v.z}</strong>}<button type="button" className="v-zapri" aria-label={L('Zapri', 'Close')} onClick={zapri}><N k="x" s={24} w={2.6} /></button></div><div className="v-telo" ref={telo} onScroll={(e) => { yR.current = e.currentTarget.scrollTop; }}>{v.t}</div></section>}

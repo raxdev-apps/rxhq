@@ -73,6 +73,8 @@ export interface PlayerState {
   offlineSecondsAccumulated: number;
   totalTaps: number;
   cratesCollected: number;
+  /** Prvi VIP dron (darilo brez reklame) je že prevzet. */
+  prviDron?: boolean;
   /** Economy schema version (2 = RXHQ 2.0 dual mRX/RX economy) */
   economyVersion: number;
   /** True if player migrated from v1 inflated save and holds Founder 1.0 badge */

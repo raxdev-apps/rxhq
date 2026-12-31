@@ -216,7 +216,7 @@ const NOVO: Record<number, [string, string]> = {
   75: ['Polica in nov mali robotek, proizvodnja je dvojna', 'A shelf and a new mini robot, output doubled'],
 };
 
-/** VIP dron: prvič po 40–70 min igranja, nato vsakih 8–12 ur; na voljo je 45 s. Klik odpre reklamo (OglasDron). */
+/** VIP dron: prvič po 40–70 min igranja, nato vsakih 8–12 ur; na voljo je 45 s. Prvi je darilo, pri naslednjih klik odpre reklamo (OglasDron). */
 const VIP_DRONE_KEY = 'rxhq_vip_drone_next_v1';
 const VIP_DRONE_VISIBLE_MS = 45_000;
 const minutesFromNow = (min: number, max: number) => Date.now() + (min + Math.random() * (max - min)) * 60_000;
@@ -1489,7 +1489,7 @@ export default function App() {
       bumpQuestMetric('upgradesToday', 1);
       igraRef.current?.poc(G.ROB[i].x + 1.7, 1.5, -39.6, G.ROB[i].c, 14);
       const k = Object.keys(NOVO).map(Number).filter((v) => v > n && v <= z).pop();
-      if (i === 0 && n < 10 && z >= 10) pushToast(sl ? 'Odprl se je 2× Turbo' : '2× Turbo unlocked', sl ? 'Za 35 ⚡ energije robotki 2 uri delajo dvojno. Najdeš ga v Več.' : 'For 35 ⚡ energy the robots work double for 2 hours. Find it in More.', 'emerald');
+      if (i === 0 && n < 10 && z >= 10) pushToast(sl ? 'Odprl se je 2× Turbo' : '2× Turbo unlocked', sl ? 'Za 35 ⚡ energije robotki 2 uri delajo dvojno. Dotakni se ⚡ zgoraj desno.' : 'For 35 ⚡ energy the robots work double for 2 hours. Tap ⚡ at the top right.', 'emerald');
       if (i === 0 && n < 10 && z >= 10 && !G.krog(vas)) window.setTimeout(() => pushToast(sl ? 'Sejna soba je odprta' : 'The meeting room is open', sl ? 'Robotki se vsako jutro dogovorijo, kaj bodo delali.' : 'Every morning the robots decide what to make.', 'emerald'), 1500);
       if (Math.floor(z / 100) > Math.floor(n / 100)) pushToast(`${sl ? 'Raven' : 'Level'} ${Math.floor(z / 100) * 100}`, sl ? 'Hiška je zrasla!' : 'The house has grown!', 'amber');
       else if (k) pushToast(`${sl ? 'Raven' : 'Level'} ${k}`, NOVO[k][sl ? 0 : 1], 'emerald');
@@ -1817,15 +1817,6 @@ export default function App() {
     }
   }, [authUser, handleGenerateSimProposal, syncLiveSupabaseData]);
 
-  /** Klik na zlati zaboj odpre kratko reklamo; nagrado izplača vzemiZaboj. */
-  const handleCollectCrate = useCallback((crateId: string) => {
-    if (!goldenCrate || goldenCrate.id !== crateId || oglasRef.current) return;
-    soundEngine.playTap();
-    zabojRef.current = goldenCrate;
-    setGoldenCrate(null);
-    setOglas('zaboj');
-  }, [goldenCrate]);
-
   const vzemiZaboj = useCallback(
     (zaboj: GoldenCrate) => {
       if (zaboj.rewardRx >= 1) prevzem(zaboj.rewardRx, lang, 'zlati'); else soundEngine.playCrate();
@@ -1876,11 +1867,25 @@ export default function App() {
     ]
   );
 
+  /** Brez reklame: ves čas uvoda, prvo darilo v igri in prvi VIP dron. Igralec samo prejme nagrado. */
+  const brezReklame = (vir: OglasVir) => { const p = latestStateRef.current.player; return !!G.korak(vas) || !p.cratesCollected || (vir === 'dron' && !p.prviDron); };
+
+  /** Klik na zlati zaboj: prvič darilo, pozneje kratka reklama; nagrado izplača vzemiZaboj. */
+  const handleCollectCrate = useCallback((crateId: string) => {
+    if (!goldenCrate || goldenCrate.id !== crateId || oglasRef.current) return;
+    setGoldenCrate(null);
+    if (brezReklame('zaboj')) { vzemiZaboj(goldenCrate); return; }
+    soundEngine.playTap();
+    zabojRef.current = goldenCrate;
+    setOglas('zaboj');
+  }, [goldenCrate, vzemiZaboj]);
+
   const vipDroneRewardRef = useRef<(n: OglasNagrada) => void>(() => undefined);
   const handleClaimGoldenDrone = useCallback(() => {
     if (!goldenDroneActive) return;
-    soundEngine.playTap();
     setGoldenDroneActive(false);
+    if (brezReklame('dron')) { vipDroneRewardRef.current('velika'); return; }
+    soundEngine.playTap();
     setOglas('dron');
   }, [goldenDroneActive]);
 
@@ -1921,6 +1926,7 @@ export default function App() {
         xp: xpRes.xp,
         level: xpRes.level,
         cratesCollected: prev.cratesCollected + 1,
+        prviDron: true,
       };
       pushWalletToSupabase(updated);
       return updated;

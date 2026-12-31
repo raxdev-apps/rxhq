@@ -2,6 +2,7 @@
    VIP dron po 15 s da manjšo nagrado, po 30 s vse; zlati zaboj da vse po 5 s. Čas teče samo, ko je stran vidna. */
 import React, { useEffect, useRef, useState } from 'react';
 import type { Lang } from '../types/bothq';
+import { N } from '../vas/okna';
 import './oglas.css';
 
 /** Nagrada: minute proizvodnje vseh budnih postaj in energija. */
@@ -56,7 +57,7 @@ export const OglasDron: React.FC<{ lang: Lang; vir: OglasVir; onKonec: (n: Oglas
     <div className="ogl" role="dialog" aria-modal="true" aria-label={L('Reklama z nagrado', 'Ad with a reward')} data-rx-keep>
       <div className="ogl-okno" ref={okno} tabIndex={-1}>
         <header><span>{L('Reklama', 'Ad')}</span>
-          <button type="button" onClick={() => koncaj(null)} aria-label={L('Zapri brez nagrade', 'Close without a reward')}>×</button></header>
+          <button type="button" onClick={() => koncaj(null)} aria-label={L('Zapri brez nagrade', 'Close without a reward')}><N k="x" s={22} w={2.6} /></button></header>
         <a href={`https://raxdevlab.com/${igra.pot}/`} target="_blank" rel="noopener noreferrer">
           <img src={`https://raxdevlab.com/assets/products/${igra.id}/keyart-${sl ? 'sl' : 'en'}.webp`} alt="" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
           <span><b>{igra.ime}</b>{sl ? igra.sl : igra.en}</span>
