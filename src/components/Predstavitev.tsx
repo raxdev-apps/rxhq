@@ -39,7 +39,7 @@ const RAST = [[r0, r0m], [r1, r1m], [r2, r2m], [r3, r3m]];
 const POST = [p0, p1, p2, p3, p4, p5], KRAJ = [k1, k2, k3, k4];
 const KOV = Object.entries(import.meta.glob('../assets/pred/kov[0-5].webp', { eager: true, import: 'default' }) as Record<string, string>).sort(([a], [b]) => a.localeCompare(b)).map(([, u]) => u);
 const ZIVE = import.meta.glob('../assets/app-icons/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
-const IGRE: [string, string][] = [['avtoplac', 'Avtoplac'], ['sproxi', 'Sproxi'], ['rakagame', 'RAKAGAME'], ['looloot', 'LooLoot'], ['ratescape', 'RATESCAPE'], ['ratescape-academy', 'Ratescape Academy'], ['life-path', 'Life Path'], ['chefdice', 'ChefDice'], ['breath', 'Breath'], ['kolaps', 'Kolaps SI']];
+const IGRE: [string, string][] = [['avtoplac', 'Avtoplac'], ['sproxi', 'Sproxi'], ['animata', 'Animata'], ['looloot', 'LooLoot'], ['ratescape', 'RATESCAPE'], ['ratescape-academy', 'Ratescape Academy'], ['life-path', 'Life Path'], ['chefdice', 'ChefDice'], ['breath', 'Breath'], ['kolaps', 'Kolaps SI']];
 
 interface Props {
   lang: Lang;

@@ -20,7 +20,7 @@ const PRAVILA: Record<OglasVir, { mala: number | null; vse: number; nMala: Nagra
 const IGRE: { id: string; pot: string; ime: string; sl: string; en: string }[] = [
   { id: 'avtoplac', pot: 'avtoplac', ime: 'Avtoplac', sl: 'Kupi, popravi, prodaj.', en: 'Buy, fix, sell.' },
   { id: 'sproxi', pot: 'sproxi', ime: 'Sproxi', sl: 'Tvoj 3D ljubljenček.', en: 'Your 3D pet.' },
-  { id: 'rakagame', pot: 'rakagame', ime: 'RAKAGAME', sl: 'Pikado, šah, biljard in golf.', en: 'Darts, chess, pool and golf.' },
+  { id: 'animata', pot: 'animata', ime: 'Animata', sl: 'Živi šah na tvoj glas.', en: 'Living chess, moved by your voice.' },
   { id: 'ratescape', pot: 'ratescape', ime: 'RATESCAPE', sl: 'Pobegni iz podganje dirke.', en: 'Escape the rat race.' },
   { id: 'life-path', pot: 'lifepath', ime: 'Life Path', sl: 'Od 15. leta do finančne svobode.', en: 'From age 15 to financial freedom.' },
   { id: 'chefdice', pot: 'chefdice', ime: 'ChefDice', sl: 'Vrzi kocke, skuhaj kosilo.', en: 'Roll the dice, cook lunch.' },

@@ -121,16 +121,16 @@ export const RAXDEV_APP_CATALOG: RaxdevAppCatalogItem[] = [
   },
   {
     id: 'rakagame',
-    name: 'RAKAGAME',
-    shortDescSl: '4 3D igre v enem salonu: pikado, šah, biljard in golf',
-    shortDescEn: '4-in-1 3D lounge: roulette darts, wizard chess, pool & golf',
-    url: `${PORTAL_ORIGIN}/rakagame/`,
-    badge: '3D 4v1',
+    name: 'Animata',
+    shortDescSl: 'Živi 3D šah: kamnite figure premikaš z glasom',
+    shortDescEn: 'Living 3D chess: move stone pieces with your voice',
+    url: `${PORTAL_ORIGIN}/animata/`,
+    badge: '3D',
     accent: '#46c98b',
     category: 'igre',
     status: 'live',
-    matchTokens: ['/rakagame'],
-    keywords: ['rakagame', 'šah', 'sah', 'chess', 'pikado', 'darts', 'biljard', 'pool', 'golf'],
+    matchTokens: ['/animata', '/rakagame'],
+    keywords: ['animata', 'rakagame', 'šah', 'sah', 'chess'],
   },
   {
     id: 'cutreceipt',
@@ -723,8 +723,8 @@ export function askRaxdevBrain(
     return {
       text:
         lang === 'sl'
-          ? `V ekosistemu RAXDEV je trenutno ${liveApps.length} živih aplikacij in iger (od ChefDice in CutReceipt do Casino Tycoon, Ratescape, RAKAGAME in Welcomi360). Vse najdeš v zavihku Aplikacije!`
-          : `The RAXDEV ecosystem currently has ${liveApps.length} live apps and games (from ChefDice and CutReceipt to Casino Tycoon, Ratescape, RAKAGAME, and Welcomi360). Browse all of them in the Apps tab!`,
+          ? `V ekosistemu RAXDEV je trenutno ${liveApps.length} živih aplikacij in iger (od ChefDice in CutReceipt do Casino Tycoon, Ratescape, Animata in Welcomi360). Vse najdeš v zavihku Aplikacije!`
+          : `The RAXDEV ecosystem currently has ${liveApps.length} live apps and games (from ChefDice and CutReceipt to Casino Tycoon, Ratescape, Animata, and Welcomi360). Browse all of them in the Apps tab!`,
       recommendedApps: featured,
       openPocketTab: true,
     };
