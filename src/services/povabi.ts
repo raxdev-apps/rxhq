@@ -5,7 +5,8 @@ import { getSupabaseClient } from './supabase';
 import { getRaxdevBridge } from './raxdevBridge';
 
 export interface Prijatelj { n: number; ime: string | null; min: number; danes: boolean; dobil: number }
-export interface Ekipa { koda: string; ime: string | null; skrit: boolean; stevilo: number; danes: number; diamanti: number; gems: number; okna: number[]; prijatelji: Prijatelj[] }
+export interface NagradaPovabila { id: number; kaj: 'prijava' | 'minute'; gems: number; ime: string | null; at: string }
+export interface Ekipa { dnevnik?: NagradaPovabila[]; m1?: number; m2?: number; koda: string; ime: string | null; skrit: boolean; stevilo: number; danes: number; diamanti: number; gems: number; okna: number[]; prijatelji: Prijatelj[] }
 
 let ekipa: Ekipa | null = null, uid = '', zadnjic = 0, tece = false;
 const poslusalci = new Set<() => void>();
