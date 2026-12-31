@@ -5,8 +5,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Modul, napis, type K } from './modeli';
 import { zapisi, type Videz } from './videz';
 const B = ['#35d07f', '#e23d45', '#3d9bf5', '#ff7f3f', '#a468f5', '#f1b63a'];
-export const DOM: [number, number, number] = [-13.5, -0.1, 27.2];
-const HD = 2.35, VRATA = [-1.2, 31.1], STOJE: [number, number, number][] = [[-3.4, 5.35, .2], [2.5, 5.5, -.15], [-.4, 5.75, .05]];
+/** Jugozahodni vogal zunaj krožne ceste: od tu stavba ne zakrije pisarn, skladišča, delavnic ali Kovnice. */
+export const DOM: [number, number, number] = [-31, -0.1, 27];
+const HD = 2.35, STOJE: [number, number, number][] = [[-3.4, 5.35, .2], [2.5, 5.5, -.15], [-.4, 5.75, .05]];
 /** Višina stavbe do strehe, za kamero in napis. */
 export const visinaDoma = (n: number) => 3.24 + Math.max(1, Math.min(10, Math.ceil(n / 10))) * HD + (n >= 100 ? 6.4 : n >= 50 ? 2.2 : .8);
 function hisa(n: number, okna: number[]) {
@@ -40,8 +41,8 @@ function hisa(n: number, okna: number[]) {
   }
   if (st) { const Y = y + 2.2; m.v('medenina', 0, Y, 0, 1.25, 1.6, 1.1, { s: 20 }).v('steklo', 0, Y + 1.1, 0, 1.15, 1.15, 1.9, { s: 20 }).v('topla', 0, Y + 1.2, 0, .6, .6, 1.6, { s: 16 }).v('barvno', 0, Y + 3, 0, .1, 1.7, 1.2, { c: '#e6b243', s: 20 }); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; m.b('medenina', Math.sin(a) * 1.15, Y + 1.1, Math.cos(a) * 1.15, .1, 1.9, .1); } m.b('sij', 0, Y + 4.4, 0, .9, .9, .9, { c: '#35d07f', ry: .78, r: .1 }); }
   // tlakovana pot do dovoza in poštni nabiralnik
-  for (let k = 0; k < 7; k++) m.b('barvno', W / 2 + 1.6 + k * .8, -.06, 3.9, .66, .06, 1.5, { c: '#b5afa3' });
-  m.v('crna', W / 2 + 2, -.1, 5.2, .06, .06, 1.2).b('barvno', W / 2 + 2, 1.05, 5.2, .55, .5, .8, { c: '#e23d45', r: .08 });
+  for (let k = 0; k < 4; k++) m.b('barvno', 0, -.06, 6.6 + k * .82, 1.7, .06, .66, { c: '#b5afa3' });
+  m.v('crna', 2.1, -.1, 7.2, .06, .06, 1.2).b('barvno', 2.1, 1.05, 7.2, .8, .5, .55, { c: '#e23d45', r: .08 });
   return { m, o, vrh: y, F };
 }
 /** Minibus, ki pripelje novega prijatelja. */
@@ -66,7 +67,7 @@ export class Dom3D {
     const zK = String(this.v.en()) + (n >= 50); if (zK !== this.zK) { this.zK = zK; if (this.znak) { (this.znak.material as THREE.MeshBasicMaterial).map?.dispose(); (this.znak.material as THREE.Material).dispose(); this.znak.geometry.dispose(); this.g.remove(this.znak); }
       const mat = napis(768, 128, (x) => { x.fillStyle = n >= 50 ? '#ffd45e' : '#fbf5ec'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 74px Outfit, Inter, system-ui, sans-serif'; x.fillText(this.v.en() ? "FRIENDS' HOUSE" : 'DOM PRIJATELJEV', 384, 70); });
       this.znak = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.1), mat); this.znak.position.set(0, 3.36, 4.42); this.g.add(this.znak); }
-    this.skatla.min.set(DOM[0] - 8, -1, DOM[2] - 5); this.skatla.max.set(DOM[0] + 15, vrh + 7, DOM[2] + 8);
+    this.skatla.min.set(DOM[0] - 8, -1, DOM[2] - 5); this.skatla.max.set(DOM[0] + 8, vrh + 7, DOM[2] + 13);
     // pred vrati stojijo zadnji trije, ki danes igrajo
     const budni = okna.map((d, i) => (d ? i : -1)).filter((i) => i >= 0).slice(-3); for (const s of this.stoji) this.odstrani(s.q); this.stoji = budni.map((i) => ({ q: this.robotek(i), i })); this.stoji.forEach((s, j) => this.postavi(s.q, STOJE[j][0], .36, STOJE[j][1], STOJE[j][2])); return true;
   }
@@ -78,11 +79,14 @@ export class Dom3D {
     if (!this.bus) { this.bus = new THREE.Group(); this.modul(minibus(), this.bus, false); this.g.add(this.bus); } if (this.pq) this.odstrani(this.pq.q);
     this.pq = { q: this.robotek(Math.max(0, this.n - 1)), i: this.n - 1 }; this.pt = 0; this.bus.visible = true;
   }
+  /** Stavba bi pri tem pogledu stala pred mestom: takrat se umakne v tla. */
+  umik = false; private vis = 1; get skrit() { return this.vis < .04; }
   tik(dt: number, T: number) {
+    this.vis = THREE.MathUtils.damp(this.vis, this.umik ? 0 : 1, 9, dt); this.g.scale.y = this.vis > .995 ? 1 : Math.max(.001, this.vis);
     this.stoji.forEach((s, j) => { if (this.pq && s.i === this.pq.i) { this.postavi(s.q, 0, -9, 0, 0, 0, .0001); return; } this.postavi(s.q, STOJE[j][0], .36 + Math.abs(Math.sin(T * 1.9 + j * 1.3)) * .07, STOJE[j][1], STOJE[j][2] + Math.sin(T * .6 + j) * .25); });
     if (this.pt < 0 || !this.pq || !this.bus) return; const t0 = this.pt, t = (this.pt += dt), e = (a: number, b: number) => { const f = Math.min(1, Math.max(0, (t - a) / (b - a))); return f * f * (3 - 2 * f); };
-    const X = VRATA[0] - DOM[0] + 1.7, Z = VRATA[1] - DOM[2]; this.bus.position.set(X, 0, Z + 13 * (1 - e(0, 1.7)) + 17 * e(4.6, 6.6)); this.bus.rotation.y = Math.PI / 2; this.bus.visible = t < 6.6;
-    const pot = e(2, 4), x = X - 1.6 - pot * 3.1, z = Z + pot * .5, stoji = pot >= 1; this.postavi(this.pq.q, x, .02 + Math.abs(Math.sin(t * (stoji ? 6 : 8))) * (stoji ? (t < 8 ? .34 : .06) : .16), z, stoji ? .15 : -Math.PI / 2 + pot * .4, stoji && t < 8 ? Math.sin(t * 9) * .1 : 0, t < 1.75 ? .0001 : 1.18 * Math.min(1, (t - 1.75) * 4));
+    this.bus.position.set(-30 * (1 - e(0, 1.8)) + 32 * e(4.4, 7) - .6, 0, 11.7); this.bus.visible = t < 6.9;
+    const pot = e(2, 3.6), x = -.2 + pot * .2, z = 10.2 - pot * 2.5, stoji = pot >= 1; this.postavi(this.pq.q, x, .02 + Math.abs(Math.sin(t * (stoji ? 6 : 8))) * (stoji ? (t < 8 ? .34 : .06) : .16), z, stoji ? -.25 : Math.PI, stoji && t < 8 ? Math.sin(t * 9) * .1 : 0, t < 1.85 ? .0001 : 1.18 * Math.min(1, (t - 1.85) * 4));
     for (const q of [2.1, 3.9, 4.7]) if (t0 < q && t >= q) for (const c of ['#ffd36b', '#35d07f', '#3d9bf5', '#ff5d7d']) this.v.iskre(DOM[0] + x, 2.6, DOM[2] + z - 1.2, c, 5);
     if (t > 12) { this.pt = -1; this.odstrani(this.pq.q); this.pq = null; this.bus.visible = false; }
   }

@@ -99,7 +99,7 @@ export function soseska(trata: string, dreva: string[]) {
   for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) { const z = -34.6 - i * 4.6; if (i % 2) greda(m, s * 6.6, z, 2.6, 1.5); else m.l(s * 6.6, 0.05, z, 0.4, kr[0]).l(s * 7.1, 0, z + 0.4, 0.3, kr[1]); } for (let i = 0; i < 6; i++) krosnja(m, s * (51.8 + (i % 2) * 1.6), -36 - i * 7.2, 1.15, kr, -0.2); for (const x of [22, 36]) for (let i = 0; i < 4; i++) m.l(s * x, 0, -36 - i * 5, 0.36, kr[i % 2]); }
   // južni gaj in drevje za robom ceste
   let q = 11; const r = () => (q = (q * 16807) % 2147483647) / 2147483647;
-  for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) smreka(m, s * (45 + r() * 17), 30 - i * 6.6 + r() * 3, 1 + r() * 0.6, dreva); for (let i = 0; i < 8; i++) { const x = s * (14 + i * 5.2 + r() * 3), z = 25 + r() * 8.5; krosnja(x < 0 && x > -23.5 ? gajDoma : m, x, z, 1.1 + r() * 0.5, kr, -0.2); } for (let i = 0; i < 13; i++) smreka(m, s * (6 + i * 7 + r() * 3), 50 + r() * 11, 1.3 + r() * 0.8, dreva); }
+  for (const s of [-1, 1]) { for (let i = 0; i < 9; i++) smreka(m, s * (45 + r() * 17), 30 - i * 6.6 + r() * 3, 1 + r() * 0.6, dreva); for (let i = 0; i < 8; i++) { const x = s * (14 + i * 5.2 + r() * 3), z = 25 + r() * 8.5; krosnja(x < -22.5 && x > -40 ? gajDoma : m, x, z, 1.1 + r() * 0.5, kr, -0.2); } for (let i = 0; i < 13; i++) smreka(m, s * (6 + i * 7 + r() * 3), 50 + r() * 11, 1.3 + r() * 0.8, dreva); }
   for (let i = 0; i < 40; i++) { const s = i % 2 ? 1 : -1; m.l(s * (41.5 + r() * 14), 0, -27 + r() * 48, 0.3 + r() * 0.35, kr[i % 2]); }
   return m;
 }
