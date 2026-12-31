@@ -1,7 +1,8 @@
 /* RXHQ vas: deli postaj se prikažejo z ravnijo, kocke potujejo v Kovnico. */
 import * as THREE from 'three';
 import {KIP,OKRASI,okrasek} from './okraski';
-import {avto,kazipoti,MESTA_AVTO,raca,soseska} from './ulica';
+import {avto,gajDoma,kazipoti,MESTA_AVTO,raca,soseska} from './ulica';
+import {DOM,Dom3D,visinaDoma} from './dom';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as R from '../three/rxVoxelRobot';
@@ -11,7 +12,7 @@ import {Modul,hisa,silos,silosPodstavek,silosKapa,regal,HN,HS,REG,VRSTA,okolica,
 import {ROB,N,type Stanje,proizv,mrxUra,polnost,krog,pokrajina,kovStopnja,st as stev} from './pravila';
 import type {Lang} from '../types/bothq';
 import {Linija3D} from './Linija3D';import {Videz,zapisi} from './videz';import {gradbisce,kovnicaV,palacaNad,lijakP,type Gib} from './kovnice';import {vDelavnici} from './dan';
-export type Pogled='vas'|'pisarne';export type Izbor={v:'post'|'pis'|'kov'|'skl';i:number}|null;
+export type Pogled='vas'|'pisarne';export type Izbor={v:'post'|'pis'|'kov'|'skl'|'dom';i:number}|null;
 const PIS=[[-7.35,5.1],[0,5.1],[7.35,5.1],[7.35,-5.1],[0,-5.1],[-7.35,-5.1]];
 const VAS_BOX=new THREE.Box3(new THREE.Vector3(-56,-1,-80),new THREE.Vector3(56,22,-30));
 export const HZ=-65,LZ=-43.6;const W=12.2,D=24;
@@ -57,6 +58,11 @@ export class Igra3D{
  private hise:THREE.Group[]=[];private kovG=new THREE.Group();private gradb=new THREE.Group();private hT=ROB.map(()=>-1);private kT=-1;private kP=0;private kCez=0;private vrh=new THREE.Group();private kape:THREE.Group[]=[];private vY=0;private kD:Sklop[]=[];private reg!:Sklop;private zal=ROB.map(()=>0);private vR=ROB.map(()=>0);private regN='';readonly nebo=new THREE.Color();private regK!:THREE.InstancedMesh;private let_:{t:number;d:number;a:[number,number,number];b:[number,number,number];c:string}[]=[];private kS=.8;private sefi:{rig:any;g:THREE.Group;s:number}[]=[];
  private bm:{a:THREE.InstancedMesh;c:THREE.InstancedMesh}[]=[];private pega!:THREE.InstancedMesh;private kocke!:THREE.InstancedMesh;private zas:{c:CanvasRenderingContext2D;t:THREE.CanvasTexture;m:THREE.Mesh;k:string}[]=[];private zn!:{c:CanvasRenderingContext2D;t:THREE.CanvasTexture;m:THREE.Mesh;k:string};
  private luc!:THREE.DirectionalLight;get svetloba(){return this.luc}private o=new THREE.Object3D();private col=new THREE.Color();private dl!:number[][];private iskre:{t:number;x:number;y:number;z:number;vx:number;vy:number;vz:number;c:string}[]=[];private cilj:[THREE.Vector3,THREE.Vector3]|null=null;private kljuc='';private odseki:THREE.Group[]=[];
+ /** Dom prijateljev: nastane, ko strežnik sporoči ekipo; brez nje tam ostane drevje. */
+ dom:Dom3D|null=null;private gaj=new THREE.Group();
+ ekipa(e:{stevilo:number;okna:number[]}|null){if(!e){if(this.dom){this.dom.dispose();this.dom=null;this.gaj.visible=true;this.vz.umazano=true}return}if(!this.dom){this.dom=new Dom3D({sc:this.x.scene,vz:this.vz,robotki:()=>this.bm,iskre:(x,y,z,c,n)=>this.poc(x,y,z,c,n),en:()=>this.jezik()==='en'});this.gaj.visible=false;this.vz.umazano=true}if(this.dom.nastavi(e.stevilo,e.okna))this.vz.umazano=true}
+ /** Vse, kar sveti v svetlobno karto. */
+ get koreni():THREE.Object3D[]{return this.dom?[this.g,this.linija.g,this.dom.g]:[this.g,this.linija.g]}
  linija!:Linija3D;private drobno:THREE.Object3D[]=[];private fr=new THREE.Frustum();private pm=new THREE.Matrix4();pogledZdaj:Pogled='vas';izbor:Izbor=null;naSlicico:((g:Igra3D)=>void)|null=null;
  constructor(public x:{scene:THREE.Scene;camera:THREE.PerspectiveCamera;techCity:THREE.Object3D;hq:THREE.Object3D;renderer:THREE.WebGLRenderer;controls:any},public st:()=>Stanje,private jezik:()=>Lang){}
  /** Zgradi mesto po koščkih, da se zaslon med tem ne ustavi. */
@@ -69,7 +75,7 @@ export class Igra3D{
   yield;this.del('parcela',parcela(),vsi);yield;this.del('osnova',osnova(),ig);yield;for(const[i,f]of[zaga,pec,kovacija,mesalnica,steklarna,talilnica].entries()){this.del('a'+i,f(),[i]);yield}yield;this.del('miza1',miza(-1),ig);yield;this.del('miza2',miza(1),ig);yield;this.del('trak',trak(),ig);yield;this.del('presa',presa(),ig);yield;this.del('polica',polica(),ig);
   yield;this.modul(okolica(true,kr.d),this.g);const tr=new THREE.Mesh(new THREE.BoxGeometry(108,.2,55),this.vz.tla(kr.t,108,55));tr.position.set(0,-.3,-56);tr.renderOrder=.5;tr.receiveShadow=true;this.g.add(tr);
   yield;if(kr.t!==kr.o){const ob=new THREE.Mesh(new THREE.BoxGeometry(150,.2,140),tr.material);ob.position.set(0,-.36,-22);ob.renderOrder=.6;ob.receiveShadow=true;this.g.add(ob)}
-  yield;const so=soseska(kr.t,kr.d);yield;this.modul(so,this.g);yield;{const k=kazipoti(this.jezik()==='en');this.modul(k.m,k.g);yield;this.g.add(k.g);this.avti=this.sklop(avto(),this.g,MESTA_AVTO,k=>!!this.st().pis[k],0,k=>ROB[k].c);for(let i=0;i<3;i++){const r=new THREE.Group();this.modul(raca(),r);r.scale.setScalar(i?.62:1);this.race.push(r);this.g.add(r)}}
+  yield;const so=soseska(kr.t,kr.d);yield;this.modul(so,this.g);this.modul(gajDoma,this.gaj);this.g.add(this.gaj);yield;{const k=kazipoti(this.jezik()==='en');this.modul(k.m,k.g);yield;this.g.add(k.g);this.avti=this.sklop(avto(),this.g,MESTA_AVTO,k=>!!this.st().pis[k],0,k=>ROB[k].c);for(let i=0;i<3;i++){const r=new THREE.Group();this.modul(raca(),r);r.scale.setScalar(i?.62:1);this.race.push(r);this.g.add(r)}}
   // makete dokončanih mest ob sprehajališču
   yield;this.st().mesta.slice(-8).forEach((_,i)=>{const g=new THREE.Group(),p=new Modul;p.v('grafit',0,-.2,0,1.5,1.7,.9,{s:20}).v('medenina',0,.7,0,1.5,1.5,.1,{s:20});this.modul(p,g);const k=new THREE.Group();k.scale.setScalar(.15);k.position.y=.85;const K6=kovnicaV(6);this.modul(K6.m,k);for(let f=0;f<6;f++){const q=new THREE.Group();q.position.y=f*HN;this.modul(palacaNad(HN),q);k.add(q)}const v=new THREE.Group();v.position.y=6*HN;this.modul(K6.streha,v);k.add(v);g.add(k);g.position.set(i%2?6.6:-6.6,.1,-35-(i>>1)*5.4);this.g.add(g)});
   yield;this.g.add(this.kovG);this.kovG.position.set(0,0,HZ);this.modul(gradbisce(),this.gradb);this.gradb.position.set(0,0,HZ);this.g.add(this.gradb);ig.forEach(i=>{const g=new THREE.Group();g.userData.sv='H';g.position.set(ROB[i].x,0,HZ);this.hise.push(g);this.g.add(g)});
@@ -132,24 +138,27 @@ export class Igra3D{
  poglej(p:Pogled,izb:Izbor,takoj=false){this.pogledZdaj=p;this.izbor=izb;const e=this.x.renderer.domElement,o=e.clientWidth/Math.max(1,e.clientHeight)<1,x=izb&&izb.i<N?ROB[izb.i].x:0;let k:number[][];
   const T0=this.st(),hisa=izb?.v==='post'&&T0.post[izb.i]>=5&&!T0.his[izb.i];
   if(hisa)k=o?[[x+7,17,HZ+27],[x+.4,-4.5,HZ+4]]:[[x+12,11,HZ+22],[x+4.5,1,HZ+1]];else if(izb?.v==='post')k=o?[[x+7,21,-24],[x+.6,-3,-47]]:[[x+13,16,-23],[x+5,0,-48]];else if(izb?.v==='kov'){const n=this.visK();k=o?[[5,17+n*3,-30+n*2.6],[0,1.5+n*.5,-62]]:[[9,13+n*2,-38+n*2.6],[3.5,4.4+n*1.1,-64]]}
+  else if(izb?.v==='dom'){const[X,,Z]=DOM,h=visinaDoma(this.dom?.n??0),sir=e.clientWidth/Math.max(1,e.clientHeight)<1.35;k=izb.i===1?(o?[[X+12,11.5,Z+27],[X+8.6,-5.2,Z+4]]:[[X+13,6,Z+17],[X+9.4,.6,Z+3.4]]):o?[[X+9,8+h*1.25,Z+25+h*1.15],[X+.6,h*.5-6.5-h*.16,Z+1]]:[[X+(sir?9:14),6+h*.95,Z+20+h*.95],[X+(sir?1:5.5),h*.42,Z]]}
   else if(izb?.v==='skl')k=o?[[1,19,3],[-1,-5.5,-12.5]]:[[4,13,1],[1.5,.4,-14.5]];
   else if(izb?.v==='pis'){const[a,b]=PIS[izb.i];k=o?[[a+2,13,b+11],[a,-2.4,b+1]]:[[a+4,10,b+10.5],[a+2.3,.6,b]]}else if(p==='pisarne')k=o?(T0.pob?[[0,58,24],[0,.4,-1.4]]:[[0,58,30.5],[0,.4,5.1]]):e.clientWidth/e.clientHeight<1.35?[[0,33,29],[0,.4,-1]]:[[0,28,25],[0,.4,-1.8]];
   else{const b=this.st().pis.filter(Boolean).length,s=b>4?2.2:b>2?1:0,tx=[0,-10,-17,-19][b]??-8,wx=[0,-4,-9,-14,-7][b]??0;k=o?b>3?[[tx+5,54,2],[tx-1,-3,-56]]:b<2?[[-6,44,-2],[-7,-3,-52]]:[[tx+3,50,-1],[tx,-3,-52]]:[[wx,30+s*5,-10+s*4],[wx,0,-49]]}if(!izb&&p==='vas'){const n=this.visK();k=k.map(([x,y,z],i)=>i?[x,y+n*(o?.5:1.6),z]:[x,y+n*(o?1.7:2.1),z+n*(o?1.7:2.4)])}this.pogled(k,takoj)}
  /** Mesto napisa na zaslonu za hiško, Kovnico ali pisarno. */
- oznaka(v:'post'|'pis'|'kov'|'skl'|'soba',i:number){if(v==='soba')return this.zaslon(i?15.5:-15.5,1.4,1);if(v==='skl')return this.zaslon(8.2,.6,-12.2);if(v==='post')return this.zaslon(ROB[i].x,this.visina(i)*(this.st().his[i]?1:.45),this.st().his[i]?HZ:LZ);if(v==='kov')return this.zaslon(0,this.st().odp?[7.4,8.6,8.8,8.6,12.6,11][kovStopnja(this.kP)-1]*this.kS+Math.min(this.vY,HN):2.6,HZ);return PIS[i][1]>0?this.zaslon(PIS[i][0],0,this.x.camera.aspect<1?8.5:7.7):this.zaslon(PIS[i][0],3.3,PIS[i][1])}
+ oznaka(v:'post'|'pis'|'kov'|'skl'|'soba'|'dom',i:number){if(v==='dom')return this.dom?this.zaslon(DOM[0],visinaDoma(this.dom.n)+1,DOM[2]):{x:0,y:0,ok:false};if(v==='soba')return this.zaslon(i?15.5:-15.5,1.4,1);if(v==='skl')return this.zaslon(8.2,.6,-12.2);if(v==='post')return this.zaslon(ROB[i].x,this.visina(i)*(this.st().his[i]?1:.45),this.st().his[i]?HZ:LZ);if(v==='kov')return this.zaslon(0,this.st().odp?[7.4,8.6,8.8,8.6,12.6,11][kovStopnja(this.kP)-1]*this.kS+Math.min(this.vY,HN):2.6,HZ);return PIS[i][1]>0?this.zaslon(PIS[i][0],0,this.x.camera.aspect<1?8.5:7.7):this.zaslon(PIS[i][0],3.3,PIS[i][1])}
  /** Pred izrisom: bližnja ravnina glede na razdaljo (brez utripanja ploskev) in izris samo tistega, kar je v kadru. */
- private kader(){const c=this.x.camera,t=this.x.controls.target as THREE.Vector3,x=THREE.MathUtils.clamp(t.x,-52,52)-t.x,z=THREE.MathUtils.clamp(t.z,-72,16)-t.z;if(x||z){t.x+=x;t.z+=z;c.position.x+=x;c.position.z+=z}
+ private kader(){const c=this.x.camera,t=this.x.controls.target as THREE.Vector3,x=THREE.MathUtils.clamp(t.x,-52,52)-t.x,z=THREE.MathUtils.clamp(t.z,-72,this.dom?31:16)-t.z;if(x||z){t.x+=x;t.z+=z;c.position.x+=x;c.position.z+=z}
   const n=THREE.MathUtils.clamp(c.position.distanceTo(t)*.07,.4,4.5);if(Math.abs(n-c.near)>c.near*.2){c.near=n;c.updateProjectionMatrix()}
-  c.updateMatrixWorld();this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));const h=this.vidiPisarne();if(h!==this.x.hq.visible){this.x.hq.visible=h;for(const q of this.drobno)q.visible=h}this.g.visible=this.fr.intersectsBox(VAS_BOX);
+  c.updateMatrixWorld();this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse));const h=this.vidiPisarne();if(h!==this.x.hq.visible){this.x.hq.visible=h;for(const q of this.drobno)q.visible=h}const dv=!!this.dom&&this.fr.intersectsBox(this.dom.skatla);if(this.dom)this.dom.g.visible=dv;this.g.visible=dv||this.fr.intersectsBox(VAS_BOX);
   // delavnic in hišic zunaj kadra ne rišemo; ob novi senci jih za en izris pokažemo vse
   const vse=this.luc.shadow.needsUpdate,b=this.kb,vid=(x:number,z0:number,z1:number,y:number)=>{b.min.set(x-7.4,-1,z0);b.max.set(x+7.4,y,z1);return this.fr.intersectsBox(b)};for(let i=0;i<N;i++){const x=ROB[i].x,da=vse||vid(x,HZ-6,HZ+9,13);for(const q of this.hise[i].children)da?q.layers.enable(0):q.layers.disable(0);const m=this.bm[i],h=this.hodec[i];if(m.a.visible&&!vid(x,LZ-13,LZ+13,5)&&!(h&&this.fr.containsPoint(this.kot.set(h[0],1.2,h[1]))))m.a.visible=m.c.visible=false}}
  private kb=new THREE.Box3();private hodec:number[][]=[];
  /** Dotik dvorišča s skladiščem in tovornjakom (tla med pisarnami in cesto). */
  naDvoriscu(nx:number,ny:number){const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),this.x.camera);const p=rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),-.6),new THREE.Vector3());return!!p&&p.x>-15.8&&p.x<12.8&&p.z<-8.6&&p.z>-21.5}
+ /** Dotik Doma prijateljev. */
+ naDomu(nx:number,ny:number){if(!this.dom?.g.visible)return false;const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),this.x.camera);return rc.ray.intersectsBox(this.kb.set(new THREE.Vector3(DOM[0]-6.2,0,DOM[2]-3.9),new THREE.Vector3(DOM[0]+6.2,visinaDoma(this.dom.n),DOM[2]+4.8)))}
  private kot=new THREE.Vector3();
  /** Ali kateri žarek skozi rob slike pade na tla pri pisarnah (južno od z = -20) ali kaže proti njim. */
  private vidiPisarne(){const c=this.x.camera,o=c.position;if(o.z>-1)return true;for(const[x,y]of[[-1,-1],[0,-1],[1,-1],[-1,1],[1,1]]){const d=this.kot.set(x,y,.5).unproject(c).sub(o);if(d.y>=-1e-4?d.z>0:o.z-o.y/d.y*d.z>-20)return true}return false}
- dispose(){this.naSlicico=null;this.vz.dispose();this.linija.dispose();this.sefi.forEach(f=>R.disposeRxRobot(f.rig));this.g.traverse((q:any)=>{q.geometry?.dispose?.();if(q.isInstancedMesh)q.dispose()});Object.values(this.mat).forEach(m=>m.dispose());for(const z of[...this.zas,this.zn]){z.t.dispose();(z.m.material as THREE.Material).dispose()}this.luc.shadow.dispose();this.luc.dispose()}
+ dispose(){this.naSlicico=null;this.dom?.dispose();this.dom=null;this.vz.dispose();this.linija.dispose();this.sefi.forEach(f=>R.disposeRxRobot(f.rig));this.g.traverse((q:any)=>{q.geometry?.dispose?.();if(q.isInstancedMesh)q.dispose()});Object.values(this.mat).forEach(m=>m.dispose());for(const z of[...this.zas,this.zn]){z.t.dispose();(z.m.material as THREE.Material).dispose()}this.luc.shadow.dispose();this.luc.dispose()}
  visina(i:number){return Math.max(7.8,1.5+this.vR[i]*HS)}
  zaslon(x:number,y:number,z:number){const v=new THREE.Vector3(x,y,z).project(this.x.camera);return{x:(v.x+1)/2,y:(1-v.y)/2,ok:v.z<1}}
  zadetek(nx:number,ny:number):{v:'post'|'kov';i:number}|null{const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),this.x.camera);let b:any=null,bd=1e9;const p=new THREE.Vector3(),t=(q:THREE.Box3,r:any)=>{if(rc.ray.intersectBox(q,p)){const d=p.distanceTo(rc.ray.origin);if(d<bd){bd=d;b=r}}},B=(x0:number,y1:number,z0:number,x1:number,z1:number)=>new THREE.Box3(new THREE.Vector3(x0,0,z0),new THREE.Vector3(x1,y1,z1));ROB.forEach((r,i)=>{t(B(r.x-6,1.6,LZ-12,r.x+6,LZ+12),{v:'post',i});t(B(r.x-5.5,6,HZ-6,r.x+5.5,HZ+5.5),{v:'post',i})});t(B(-7,13,HZ-6,7,HZ+7),{v:'kov',i:6});return b}
@@ -176,5 +185,5 @@ export class Igra3D{
   for(const[x,y,z,s]of dim)for(let k=0;k<5;k++){const f=(T*.16+k/5)%1;kocka((x+Math.sin(f*5+k)*.35*f)*this.kS,(y+f*4.2)*this.kS,HZ+z*this.kS,s*(.35+f*.75)*(1-Math.max(0,f-.7)/.3),f<.35?'#cfd6db':'#e6ebee',k+f*2)}
   this.let_=this.let_.filter(q=>q.t<q.d);for(const q of this.let_){q.t+=dt;if(q.t<0)continue;const f=Math.min(1,q.t/q.d),e=f*f*(3-2*f);kocka(q.a[0]+(q.b[0]-q.a[0])*e,q.a[1]+(q.b[1]-q.a[1])*e+Math.sin(Math.PI*f)*9,q.a[2]+(q.b[2]-q.a[2])*e,1-.3*f,q.c,q.t*5)}
   this.iskre=this.iskre.filter(q=>q.t<1.2);for(const q of this.iskre){q.t+=dt;q.x+=q.vx*dt;q.y=Math.max(.4,q.y+q.vy*dt);q.z+=q.vz*dt;q.vy-=17*dt;kocka(q.x,q.y,q.z,.55*(1-q.t/1.3),q.c,q.t*6)}
-  this.kocke.count=g;this.kocke.instanceMatrix.needsUpdate=true;this.kocke.instanceColor!.needsUpdate=true;this.pega.count=pn;this.pega.instanceMatrix.needsUpdate=true;this.kader();this.linija.korak(dt,this.x.hq.visible);this.naSlicico?.(this)}
+  this.kocke.count=g;this.kocke.instanceMatrix.needsUpdate=true;this.kocke.instanceColor!.needsUpdate=true;this.pega.count=pn;this.pega.instanceMatrix.needsUpdate=true;if(this.dom?.g.visible)this.dom.tik(dt,T);this.kader();this.linija.korak(dt,this.x.hq.visible);this.naSlicico?.(this)}
 }

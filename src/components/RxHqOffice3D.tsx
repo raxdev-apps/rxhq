@@ -132,7 +132,7 @@ interface RxHqOffice3DProps {
   onTapAgent: (id: AgentId) => void;
   onCollectCrate: (crateId: string) => void;
   /** RXHQ vas za pisarnami: stanje, povezava s prizorom in klik na postajo ali Kovnico. */
-  vas?: { stanje: () => StanjeVasi; pripni: (igra: Igra3D | null) => void; klik: (izbor: Izbor) => void; skladisce: () => void; soba: (i: number) => void };
+  vas?: { stanje: () => StanjeVasi; dom: () => void; pripni: (igra: Igra3D | null) => void; klik: (izbor: Izbor) => void; skladisce: () => void; soba: (i: number) => void };
 }
 
 interface OfficeLayoutSpec {
@@ -3749,6 +3749,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      if (igraVasi?.naDomu(pointerNdc.x, pointerNdc.y)) { vasRef.current?.dom(); return; }
       if (igraVasi && igraVasi.pogledZdaj === 'vas') {
         const izbor = igraVasi.zadetek(pointerNdc.x, pointerNdc.y);
         // tudi iz pogleda na vas se dotik pisarne odpre kot pisarna
@@ -4080,7 +4081,7 @@ export const RxHqOffice3D: React.FC<RxHqOffice3DProps> = ({
 
       if (igraVasi) {
         const cas = rawAtmos === 'auto' ? 'auto' : rawAtmos === 'sunset' ? 'vecer' : rawAtmos === 'night' ? 'noc' : 'dan';
-        igraVasi.vz.svetloba(cas, dt, { sonce: sunLight, nebo: hemiLight, polnilo: coolFill }, igraVasi.nebo, [igraVasi.g, igraVasi.linija.g], igraVasi.miruje);
+        igraVasi.vz.svetloba(cas, dt, { sonce: sunLight, nebo: hemiLight, polnilo: coolFill }, igraVasi.nebo, igraVasi.koreni, igraVasi.miruje);
       } else {
       // Direct RGB channel lerp (zero per-frame THREE.Color allocations!)
       const bgC = scene.background as THREE.Color;

@@ -18,6 +18,9 @@ const P: Record<string, React.ReactNode> = {
   zarn: <><path d="M9 17.500h6M10 20.500h4" /><path d="M8.500 14.500C6.500 13 5.500 11.200 5.500 9a6.500 6.500 0 0 1 13 0c0 2.200-1 4-3 5.500z" /></>, znac: <><circle cx="12" cy="9" r="5.500" /><path d="m8.500 13.500-1.500 7 5-2.500 5 2.500-1.500-7" /></>,
   cop: <><path d="M4 20c3 0 5-1 5-3.500S6.500 14 6.500 14 4 15 4 20z" /><path d="M8.500 13.500 18 4l2.500 2.500-9.500 9" /></>, hran: <><path d="M4 4h13l3 3v13H4z" /><path d="M8 4v5h8V4M8 20v-6h8v6" /></>, dron: <><path d="M9 11h6v4H9zM4 8h6M14 8h6M7 8v3h10V8" /></>,
 };
+/* prijatelji: hiša z dvema oknoma */
+P.svet = <><path d="M9.500 21 11 9.500h2L14.500 21M7 21h10" /><path d="M9.500 9.500V6L12 3.500 14.500 6v3.500zM6.500 6.500l-3-1M6.500 8.500l-3 1M17.500 6.500l3-1M17.500 8.500l3 1" /></>;
+P.dom = <><path d="M5 21V6.500L12 3l7 3.500V21M3 21h18" /><path d="M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10.500 21v-3.500h3V21" /></>;
 export const N: React.FC<{ k: string; s?: number; w?: number; c?: string }> = ({ k, s = 22, w = 2, c }) => <svg className="n-ik" viewBox="0 0 24 24" width={s} height={s} aria-hidden="true" focusable="false" fill="none" stroke={c ?? 'currentColor'} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{P[k]}</svg>;
 
 export const Crta: React.FC<{ d: number; c?: string }> = ({ d, c }) => <div className="v-crta" style={c ? ({ '--c': c } as React.CSSProperties) : undefined}><u style={{ transform: `scaleX(${Math.max(0, Math.min(1, d || 0)).toFixed(4)})` }} /></div>;

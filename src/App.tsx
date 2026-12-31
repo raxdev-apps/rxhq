@@ -187,6 +187,7 @@ import { skatel } from './vas/Skladisce';
 import { vas, VAS_KEY, shraniVas, smemPisati, spremenjeno, obSpremembi, gostRxOstane, gostRxDobil } from './vas/stanje';
 import { VasUI, type Okno, type VasAkcije } from './vas/VasUI';
 import type { Igra3D, Izbor, Pogled } from './vas/Vas3D';
+import { ekipaZdaj, noviPrijatelji, obEkipi, zacniEkipo } from './services/povabi';
 import type {
   AgentId,
   AgentLogItem,
@@ -898,7 +899,7 @@ export default function App() {
     if (o) soundEngine.playOkno();
     if (p === 'vas' || o) window.dispatchEvent(new CustomEvent('rxhq:3d', { detail: { sestanek: false } }));
     setOkno((prej) => {
-      const izb = (x: Okno): Izbor => (x && (x.v === 'post' || x.v === 'pis' || x.v === 'kov' || x.v === 'skl') ? (x as Izbor) : null);
+      const izb = (x: Okno): Izbor => (x && (x.v === 'post' || x.v === 'pis' || x.v === 'kov' || x.v === 'skl' || x.v === 'dom') ? (x as Izbor) : null);
       const a = izb(prej), b = izb(o);
       // kamera se premakne samo, če se je kraj res spremenil
       if (bil !== p || (b?.v === 'post' && G.cakaHisa(vas, b.i)) || a?.v !== b?.v || a?.i !== b?.i || (!prej && !o)) igraRef.current?.poglej(p, b);
@@ -933,6 +934,7 @@ export default function App() {
         nastaviPogled('pisarne', { v: 'skl', i: 0 });
       },
       soba: (i: number) => { nastaviPogled('pisarne', null); setOkno({ v: 'soba', i }); },
+      dom: () => { soundEngine.playTap(); nastaviPogled('pisarne', { v: 'dom', i: noviPrijatelji() ? 1 : 0 }); },
       klik: (h: Izbor) => {
         soundEngine.playTap();
         nastaviPogled('vas', h);
@@ -941,6 +943,8 @@ export default function App() {
     [nastaviPogled]
   );
   useEffect(() => obSpremembi(() => igraRef.current?.osvezi()), []);
+  useEffect(() => zacniEkipo(), []);
+  useEffect(() => { const f = () => igraVasi?.ekipa(ekipaZdaj()); f(); return obEkipi(f); }, [igraVasi, lang]);
   useEffect(() => {
     vas.dod = dodatekTrgovine(bridgeState.ownedShopItems, isShopBoosterActive);
     vas.okr = bridgeState.ownedShopItems.filter((x) => (OKRASI as readonly string[]).includes(x));
