@@ -64,13 +64,14 @@ function vodnjak(): OkrasDel {
   for (let i = 0; i < 2; i++) gib.push({ m: val, p: [0, 0.82, z], tik: (g, t) => { const f = (t * 0.45 + i * 0.5) % 1, s = 1.1 + f * 0.95; g.scale.set(s, 1, s); } });
   return { m, gib };
 }
-/** Podstavek zlatega Mojstra; robotka postavi Vas3D. */
+/** Podstavek zlatega Mojstra; robotka in kovanec RX postavi Vas3D. */
 function kip(): OkrasDel {
   const m = new Modul, z = -37.6;
-  m.b('grafit', 0, 0.12, z, 3.6, 0.3, 3.6, { r: 0.06 }).b('sij', 0, 0.44, z, 3.25, 0.05, 3.25, { c: '#22c55e' }).b('barvno', 0, 0.42, z, 3.05, 0.26, 3.05, { c: '#efe6d6', r: 0.05 }).b('barvno', 0, 0.66, z, 2.2, 1.2, 2.2, { c: '#f7f0e2', r: 0.06 }).b('medenina', 0, 1.84, z, 2.5, 0.16, 2.5, { r: 0.04 }).b('crna', 0, 0.96, z + 1.11, 1.55, 0.6, 0.06, { r: 0.03 });
-  for (let r = 0; r < 5; r++) ['####..#...#', '#...#..#.#.', '####....#..', '#..#...#.#.', '#...#.#...#'][r].split('').forEach((q, i) => { if (q === '#') m.b('sij', -0.53 + i * 0.106, 1.42 - r * 0.09, z + 1.15, 0.088, 0.075, 0.03, { c: [2, 14, 22, 36, 16, 29, 53].includes(i + r * 11) ? '#35d07f' : '#ffffff' }); });
+  m.b('grafit', 0, 0.12, z, 3.6, 0.3, 3.6, { r: 0.06 }).b('sij', 0, 0.44, z, 3.25, 0.05, 3.25, { c: '#22c55e' }).b('barvno', 0, 0.42, z, 3.05, 0.26, 3.05, { c: '#efe6d6', r: 0.05 }).b('barvno', 0, 0.66, z, 2.2, 1.2, 2.2, { c: '#f7f0e2', r: 0.06 }).b('medenina', 0, 1.84, z, 2.5, 0.16, 2.5, { r: 0.04 });
   for (const a of [-1, 1]) for (const b of [-1, 1]) m.v('medenina', a * 1.45, 0.7, z + b * 1.45, 0.11, 0.14, 0.5, { s: 10 }).g('topla', new THREE.SphereGeometry(0.17, 10, 8), a * 1.45, 1.3, z + b * 1.45);
   return { m, gib: [] };
 }
 export const KIP: [number, number, number] = [0, 2, -37.6];
+/** Kovanec RX na podstavku: x, y, z in polmer. */
+export const KIP_RX: [number, number, number, number] = [0, 1.26, -36.46, 0.52];
 export const okrasek = (k: Okras): OkrasDel => ({ prompts_dev_pack: lucke, save_slot_2: zastave, prompts_growth_pack: oboki, save_slot_3: vodnjak, prompts_auto_pack: kip })[k]();
