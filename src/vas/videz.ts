@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import usnjeUrl from '../assets/svet/usnje.webp';
 import travaUrl from '../assets/svet/trava.webp';
 import kovanecUrl from '../assets/svet/kovanec.webp';
+import mrxUrl from '../assets/svet/kovanec-mrx.webp';
 import { ROB, type Modul } from './modeli';
 import { sonce, uraTocna } from './dan';
 export type Cas = 'jutro' | 'dan' | 'vecer' | 'noc';
@@ -36,7 +37,7 @@ export function poUri(h: number, d = new Date()): Set_ {
 const tekstura = (u: string) => { const t = new THREE.TextureLoader().load(u); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 interface Osv { d?: number; h?: number; w?: number; wh?: number }
 export class Videz {
-  readonly usnje = tekstura(usnjeUrl); private trava = tekstura(travaUrl); private kov = tekstura(kovanecUrl);
+  readonly usnje = tekstura(usnjeUrl); private trava = tekstura(travaUrl); private kov = tekstura(kovanecUrl); private kovM = tekstura(mrxUrl);
   readonly snov: Record<string, THREE.Material> = {};
   private u = { uE: { value: 1 }, uL: { value: null as THREE.Texture | null }, uM: { value: 1 }, uT: { value: 0 } };
   private rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: false }); private kS = new THREE.Scene(); private kK = new THREE.OrthographicCamera(-ST / 2, ST / 2, ST / 2, -ST / 2, 1, 200);
@@ -130,8 +131,11 @@ void main(){vec3 n=normalize(v);float y=n.y;vec3 k=mix(a,b,smoothstep(-.03,.09,y
     p.forEach((a, i) => { o.position.set(a[0], a[1], a[2]); o.rotation.set(0, a[3], 0); o.scale.setScalar(m); o.updateMatrix(); q.setMatrixAt(i, o.matrix); q.setColorAt(i, c.set(b[i])); }); q.frustumCulled = false; return q;
   }
   poti() { const l: Crta[] = []; for (const e of [-1, 1]) l.push([e * 3.55, -31.8, e * 3.55, -55.4, .2, '#5fe39a']); ROB.forEach((r, i) => l.push([r.x, -57.2 + ((i < 3 ? i : 5 - i) - 1) * .72, Math.sign(r.x) * 4.6, -57.2 + ((i < 3 ? i : 5 - i) - 1) * .72, .16, r.c])); return this.sivi(l, 1, true)!; }
-  /** Velik kovanec RX na pročelju palače. */
-  kovanec() { const g = new THREE.Group(), r = 2.6, d = new THREE.Mesh(new THREE.CylinderGeometry(r * .965, r * .965, .42, 48), new THREE.MeshStandardMaterial({ color: '#e0a63c', metalness: .85, roughness: .28, emissive: '#7a4a08', emissiveIntensity: .5 })); d.rotation.x = Math.PI / 2; g.add(d); const m = new THREE.MeshStandardMaterial({ map: this.kov, emissiveMap: this.kov, emissive: '#ffffff', emissiveIntensity: .42, alphaTest: .4, roughness: .4 }); for (const s of [0, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r), m); p.position.z = s ? -.22 : .22; p.rotation.y = s ? Math.PI : 0; g.add(p); } return g; }
+  /** Kovanec na Kovnici, polmer 1: RX za zlato palačo, mRX za vse prej. */
+  kovanec(mrx = false) {
+    const g = new THREE.Group(), t = mrx ? this.kovM : this.kov, d = new THREE.Mesh(new THREE.CylinderGeometry(.965, .965, .16, 48), new THREE.MeshStandardMaterial({ color: mrx ? '#b9bec4' : '#e0a63c', metalness: .85, roughness: .28, emissive: mrx ? '#3c4248' : '#7a4a08', emissiveIntensity: .5 })); d.rotation.x = Math.PI / 2; g.add(d);
+    const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: '#ffffff', emissiveIntensity: mrx ? .2 : .42, alphaTest: .4, roughness: .4 }); for (const s of [0, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); p.position.z = s ? -.085 : .085; p.rotation.y = s ? Math.PI : 0; g.add(p); } return g;
+  }
   /** Vsako sličico: mehak prehod med dnevom, večerom in nočjo. */
   svetloba(nacin: Nacin, dt: number, L: Luci, kraj: THREE.Color, koreni: THREE.Object3D[], miruje: boolean) {
     const h = uraTocna(), kl = nacin === 'auto' ? 'a' + h.toFixed(2) : nacin; if (kl !== this.kljuc) { this.kljuc = kl; this.cilj = nacin === 'auto' ? poUri(h) : NABOR[nacin]; }
@@ -145,7 +149,7 @@ void main(){vec3 n=normalize(v);float y=n.y;vec3 k=mix(a,b,smoothstep(-.03,.09,y
     if (this.umazano && miruje) { this.umazano = false; this.zapeci(koreni); }
   }
   private tmp = new THREE.Vector3();
-  dispose() { for (const o of this.dodano) { this.scene.remove(o); (o as THREE.Mesh).geometry?.dispose(); ((o as THREE.Mesh).material as THREE.Material)?.dispose(); } this.kG.dispose(); this.rt.dispose(); [this.usnje, this.trava, this.kov].forEach((t) => t.dispose()); Object.values(this.snov).forEach((m) => m.dispose()); }
+  dispose() { for (const o of this.dodano) { this.scene.remove(o); (o as THREE.Mesh).geometry?.dispose(); ((o as THREE.Mesh).material as THREE.Material)?.dispose(); } this.kG.dispose(); this.rt.dispose(); [this.usnje, this.trava, this.kov, this.kovM].forEach((t) => t.dispose()); Object.values(this.snov).forEach((m) => m.dispose()); }
 }
 type Crta = [number, number, number, number, number, string];
 /** Modul si zapomni, kje sveti; mreža to nosi s seboj. */
